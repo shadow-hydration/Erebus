@@ -1,17 +1,27 @@
-"""Teleports page: World -> Zone -> Waypoint list with quick search, TP buttons and user waypoints (add / edit / delete).
+"""Teleports page. Three sources in one list:
+  * live POIs of the client's current zone (zone doors / exits first, then teleporters + sigils, then NPCs / shops),
+  * saved waypoints (defaults + user points: add / edit / delete),
+  * Travel: cross-zone / cross-world navigation through the wiz_navigator (`Controller.travel_to_zone`).
 
-Data and rules live in `src.teleports`; the actual teleport runs on the backend (`Controller.teleport_to`), which
-refuses to teleport when the client is in another zone than the waypoint."""
+Data and rules live in `src.teleports` / `src.zone_poi`; the actual teleport runs on the backend
+(`Controller.teleport_to`), which refuses to teleport when the client is in another zone than the target."""
 from __future__ import annotations
 
-from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
-                             QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QWidget)
+from PyQt6.QtCore import Qt
 
-from src.teleports import Point
+from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+                             QCompleter, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QWidget)
+
+from src.teleports import Point, norm_zone
+from src.zone_poi import MapData, Poi, filter_pois
 from src.ui.controller import Controller
 from src.ui.pages.base import Page
 from src.ui.widgets.common import button, card, icon_button
 from src.i18n import t
+
+
+_CAT_LABEL = {}
+POPUP_ITEMS = 10
 
 
 class PointDialog(QDialog):
@@ -68,17 +78,49 @@ class TeleportsPage(Page):
         self.ctl = ctl
         self.book = ctl.teleport_book()
         self._rows: list[Point] = []
+        self._pois: list[Poi] = []            # live POIs of `_poi_zone`
+        self._poi_zone = ""
+        self._last_zone = ""                  # last zone auto-selected (so a manual choice is not overridden)
+        self._items: list[tuple[str, object]] = []   # table rows: ("poi", Poi) | ("pt", Point)
 
         fc, fl = card(t("tp.filters"))
         row = QHBoxLayout(); row.setSpacing(8)
         self.world = QComboBox(); self.zone = QComboBox()
         self.world.setMinimumWidth(170); self.zone.setMinimumWidth(190)
         self.current_btn = button(t("tp.current_zone"), "locate")
-        self.search = QLineEdit(); self.search.setPlaceholderText(t("tp.search_ph")); self.search.setClearButtonEnabled(True)
+        self.refresh_btn = button(t("tp.refresh"), "refresh")
+        _CAT_LABEL.update(door=t("tp.cat_door"), teleporter=t("tp.cat_teleporter"), npc=t("tp.cat_npc"))
+        self.cat = QComboBox()
+        for key, label in (("", "tp.cat_all"), ("door", "tp.cat_door"), ("teleporter", "tp.cat_teleporter"),
+                           ("npc", "tp.cat_npc"), ("saved", "tp.cat_saved")):
+            self.cat.addItem(t(label), key)
+        self.search = QComboBox(); self.search.setEditable(True)
+        self.search.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.search.setMinimumWidth(260)
+        self.search.lineEdit().setPlaceholderText(t("tp.search_ph")); self.search.lineEdit().setClearButtonEnabled(True)
+        comp = QCompleter(self.search.model(), self.search)
+        comp.setFilterMode(Qt.MatchFlag.MatchContains); comp.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        comp.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.search.setCompleter(comp)
+        self._sugg: dict[str, tuple[str, str]] = {}   # label -> (kind, key); kind: zone | exit | poi | pt
+        self._sugg_key: tuple = ()
+        self._book_gen = 0
+        self._map: MapData | None = None
         for lbl, w in ((t("tp.world"), self.world), (t("tp.zone"), self.zone)):
             row.addWidget(QLabel(lbl)); row.addWidget(w)
-        row.addWidget(self.current_btn); row.addWidget(self.search, 1)
+        row.addWidget(self.current_btn); row.addWidget(self.refresh_btn)
         fl.addLayout(row)
+        row2 = QHBoxLayout(); row2.setSpacing(8)
+        row2.addWidget(QLabel(t("tp.category"))); row2.addWidget(self.cat); row2.addWidget(self.search, 1)
+        fl.addLayout(row2)
+        row3 = QHBoxLayout(); row3.setSpacing(8)
+        self.travel_btn = button(t("tp.travel"), "teleport", primary=True)
+        self.cancel_btn = button(t("tp.cancel"), "close"); self.cancel_btn.setEnabled(False)
+        self.travel_status = QLabel(""); self.travel_status.setObjectName("PageSub"); self.travel_status.setWordWrap(True)
+        row3.addWidget(self.travel_btn); row3.addWidget(self.cancel_btn); row3.addWidget(self.travel_status, 1)
+        fl.addLayout(row3)
+        hint = QLabel(t("tp.hint_doors")); hint.setObjectName("PageSub"); hint.setWordWrap(True)
+        fl.addWidget(hint)
         self.root.addWidget(fc)
 
         lc, ll = card(t("tp.points"))
@@ -105,15 +147,28 @@ class TeleportsPage(Page):
         ll.addLayout(bar)
         self.root.addWidget(lc, 1)
 
+        for cb in (self.world, self.zone, self.cat, self.search):     # popup anchored below the box, fixed height, scrollable
+            cb.setMaxVisibleItems(POPUP_ITEMS)
+            cb.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._fill_worlds()
         self.world.currentIndexChanged.connect(lambda _=0: (self._fill_zones(), self.refresh()))
         self.zone.currentIndexChanged.connect(lambda _=0: self.refresh())
-        self.search.textChanged.connect(lambda _=None: self.refresh())
-        self.current_btn.clicked.connect(lambda _=False: self.use_current_zone())
+        self.search.editTextChanged.connect(lambda _=None: self.refresh())
+        self.search.activated.connect(lambda i: self._pick(self.search.itemText(i)))
+        comp.activated[str].connect(self._pick)
+        self.current_btn.clicked.connect(lambda _=False: (self.use_current_zone(), self.refresh_live()))
+        self.refresh_btn.clicked.connect(lambda _=False: self.refresh_live())
+        self.cat.currentIndexChanged.connect(lambda _=0: self.refresh())
+        self.travel_btn.clicked.connect(lambda _=False: self.travel())
+        self.cancel_btn.clicked.connect(lambda _=False: self.ctl.cancel_travel())
+        ctl.zone_pois_changed.connect(self.on_pois)
+        ctl.travel_status.connect(self.on_travel)
+        ctl.client_status_changed.connect(self.sync_client)
         self.save_btn.clicked.connect(lambda _=False: self.save_dialog())
         ctl.teleports_changed.connect(self._book_changed)
         ctl.teleport_result.connect(self.on_result)
         self.refresh()
+        self.sync_client()
 
     # ---- filters ----
     def _fill_worlds(self):
@@ -134,7 +189,77 @@ class TeleportsPage(Page):
         self.zone.blockSignals(False)
 
     def filters(self) -> tuple[str, str, str]:
-        return self.world.currentData() or "", self.zone.currentData() or "", self.search.text()
+        return self.world.currentData() or "", self.zone.currentData() or "", self.search.currentText()
+
+    def set_search(self, text: str = ""):
+        self.search.setEditText(text)
+
+    # ---- suggestions (cascade World -> Zone -> points) ----
+    def _map_pois(self, zone: str) -> list[Poi]:
+        try:
+            if self._map is None:
+                self._map = MapData()
+            return self._map.pois(zone)
+        except Exception:
+            return []
+
+    def _suggestions(self, w: str, z: str) -> list[tuple[str, str, str]]:
+        out: list[tuple[str, str, str]] = []
+        names = dict(self.book.worlds()); znames = dict(self.book.zones(None))
+        if z:
+            if self._live_visible():
+                out += [(p.name, "poi", p.id) for p in self._pois]
+            seen = set()
+            for p in self._map_pois(z):
+                if p.dest and p.dest not in seen:
+                    seen.add(p.dest)
+                    out.append((f"→ {znames.get(p.dest, p.dest.split('/')[-1])}", "exit", p.dest))
+            out += [(f"{p.name} ({t('tp.cat_saved')})", "pt", p.id) for p in self.book.points(w, z)]
+        else:
+            if not w and self._poi_zone and self._pois:
+                out += [(p.name, "poi", p.id) for p in self._pois]
+            for zid, zn in self.book.zones(w):
+                out.append((zn if w else f"{zn} · {names.get(self.book.locate(zid)[0], '')}", "zone", zid))
+            out += [(f"{p.name} ({t('tp.cat_saved')})", "pt", p.id) for p in self.book.points(w, "")]
+        return out
+
+    def _fill_suggestions(self):
+        w, z = self.world.currentData() or "", self.zone.currentData() or ""
+        key = (w, z, self._live_visible(), len(self._pois), self._poi_zone, self._book_gen)
+        if key == self._sugg_key:
+            return
+        self._sugg_key = key
+        self._sugg = {}
+        txt = self.search.currentText()
+        self.search.blockSignals(True)
+        self.search.clear()
+        for label, kind, k in self._suggestions(w, z):
+            while label in self._sugg:
+                label += " "
+            self._sugg[label] = (kind, k)
+            self.search.addItem(label)
+        self.search.setEditText(txt)
+        self.search.blockSignals(False)
+
+    def suggestion_labels(self) -> list[str]:
+        return [self.search.itemText(i) for i in range(self.search.count())]
+
+    def _pick(self, label: str):
+        ent = self._sugg.get(label)
+        if ent is None:
+            return
+        kind, key = ent
+        self.search.blockSignals(True); self.search.setEditText(""); self.search.blockSignals(False)
+        if kind in ("zone", "exit"):
+            self.select(*self.book.locate(key))
+            return
+        self.cat.blockSignals(True); self.cat.setCurrentIndex(0); self.cat.blockSignals(False)
+        self.refresh()
+        want = "poi" if kind == "poi" else "pt"
+        for r, (k, p) in enumerate(self._items):
+            if k == want and p.id == key:
+                self.table.selectRow(r); self.table.scrollToItem(self.table.item(r, 0))
+                break
 
     def select(self, world: str, zone: str):
         i = self.world.findData(world)
@@ -152,30 +277,151 @@ class TeleportsPage(Page):
         if not zone:
             self.status.setText(str(t("tp.msg_no_zone")))
             return False
+        if self.book.note_zone(zone):                      # world / zone newer than the shipped catalog
+            self._fill_worlds()
         world, zid = self.book.locate(zone)
         if self.world.findData(world) < 0:
             self.status.setText(str(t("tp.msg_zone_unlisted", zone=zone)))
             self.select("", "")
-            self.search.setText(zone.split("/")[-1])
             return False
-        self.search.clear()
+        self.set_search("")
         self.select(world, zid)
         return True
 
+    # ---- live zone ----
+    def sync_client(self):
+        """Client attached / zone changed: select the current zone (once per zone change) and read its live POIs."""
+        try:
+            zone = self.ctl.current_zone()
+            if zone and zone != self._last_zone:
+                self._last_zone = zone
+                self.use_current_zone()
+                self.refresh_live()
+            elif not zone and self._last_zone:
+                self._last_zone = ""
+                self._pois, self._poi_zone = [], ""
+                self.refresh()
+        except Exception as e:                             # never block the page: show a readable state instead
+            self._fail(e)
+
+    def _fail(self, e: Exception):
+        from loguru import logger
+        logger.opt(exception=e).error(f"teleports page: {type(e).__name__}: {e}")
+        self.status.setText(str(t("tp.msg_error")))
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        try:
+            if self.ctl.current_zone():
+                self.refresh_live()
+        except Exception as ex:
+            self._fail(ex)
+
+    def refresh_live(self):
+        if not self.ctl.current_zone():
+            self.status.setText(str(t("tp.msg_no_zone")))
+            return
+        self.ctl.request_zone_pois()
+
+    def on_pois(self, d: dict):
+        if not d.get("ok"):
+            self._pois, self._poi_zone = [], ""
+            self.status.setText(str(t("tp.msg_no_client" if d.get("code") == "no_client" else "tp.msg_error")))
+        else:
+            self._pois = [Poi.from_dict(p) for p in d.get("pois", [])]
+            self._poi_zone = d.get("zone", "")
+            self.status.setText(str(t("tp.msg_pois", n=len(self._pois)) if d.get("live", True)
+                                    else t("tp.msg_pois_map", n=len(self._pois))))
+        self.refresh()
+
+    def travel(self):
+        zone = self.zone.currentData() or ""
+        if not zone:
+            self.travel_status.setText(str(t("tp.msg_pick_zone")))
+            return
+        if not self._travel_known(zone):
+            self.travel_status.setText(str(t("tp.msg_no_travel_data")))
+            return
+        self.ctl.travel_to_zone(zone)
+
+    def _travel_known(self, zone: str) -> bool:
+        """True if traversalData knows this zone (Go to Zone needs its exits)."""
+        try:
+            if self._map is None:
+                self._map = MapData()
+            world = zone.replace("\\", "/").strip("/").split("/")[0]
+            known = {norm_zone(z) for z in self._map.zone_names.get(world, {})}
+            return norm_zone(zone) in known or bool(self._map.pois(zone))
+        except Exception:
+            return False
+
+    def _travel_hint(self):
+        z = self.zone.currentData() or ""
+        if z and not self._travel_known(z):
+            self.travel_status.setText(str(t("tp.msg_no_travel_data")))
+        elif self.travel_status.text() == str(t("tp.msg_no_travel_data")):
+            self.travel_status.setText("")
+
+    def on_travel(self, d: dict):
+        st = d.get("state", "")
+        key = {"running": "tp.travel_running", "done": "tp.travel_done", "failed": "tp.travel_failed",
+               "cancelled": "tp.travel_cancelled", "no_client": "tp.msg_no_client"}.get(st, "tp.msg_error")
+        self.travel_status.setText(str(t(key, zone=d.get("zone", ""), current=d.get("current", ""))))
+        self.cancel_btn.setEnabled(st == "running")
+        self.travel_btn.setEnabled(st != "running")
+        if st == "done":
+            self.sync_client()
+
     # ---- list ----
+    def _live_visible(self) -> bool:
+        """Live POIs belong to the client's zone: shown only while that zone is the selected one."""
+        z = self.zone.currentData() or ""
+        return bool(self._pois) and bool(z) and norm_zone(z) == norm_zone(self._poi_zone)
+
     def refresh(self):
         w, z, q = self.filters()
+        cat = self.cat.currentData() or ""
         self._rows = self.book.points(w, z, q)
+        items: list[tuple[str, object]] = []
+        if cat != "saved" and self._live_visible():
+            items += [("poi", p) for p in filter_pois(self._pois, q, cat if cat in ("door", "teleporter", "npc") else "")]
+        if cat in ("", "saved"):
+            items += [("pt", p) for p in self._rows]
+        self._items = items
         names = dict(self.book.worlds())
         znames = dict(self.book.zones(None))
-        self.table.setRowCount(len(self._rows))
-        for r, p in enumerate(self._rows):
-            label = p.name + (f"  ({t('tp.custom')})" if p.user else "")
-            place = f"{names.get(p.world, p.world)} / {znames.get(p.zone, p.zone)}"
-            for c, v in enumerate((label, place, f"{p.x:.1f}, {p.y:.1f}, {p.z:.1f}")):
-                self.table.setItem(r, c, QTableWidgetItem(v))
-            self.table.setCellWidget(r, 3, self._actions(p))
-        self.empty.setVisible(not self._rows)
+        self.table.setRowCount(len(items))
+        for r, (kind, p) in enumerate(items):
+            if kind == "poi":
+                where = _CAT_LABEL.get(p.category, t("tp.cat_all")) + (f" → {znames.get(p.dest, p.dest.split('/')[-1])}" if p.dest else "")
+                label = p.name
+                xyz = f"{p.x:.0f}, {p.y:.0f}, {p.z:.0f}" + (f"  ·  {p.dist:.0f}" if p.dist is not None else "")
+                actions = self._poi_actions(p)
+            else:
+                label = p.name + (f"  ({t('tp.custom')})" if p.user else "")
+                where = f"{names.get(p.world, p.world)} / {znames.get(p.zone, p.zone)}"
+                xyz = f"{p.x:.1f}, {p.y:.1f}, {p.z:.1f}"
+                actions = self._actions(p)
+            for c, v in enumerate((label, where, xyz)):
+                self.table.setItem(r, c, QTableWidgetItem(str(v)))
+            self.table.setCellWidget(r, 3, actions)
+        self.empty.setVisible(not items)
+        self._fill_suggestions()
+        self._travel_hint()
+
+    def _poi_actions(self, p: Poi) -> QWidget:
+        box = QWidget(); lay = QHBoxLayout(box); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(4)
+        tp = button(t("tp.btn_tp"), "teleport"); tp.setObjectName("Btn")
+        tp.clicked.connect(lambda _=False, pid=p.id: self.teleport_poi(pid))
+        lay.addWidget(tp)
+        box.tp_btn = tp
+        return box
+
+    def teleport_poi(self, pid: str):
+        p = next((q for q in self._pois if q.id == pid), None)
+        if p is None:
+            return
+        self.ctl.teleport_to({"name": p.name, "zone": self._poi_zone, "x": p.x, "y": p.y, "z": p.z, "safe": True})
 
     def _actions(self, p: Point) -> QWidget:
         box = QWidget(); lay = QHBoxLayout(box); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(4)
@@ -192,6 +438,7 @@ class TeleportsPage(Page):
 
     def _book_changed(self):
         self.book.reload()
+        self._book_gen += 1
         cur = (self.world.currentData() or "", self.zone.currentData() or "")
         self._fill_worlds()
         self.select(*cur)

@@ -126,6 +126,13 @@ class GUICommandType(Enum):
     GetCurrentPos = auto()     # GUI -> Backend: data = dict(world, zone, name) -> CurrentPosReply
     CurrentPosReply = auto()   # Backend -> GUI: data = dict(ok, code, ctx, zone, x, y, z, yaw)
     TeleportResult = auto()    # Backend -> GUI: data = dict(code: ok|no_client|zone_mismatch|error, name, expected, current)
+    GetZonePOIs = auto()       # GUI -> Backend: read doors / teleporters / NPCs of the current zone
+    ZonePOIs = auto()          # Backend -> GUI: data = dict(ok, code, zone, pois=[Poi dict], live)
+    GetQuestProgress = auto()  # GUI -> Backend: read tracked + active quests (language-independent ids / keys)
+    QuestProgress = auto()     # Backend -> GUI: data = dict(ok, code, zone, tracked, active=[dict(id, key, mainline)])
+    TravelToZone = auto()      # GUI -> Backend: data = dict(zone, mass?) cross-zone / cross-world navigation
+    CancelTravel = auto()      # GUI -> Backend
+    TravelStatus = auto()      # Backend -> GUI: data = dict(state: running|done|failed|cancelled|no_client, zone, current)
 
 
 

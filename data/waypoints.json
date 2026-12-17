@@ -188,6 +188,247 @@
           "waypoints": []
         }
       ]
+    },
+    {
+      "id": "Novus",
+      "name": "Novus",
+      "zones": [
+        {
+          "id": "Novus/NV_Z01_Conatus",
+          "name": "Conatus",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z02_StoneOfHeaven",
+          "name": "Stone Of Heaven",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z03_PuertoNuovo_MQ",
+          "name": "Puerto Nuovo MQ",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z03_PuertoNuovo_VA",
+          "name": "Puerto Nuovo VA",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z04_NewVicorgia",
+          "name": "New Vicorgia",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z05_LaVilleRose",
+          "name": "La Ville Rose",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z06_NucleusGallery",
+          "name": "Nucleus Gallery",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z07_DoomMoon",
+          "name": "Doom Moon",
+          "waypoints": []
+        },
+        {
+          "id": "Novus/NV_Z08_DaseinEstate",
+          "name": "Dasein Estate",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Wallaru",
+      "name": "Wallaru",
+      "zones": [
+        {
+          "id": "Wallaru/WL_Z01_Hub",
+          "name": "Hub",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z02_Outback",
+          "name": "Outback",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z03_Kingsland",
+          "name": "Kingsland",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z04_TheDreaming",
+          "name": "The Dreaming",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z05_Wobbegong_JT",
+          "name": "Wobbegong JT",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z06_CollieRanch",
+          "name": "Collie Ranch",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z07_EucalyptusForest",
+          "name": "Eucalyptus Forest",
+          "waypoints": []
+        },
+        {
+          "id": "Wallaru/WL_Z08_BillabongResort",
+          "name": "Billabong Resort",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Aquila",
+      "name": "Aquila",
+      "zones": [
+        {
+          "id": "Aquila/AQ_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        },
+        {
+          "id": "Aquila/AQ_Z01_MountOlympus",
+          "name": "Mount Olympus",
+          "waypoints": []
+        },
+        {
+          "id": "Aquila/AQ_Z02_Atlantea",
+          "name": "Atlantea",
+          "waypoints": []
+        },
+        {
+          "id": "Aquila/AQ_Z02_Atlantea02",
+          "name": "Atlantea02",
+          "waypoints": []
+        },
+        {
+          "id": "Aquila/AQ_Z03_Tartarus",
+          "name": "Tartarus",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Arcanum",
+      "name": "Arcanum",
+      "zones": [
+        {
+          "id": "Arcanum/AR_Z01_Hub",
+          "name": "Hub",
+          "waypoints": []
+        },
+        {
+          "id": "Arcanum/AR_Z02_LowerDecks",
+          "name": "Lower Decks",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Darkmoor",
+      "name": "Darkmoor",
+      "zones": [
+        {
+          "id": "Darkmoor/DM_Z00_OutsidersCamp",
+          "name": "Outsiders Camp",
+          "waypoints": []
+        },
+        {
+          "id": "Darkmoor/DM_Z01_Graveholm",
+          "name": "Graveholm",
+          "waypoints": []
+        },
+        {
+          "id": "Darkmoor/DM_Z02_MortalPlain",
+          "name": "Mortal Plain",
+          "waypoints": []
+        },
+        {
+          "id": "Darkmoor/DM_Z03_HowlingLands",
+          "name": "Howling Lands",
+          "waypoints": []
+        },
+        {
+          "id": "Darkmoor/DM_Z04_BlackLagoon",
+          "name": "Black Lagoon",
+          "waypoints": []
+        },
+        {
+          "id": "Darkmoor/DM_Z05_ScholomanceEntrance",
+          "name": "Scholomance Entrance",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Ahmarra",
+      "name": "Ahmarra",
+      "zones": [
+        {
+          "id": "Ahmarra/AH_Z00_BaleFlotilla",
+          "name": "Bale Flotilla",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z01_WesternSea",
+          "name": "Western Sea",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z02_FloodedCity",
+          "name": "Flooded City",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z03_IslandOfTheStorm",
+          "name": "Island Of The Storm",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z04_PrimalArchipelago",
+          "name": "Primal Archipelago",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z05_EasternSea",
+          "name": "Eastern Sea",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z06_ForbiddenCity",
+          "name": "Forbidden City",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z07_AkashicCityB",
+          "name": "Akashic City B",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z08_AkashicCityY",
+          "name": "Akashic City Y",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z09_AkashicCityW",
+          "name": "Akashic City W",
+          "waypoints": []
+        },
+        {
+          "id": "Ahmarra/AH_Z10_DarkWaterTrench",
+          "name": "Dark Water Trench",
+          "waypoints": []
+        }
+      ]
     }
   ]
 }

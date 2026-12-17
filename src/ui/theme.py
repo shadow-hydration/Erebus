@@ -287,7 +287,7 @@ QPlainTextEdit, QTextEdit {{ background: {INPUT_BG}; border: 1px solid {INPUT_BO
 QComboBox, QDoubleSpinBox, QSpinBox {{ background: {INPUT_BG}; border: 1px solid {INPUT_BORDER}; border-radius: {RADIUS_SM}px;
     padding: 0 10px; height: {H}px; selection-background-color: {ACCENT}; }}
 QComboBox:focus, QDoubleSpinBox:focus, QSpinBox:focus {{ border-color: {ACCENT}; }}
-QComboBox {{ padding-right: 26px; }}
+QComboBox {{ padding-right: 26px; combobox-popup: 0; }}
 QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center right; border: none; width: 24px; }}
 QComboBox::down-arrow {{ image: {dn}; width: 12px; height: 12px; }}
 QComboBox QAbstractItemView {{ background: {CARD}; border: 1px solid {CARD_BORDER}; selection-background-color: {HOVER}; selection-color: {TEXT}; outline: none; padding: 2px; }}

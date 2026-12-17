@@ -19,6 +19,10 @@ def driver():
         to_gui.put(GUICommand(T.BotEvent, {"type": "state", "state": "running", "name": "a.txt", "line": 42}))
         to_gui.put(GUICommand(T.BotEvent, {"type": "log", "level": "error", "msg": "a.txt:42: VMError: boom", "ts": time.time()}))
         to_gui.put(GUICommand(T.SelfTestResult, [("p1.coordinates", True, "XYZ(1,2,3)"), ("p1.quest", False, "HookNotActive")]))
+        to_gui.put(GUICommand(T.ZonePOIs, {"ok": True, "zone": "WizardCity/WC_Hub", "live": True, "pois": [
+            {"id": "live:1", "name": "Unicorn Way", "category": "door", "x": 1, "y": 2, "z": 3, "source": "live", "dest": "", "dist": 5.0}]}))
+        to_gui.put(GUICommand(T.TravelStatus, {"state": "running", "zone": "Krokotopia/KT_Hub", "current": "WizardCity/WC_Hub"}))
+        to_gui.put(GUICommand(T.TravelStatus, {"state": "done", "zone": "Krokotopia/KT_Hub", "current": "Krokotopia/KT_Hub"}))
         to_gui.put(GUICommand(T.WaypointList, [{"name": "home", "zone": "WizardCity/Ravenwood", "x": 1.0, "y": 2.0, "z": 3.0}]))
         to_gui.put(GUICommand(T.StatusSnapshot, {"clients": 2, "bot": {"state": "running", "name": "a.txt", "line": 42}, "modules": ["combat"],
             "game_path": "OK", "game_path_valid": True, "speed": 2.5}))
@@ -48,18 +52,36 @@ def driver():
         to_gui.put(GUICommand(T.UpdateWindow, ("stat_viewer", [{"key": "est_dmg", "label": "Est", "value": "9 vs Boss"},
                                                                  {"key": "name", "label": "Name", "value": "Ana - L1"}])))
         time.sleep(1.0)
+        # real navigation: click the sidebar "Teleports" button (queued onto the GUI thread) and check the page switched
+        from PyQt6.QtCore import QMetaObject, Qt
+        from PyQt6.QtWidgets import QApplication, QPushButton
+        from src.ui.pages.teleports import TeleportsPage
+        btn = next(w for w in QApplication.allWidgets() if isinstance(w, QPushButton) and w.text() == "Teleports"
+                   or isinstance(w, QPushButton) and w.text() == "Teletrasporti")
+        QMetaObject.invokeMethod(btn, "click", Qt.ConnectionType.QueuedConnection)
+        time.sleep(1.0)
+        page = next(w for w in QApplication.allWidgets() if isinstance(w, TeleportsPage))
+        assert page.isVisible(), "Teleports page not visible after sidebar click"
         # expect the GUI to have asked for a scan at startup
         got = []
         while not to_backend.empty():
             got.append(to_backend.get().com_type)
         assert T.ScanScripts in got, got
+        assert T.GetQuestProgress in got, got                     # the header badge polls through the real controller
+        from src.ui.widgets.quest_badge import QuestProgressBadge
+        badge = next(w for w in QApplication.allWidgets() if isinstance(w, QuestProgressBadge))
+        assert badge.isVisible() and badge.label.text(), "quest badge not mounted"
+        to_gui.put(GUICommand(T.QuestProgress, {"ok": True, "zone": "WizardCity/WC_Hub", "tracked": {"id": 1, "key": "k", "mainline": True},
+                                                "active": [{"id": 1, "key": "k", "mainline": True}]}))
+        time.sleep(0.6)
+        assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
         to_gui.put(GUICommand(T.Close))
     except Exception as e:
         errors.append(e)
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.0.0", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.0.1", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

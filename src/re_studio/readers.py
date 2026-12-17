@@ -359,6 +359,76 @@ async def gameclient_rtti_rows(client, base: int = 0, max_rows: int = 30) -> lis
         rows.append(_row(f"  GameClient+0x{off:X}", "OK", sc["base"] + off, name, f"-> 0x{ptr:X}", base))
     if len(hits) > max_rows:
         rows.append(_row("  ...", "OK", 0, f"{len(hits) - max_rows} more", "", base))
+    for off, ptr, name in hits:
+        if any(k in name for k in WORLD_DUMP_KEYS):
+            rows.extend(await world_dump_rows(client, f"GameClient+0x{off:X} {name}", ptr, base))
+    return rows
+
+
+# ---- read-only layout dump of OrderedWorlds / WorldHubZoneMapper (layout unverified: dump first, decode later) ----
+WORLD_DUMP_KEYS = ("OrderedWorlds", "WorldHubZoneMapper")
+_DUMP_BYTES, _DUMP_DEREF, _DUMP_ELEMS = 0x80, 12, 6
+
+
+def ascii_preview(raw: bytes, min_len: int = 3, limit: int = 48) -> str:
+    """First printable-ASCII run of at least `min_len` bytes in `raw` ('' if none)."""
+    run = bytearray()
+    for b in bytes(raw) + b"\x00":
+        if 32 <= b < 127:
+            run.append(b)
+            continue
+        if len(run) >= min_len:
+            return run[:limit].decode("ascii")
+        run.clear()
+    return ""
+
+
+def vector_span(begin: int, end: int, max_bytes: int = 0x4000) -> int:
+    """Element-byte span if (begin, end) look like a std::vector pointer pair, else 0."""
+    from wizwalker.memory import resolve as R
+    return end - begin if R.valid_ptr(begin) and R.valid_ptr(end) and 0 < end - begin <= max_bytes and not (end - begin) & 7 else 0
+
+
+async def _read_raw(client, addr: int, n: int) -> bytes:
+    from wizwalker.memory.memory_object import DynamicMemoryObject
+
+    class _R(DynamicMemoryObject):
+        pass
+    return bytes(await _R(client.hook_handler, addr).read_bytes(addr, n))
+
+
+async def world_dump_rows(client, label: str, ptr: int, base: int = 0) -> list[dict]:
+    """First qwords of the object, each valid pointer's RTTI / readable string, and vector-like pointer pairs with their first
+    elements. Read-only, every read bounded and wrapped; failures become rows, never exceptions."""
+    import struct
+    from wizwalker.memory import resolve as R
+    raw, err = await _try(_read_raw(client, ptr, _DUMP_BYTES), 4.0)
+    if not raw:
+        return [_row(f"  dump {label}", "WARN", ptr, "", err or "unreadable", base)]
+    q = [struct.unpack_from("<Q", raw, i)[0] for i in range(0, len(raw) - 7, 8)]
+    rows = [_row(f"  dump {label}", "OK", ptr, f"{len(q)} qwords", " ".join(f"+{i * 8:X}:{v:X}" for i, v in enumerate(q)), base)]
+    pre = ascii_preview(raw)
+    if pre:
+        rows.append(_row("    inline text", "OK", ptr, pre, "", base))
+    shown = 0
+    for i, v in enumerate(q):
+        if shown >= _DUMP_DEREF or not R.valid_ptr(v):
+            continue
+        shown += 1
+        nm = await R.rtti_name(client.hook_handler, v)
+        tgt, _e = await _try(_read_raw(client, v, 0x40), 3.0)
+        txt = ascii_preview(tgt) if tgt else ""
+        rows.append(_row(f"    +0x{i * 8:X} -> 0x{v:X}", "OK", v, nm or txt or "?", f"rtti={nm or '-'} text={txt or '-'}", base))
+        nxt = q[i + 1] if i + 1 < len(q) else 0
+        span = vector_span(v, nxt)
+        if span:
+            els = []
+            for k in range(min(span // 8, _DUMP_ELEMS)):
+                e, _e = await _try(_read_raw(client, v + k * 8, 8), 3.0)
+                ev = struct.unpack("<Q", e)[0] if e else 0
+                t2, _e = await _try(_read_raw(client, ev, 0x40), 3.0) if R.valid_ptr(ev) else (None, "")
+                els.append(f"[{k}] {ev:X} {ascii_preview(t2) if t2 else ''}")
+            rows.append(_row(f"    +0x{i * 8:X}..+0x{i * 8 + 8:X} vector-like", "OK", v, f"{span // 8} slots", "; ".join(els), base))
     return rows
 
 

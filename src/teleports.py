@@ -57,12 +57,22 @@ def world_of_zone(zone: str) -> str:
 
 
 class TeleportBook:
-    def __init__(self, defaults: Path | None = None, user: Path | None = None):
+    def __init__(self, defaults: Path | None = None, user: Path | None = None, catalog: dict | None = None):
+        if catalog is None and defaults is None:           # production: real zones known by the navigator
+            try:
+                from src.zone_poi import MapData
+                catalog = MapData().catalog()
+            except Exception as e:                         # the page must open even without map data
+                from loguru import logger
+                logger.warning(f"teleports: zone catalog unavailable: {type(e).__name__}: {e}")
+                catalog = {}
+        self._catalog = catalog or {}
         self.defaults = Path(defaults) if defaults else defaults_path()
         self.user_path = Path(user) if user else app_dirs.app_data_dir() / USER_FILE
         self._worlds: list[dict] = []          # [{id, name, zones: [{id, name}]}]
         self._default_pts: list[Point] = []
         self._user_pts: list[Point] = []
+        self._live: dict[str, list[str]] = {}   # worlds / zones seen live on the client but absent from the catalog
         self.reload()
 
     # ---- load / save ----
@@ -81,6 +91,8 @@ class TeleportBook:
                 self._worlds.append({"id": str(w["id"]), "name": str(w.get("name") or w["id"]), "zones": zones})
         except (OSError, ValueError, KeyError, TypeError):
             self._worlds, self._default_pts = [], []
+        self._merge_catalog()
+        self._merge_live()
         try:
             for p in json.loads(self.user_path.read_text(encoding="utf-8")):
                 self._user_pts.append(Point(str(p["id"]), str(p["name"]), str(p.get("world") or world_of_zone(p.get("zone", ""))),
@@ -90,6 +102,51 @@ class TeleportBook:
             pass
         except (OSError, ValueError, KeyError, TypeError):
             self._user_pts = []                # unreadable: start empty, next save replaces it
+
+    def _merge_catalog(self):
+        """Add every zone of the navigator catalog (world id -> [(zone id, name)]) missing from the defaults."""
+        by_id = {w["id"]: w for w in self._worlds}
+        for wid, zones in self._catalog.items():
+            w = by_id.get(wid)
+            if w is None:
+                w = {"id": wid, "name": wid, "zones": []}
+                self._worlds.append(w); by_id[wid] = w
+            known = {norm_zone(z["id"]) for z in w["zones"]}
+            for zid, name in zones:
+                if norm_zone(zid) not in known:
+                    known.add(norm_zone(zid)); w["zones"].append({"id": zid, "name": name})
+
+    def _merge_live(self):
+        by_id = {w["id"]: w for w in self._worlds}
+        for wid, zones in self._live.items():
+            w = by_id.get(wid)
+            if w is None:
+                w = {"id": wid, "name": wid, "zones": []}
+                self._worlds.append(w); by_id[wid] = w
+            known = {norm_zone(z["id"]) for z in w["zones"]}
+            for zid in zones:
+                if norm_zone(zid) not in known:
+                    known.add(norm_zone(zid)); w["zones"].append({"id": zid, "name": zid.split("/")[-1] or zid})
+
+    def note_zone(self, zone: str) -> bool:
+        """Register a zone read live from the client (new worlds / zones after the shipped catalog). True if it was new."""
+        z = (zone or "").replace("\\", "/").strip("/")
+        w = world_of_zone(z)
+        if not w or "/" not in z:
+            return False
+        if any(norm_zone(x["id"]) == norm_zone(z) for ww in self._worlds if ww["id"] == w for x in ww["zones"]):
+            return False
+        self._live.setdefault(w, []).append(z)
+        self._merge_live_one(w)
+        return True
+
+    def _merge_live_one(self, wid: str):
+        keep = self._live
+        self._live = {wid: keep[wid]}
+        try:
+            self._merge_live()
+        finally:
+            self._live = keep
 
     def _save(self):
         atomic_write_text(self.user_path, json.dumps([p.to_dict() for p in self._user_pts], indent=2))

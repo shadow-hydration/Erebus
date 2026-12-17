@@ -12,6 +12,7 @@ from src.ui.window import Titlebar
 class Shell(QObject):
     def __init__(self, window, central: QWidget, title: str, pinned: bool):
         super().__init__(window)
+        self.quest_badge = None
         central.setObjectName("Root")
         outer = QHBoxLayout(central)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -29,12 +30,23 @@ class Shell(QObject):
         self.sidebar.pin_clicked.connect(self.titlebar.pin_clicked)
         self.sidebar.set_pinned(pinned)
         self.right_layout.addWidget(self.titlebar)
+        self.header = QWidget(); self.header.setObjectName("TopHeader")
+        self._hl = QHBoxLayout(self.header); self._hl.setContentsMargins(8, 4, 8, 0)
+        self.right_layout.addWidget(self.header)
         outer.addWidget(right, 1)
         self._grip = QSizeGrip(central)
         self._grip.setFixedSize(14, 14)
         self._grip.hide()
         central.installEventFilter(self)
         self._central = central
+
+    def attach_controller(self, ctl):
+        """Mount the storyline badge in the top-centre header (called once the real controller exists)."""
+        from src.ui.widgets.quest_badge import QuestProgressBadge
+        if self.quest_badge is None:
+            self.quest_badge = QuestProgressBadge(ctl)
+            self._hl.addStretch(1); self._hl.addWidget(self.quest_badge, 3); self._hl.addStretch(1)
+        return self.quest_badge
 
     def eventFilter(self, obj, ev):
         from PyQt6.QtCore import QEvent

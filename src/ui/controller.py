@@ -86,6 +86,9 @@ class Controller(QObject):
     freecam_speed_changed = pyqtSignal(float)        # freecam speed changed with the mouse wheel
     teleports_changed = pyqtSignal()                 # waypoint book (user points) changed
     teleport_result = pyqtSignal(dict)               # outcome of a TP / position read: {code, name, expected, current}
+    quest_progress_changed = pyqtSignal(dict)         # raw tracked / active quests: {ok, code, zone, tracked, active}
+    zone_pois_changed = pyqtSignal(dict)             # live POIs of the current zone: {ok, code, zone, pois, live}
+    travel_status = pyqtSignal(dict)                 # cross-zone travel: {state, zone, current}
     client_status_changed = pyqtSignal()             # live per-client zone / Combat / Freecam / Speed (Controls strip)
 
     def __init__(self):
@@ -235,6 +238,10 @@ class Controller(QObject):
     def has_clients(self) -> bool: return bool(getattr(self, "_status", {}))
     def teleport_to(self, point: dict): ...                           # point: name, zone, x, y, z, yaw?
     def save_current_pos(self, world: str, zone: str, name: str): ...
+    def request_quest_progress(self): ...                              # -> quest_progress_changed
+    def request_zone_pois(self): ...                                   # -> zone_pois_changed
+    def travel_to_zone(self, zone: str, mass: bool = False): ...       # -> travel_status
+    def cancel_travel(self): ...
 
     def book_add_from_reply(self, d: dict):
         """CurrentPosReply -> user waypoint; failures surface through `teleport_result`."""
@@ -495,6 +502,17 @@ class MockController(Controller):
         self.log.append(("save_current_pos", world, zone, name))
         self.book_add_from_reply({"ok": True, "ctx": {"world": world, "zone": zone, "name": name},
                                   "zone": zone, "x": 1.0, "y": 2.0, "z": 3.0, "yaw": 0.0})
+    def request_quest_progress(self):
+        self.log.append(("quest_progress",))
+        self.quest_progress_changed.emit(dict(getattr(self, "mock_quests", {"ok": False, "code": "no_client"})))
+
+    def request_zone_pois(self):
+        self.log.append(("zone_pois",))
+        z = self.current_zone()
+        self.zone_pois_changed.emit({"ok": bool(z), "code": "" if z else "no_client", "zone": z, "live": True,
+                                     "pois": list(getattr(self, "mock_pois", [])) if z else []})
+    def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
+    def cancel_travel(self): self.log.append(("cancel_travel",))
     def delete_waypoint(self, name):
         self.set_waypoints([w for w in self._waypoints if w["name"] != name]); self.log.append(("del_waypoint", name))
     def tile_clients(self, preset, monitor): self.log.append(("tile", preset, monitor))
@@ -569,6 +587,15 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.TeleportResult:
             self.teleport_result.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.QuestProgress:
+            self.quest_progress_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.ZonePOIs:
+            self.zone_pois_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.TravelStatus:
+            self.travel_status.emit(dict(com.data or {}))
             return
         if com.com_type is GUICommandType.FreecamSpeed:
             self.freecam_speed_changed.emit(float(com.data or 0.0))
@@ -779,6 +806,22 @@ class QueueController(Controller):
     def teleport_to(self, point):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.TeleportTo, dict(point))
+
+    def request_quest_progress(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetQuestProgress, {})
+
+    def request_zone_pois(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetZonePOIs, {})
+
+    def travel_to_zone(self, zone, mass=False):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.TravelToZone, {"zone": zone, "mass": bool(mass)})
+
+    def cancel_travel(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.CancelTravel, None)
 
     def save_current_pos(self, world, zone, name):
         from src.gui.commands import GUICommandType

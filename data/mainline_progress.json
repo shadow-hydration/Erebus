@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "_doc": "Mainline storyline per world, in play order. Quests are matched by language-independent keys: id (QuestClientManager key), key (QuestData.name_lang_key), then title per language. Add only verified entries; worlds without data show no progress.",
+  "worlds": []
+}

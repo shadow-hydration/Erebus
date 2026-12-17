@@ -234,6 +234,10 @@ while True:
         folder_path = os.path.join(
             sys._MEIPASS, "wizwalker/extensions/wizsprinter/traversalData"
         )
+        _td_files = ("displayZones.txt", "gates_list.txt", "interactiveTeleporters.txt",
+                     "objectLocations.txt", "uniqueObjectLocations.txt", "zoneMap.txt")
+        if all(os.path.isfile(os.path.join(folder_path, f)) for f in _td_files):
+            break                                     # shipped with the build: read locally, never re-download
         if not os.path.exists(folder_path):
             os.makedirs(folder_path)
         download_file(
@@ -3439,6 +3443,14 @@ async def main():
                             asyncio.create_task(services.teleport_waypoint(str(com.data)))
                         case shadowgui.GUICommandType.TeleportTo:
                             asyncio.create_task(services.teleport_to(dict(com.data)))
+                        case shadowgui.GUICommandType.GetZonePOIs:
+                            asyncio.create_task(services.zone_pois(dict(com.data or {})))
+                        case shadowgui.GUICommandType.GetQuestProgress:
+                            asyncio.create_task(services.quest_progress(dict(com.data or {})))
+                        case shadowgui.GUICommandType.TravelToZone:
+                            asyncio.create_task(services.travel_to_zone(dict(com.data)))
+                        case shadowgui.GUICommandType.CancelTravel:
+                            services.cancel_travel()
                         case shadowgui.GUICommandType.GetCurrentPos:
                             asyncio.create_task(services.current_pos(dict(com.data)))
                         case shadowgui.GUICommandType.TileClients:

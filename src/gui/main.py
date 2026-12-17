@@ -44,7 +44,27 @@ class GUIContext:
     pass
 
 
+def install_error_logging():
+    """An exception in a Qt slot (e.g. a sidebar click) must always reach the logger with its full traceback;
+    a windowed exe has no console, so the default hook would swallow it."""
+    import sys, threading, traceback
+    from PyQt6.QtCore import QtMsgType, qInstallMessageHandler
+
+    def _hook(et, ev, tb):
+        logger.opt(exception=(et, ev, tb)).error(f"unhandled exception: {et.__name__}: {ev}")
+    sys.excepthook = _hook
+    threading.excepthook = lambda a: _hook(a.exc_type, a.exc_value, a.exc_traceback)
+
+    def _qt(kind, ctx, msg):
+        if kind in (QtMsgType.QtCriticalMsg, QtMsgType.QtFatalMsg):
+            logger.error(f"qt: {msg}")
+        elif kind == QtMsgType.QtWarningMsg and "propagateSizeHints" not in msg:
+            logger.warning(f"qt: {msg}")
+    qInstallMessageHandler(_qt)
+
+
 def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, tool_name, tool_version, gui_on_top, langcode, gui_font='Segoe UI', gui_font_size=9, tool_author='local', settings=None, smoke_test=None):
+    install_error_logging()
     tl = load_lang(langcode)
     _cherax = (settings.get_setting('ui_shell') if settings else None) != 'legacy'
     if _cherax:
@@ -400,6 +420,10 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
         hotkeys_tab = build_hotkeys_tab(ctx)
         tabs.addTab(hotkeys_tab, tl('hotkeys'))
 
+    if ui_ctl is not None:                       # Teleports (sidebar key "teleports", right after Hotkeys)
+        from src.ui.pages.teleports import TeleportsPage
+        tabs.addTab(TeleportsPage(ui_ctl), 'Teleports', native=True)
+
     ctx.current_tab_name = tl('camera')
     if ui_ctl is not None:
         from src.ui.pages.camera import CameraPage
@@ -694,6 +718,7 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
 
         # ---- auto-update (GitHub Releases): badge + dialog; swap goes through the normal 2-phase close ----
         ui_ctl.attach_ctx(ctx)
+        shell.attach_controller(ui_ctl)
         ui_ctl.close_requested.connect(window.close)
         ui_ctl.update_checked.connect(lambda rel, _e, _m: shell.sidebar.set_update(rel.version if rel else None))
         shell.sidebar.update_clicked.connect(settings_page.show_update)
@@ -952,7 +977,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
                         scripts_exports['on_selftest'](com.data)
 
                     case (GUICommandType.ClientStatus | GUICommandType.FreecamSpeed | GUICommandType.CurrentPosReply
-                          | GUICommandType.TeleportResult):
+                          | GUICommandType.TeleportResult | GUICommandType.ZonePOIs | GUICommandType.TravelStatus
+                          | GUICommandType.QuestProgress):
                         if ui_ctl is not None:
                             ui_ctl.on_backend(com)
 
@@ -988,8 +1014,16 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
             problems = []
             if not window.isVisible():
                 problems.append('main window not visible')
-            if _cherax and tabs.count() < 13:
-                problems.append(f'only {tabs.count()} pages built (expected 13)')
+            if _cherax and tabs.count() < 14:
+                problems.append(f'only {tabs.count()} pages built (expected 14)')
+            if _cherax:                            # real navigation: sidebar button -> page switch, no exception
+                try:
+                    from src.ui.pages.teleports import TeleportsPage
+                    shell.sidebar._buttons['teleports'].click()
+                    if not isinstance(tabs.currentWidget(), TeleportsPage):
+                        problems.append(f'Teleports click opened {type(tabs.currentWidget()).__name__}')
+                except Exception as e:
+                    problems.append(f'Teleports navigation raised {type(e).__name__}: {e}')
             if _cherax and ui_ctl is None:
                 problems.append('no UI controller')
             for p in problems:

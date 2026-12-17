@@ -197,12 +197,116 @@ class ShellServices:
                 self._to_gui(GUICommandType.TeleportResult, {**res, "code": "zone_mismatch"})
                 return
             yaw = d.get("yaw")
-            await c.teleport(XYZ(float(d["x"]), float(d["y"]), float(d["z"])), yaw=None if yaw is None else float(yaw))
+            await self._do_teleport(c, XYZ(float(d["x"]), float(d["y"]), float(d["z"])),
+                                    None if yaw is None else float(yaw), bool(d.get("safe")))
             self._log("info", f"teleported to {name}")
             self._to_gui(GUICommandType.TeleportResult, {**res, "code": "ok"})
         except Exception as e:
             self._log("error", f"teleport failed: {type(e).__name__}: {e}")
             self._to_gui(GUICommandType.TeleportResult, {**res, "code": "error", "error": str(e)})
+
+    async def _do_teleport(self, c, xyz, yaw, safe: bool):
+        if safe:                                     # direct -> navmesh -> spiral: avoids ending up inside walls
+            from src.teleport_math import navmap_tp
+            await navmap_tp(c, xyz)
+            if yaw is not None:
+                await c.body.write_yaw(yaw)
+        else:
+            await c.teleport(xyz, yaw=yaw)
+
+    # -- live points of the current zone ---------------------------------------------
+    async def zone_pois(self, ctx: dict | None = None):
+        from src.zone_poi import MapData, build_pois, read_live_pois
+        c = self._get_target()
+        if c is None:
+            self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "no_client", "zone": "", "pois": []})
+            return
+        try:
+            zone = await c.zone_name() or ""
+            pos = None
+            try:
+                p = await c.body.position()
+                pos = (p.x, p.y, p.z)
+            except Exception:
+                pass
+            live, live_ok = [], True
+            try:
+                live = await asyncio.wait_for(read_live_pois(c), timeout=10)
+            except Exception as e:                   # the map data still gives exits / spiral doors
+                live_ok = False
+                self._log("warn", f"zone scan failed: {type(e).__name__}: {e}")
+            if not hasattr(self, "_map"):
+                self._map = await asyncio.to_thread(MapData)
+            pois = build_pois(zone, pos, live, self._map.pois(zone))
+            self._to_gui(GUICommandType.ZonePOIs, {"ok": True, "zone": zone, "live": live_ok, "pos": pos,
+                                                   "pois": [p.to_dict() for p in pois]})
+        except Exception as e:
+            self._log("error", f"zone POI read failed: {type(e).__name__}: {e}")
+            self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "error", "zone": "", "pois": []})
+
+    # -- storyline progress: raw quest identifiers only; counting happens in the GUI (src.quest_progress) ------
+    async def quest_progress(self, ctx: dict | None = None):
+        c = self._get_target()
+        if c is None:
+            self._to_gui(GUICommandType.QuestProgress, {"ok": False, "code": "no_client", "zone": "", "tracked": None, "active": []})
+            return
+        try:
+            zone = await c.zone_name() or ""
+            qid = await c.quest_id()
+            if getattr(self, "_qp_last", None) == (id(c), zone, qid) and getattr(self, "_qp_cache", None):
+                self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
+                return
+            active, tracked = [], None
+            for k, q in (await (await c.quest_manager()).quest_data()).items():
+                item = {"id": int(k), "key": await q.name_lang_key(), "mainline": bool(await q.mainline())}
+                active.append(item)
+                if int(k) == qid:
+                    tracked = item
+            self._qp_last = (id(c), zone, qid)
+            self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active}
+            self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
+        except Exception as e:
+            self._log("error", f"quest progress read failed: {type(e).__name__}: {e}")
+            self._to_gui(GUICommandType.QuestProgress, {"ok": False, "code": "error", "zone": "", "tracked": None, "active": []})
+
+    # -- cross-zone / cross-world travel (wiz_navigator) --------------------------------
+    async def travel_to_zone(self, d: dict):
+        from src.teleports import check_zone
+        zone = str(d.get("zone", ""))
+        c = self._get_target()
+        if c is None:
+            self._to_gui(GUICommandType.TravelStatus, {"state": "no_client", "zone": zone, "current": ""})
+            return
+        if getattr(self, "_travel", None) is not None and not self._travel.done():
+            return
+        clients = [c]
+        if d.get("mass"):
+            clients += [x for x in (self._get_clients() or []) if x is not c]
+
+        async def _run():
+            from wizwalker.extensions.wizsprinter.wiz_navigator import toZone
+            current = await c.zone_name() or ""
+            if check_zone(current, zone) == "ok":
+                self._to_gui(GUICommandType.TravelStatus, {"state": "done", "zone": zone, "current": current})
+                return
+            self._to_gui(GUICommandType.TravelStatus, {"state": "running", "zone": zone, "current": current})
+            try:
+                code = await toZone(clients, zone)
+                state = "done" if code == 0 else "failed"
+            except asyncio.CancelledError:
+                self._to_gui(GUICommandType.TravelStatus, {"state": "cancelled", "zone": zone, "current": ""})
+                raise
+            except Exception as e:
+                self._log("error", f"travel failed: {type(e).__name__}: {e}")
+                state = "failed"
+            self._to_gui(GUICommandType.TravelStatus, {"state": state, "zone": zone, "current": await c.zone_name() or ""})
+
+        self._travel = asyncio.create_task(_run())
+
+    def cancel_travel(self):
+        t = getattr(self, "_travel", None)
+        if t is not None and not t.done():
+            t.cancel()
 
     async def current_pos(self, ctx: dict):
         c = self._get_target()

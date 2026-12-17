@@ -138,11 +138,11 @@ def test_page_filters_tp_button_and_save_edit_delete(tmp_path):
     pg.world.setCurrentIndex(pg.world.findData("Krokotopia"))
     assert pg.zone.count() == 2 and pg.table.rowCount() == 0 and not pg.empty.isHidden() or pg.empty.isVisibleTo(pg)
     pg.world.setCurrentIndex(0)
-    pg.search.setText("fount")
+    pg.set_search("fount")
     assert pg.table.rowCount() == 1
     pg.table.cellWidget(0, 3).tp_btn.click()
     assert ctl.log[-1] == ("teleport_to", "Fountain")
-    pg.search.clear()
+    pg.set_search("")
     pg.save_current("WizardCity", "WizardCity/WC_Streets", "Mine")                    # Save Current Pos path
     assert ctl.log[-1][0] == "save_current_pos" and any(p.name == "Mine" and p.user for p in pg.book.points())
     assert pg.table.rowCount() == 2
