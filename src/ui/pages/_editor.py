@@ -1,0 +1,95 @@
+"""Shared body of the Bot / Combat pages: text editor + import / export / recent + page-specific actions."""
+from __future__ import annotations
+
+import os
+
+from PyQt6.QtCore import QSize
+from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QTextEdit
+
+from src.ui.controller import Controller
+from src.ui.icons import icon
+from src.ui.pages.base import Page
+from src.ui.widgets.common import advanced_header, button
+
+
+class EditorPage(Page):
+    CATEGORY = ""          # recent-imports bucket
+    TAG = ""               # widget_tags key the backend fills through UpdateWindow
+    WIKI = ""
+    DEFAULT_NAME = "file.txt"
+    IMPORT_KEY = "import_bot"
+    EXPORT_KEY = "export_bot"
+    LIBRARY_SUB = ""       # bundled preset folder (library/<sub>) the Import dialog opens in
+
+    def __init__(self, ctl: Controller, widget_tags: dict | None, title: str, subtitle: str):
+        super().__init__(title, subtitle)
+        self.ctl = ctl
+        self.tl = ctl.translate
+        self.root.insertLayout(2, advanced_header(ctl, self.WIKI))
+        self.editor = QTextEdit(); self.editor.setAcceptRichText(False)
+        if widget_tags is not None:
+            widget_tags[self.TAG] = self.editor
+        self.root.addWidget(self.editor, 1)
+        self.row = QHBoxLayout(); self.row.setSpacing(8)
+        self.root.addLayout(self.row)
+
+    def _action(self, text: str, icon_name: str, cb, primary: bool = False, action_id: str | None = None):
+        b = button(text, icon_name, primary=primary)
+        b.clicked.connect(lambda _=False, f=cb: f())
+        self.ctl.bind(b, text, cb, action_id)
+        return b
+
+    def _fill_row(self, buttons):
+        self.row.addStretch(1)
+        for b in buttons:
+            self.row.addWidget(b)
+        self.row.addStretch(1)
+
+    # ---- file helpers ----
+    def load_file(self, path: str) -> bool:
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.editor.setPlainText(f.read())
+        except Exception:
+            return False
+        self.ctl.add_recent(self.CATEGORY, path)
+        return True
+
+    def save_file(self, path: str) -> bool:
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(self.editor.toPlainText())
+        except Exception:
+            return False
+        return True
+
+    def import_file(self):
+        start = ""
+        if self.LIBRARY_SUB:
+            from src import app_dirs
+            d = app_dirs.library_dir() / self.LIBRARY_SUB
+            start = str(d) if d.is_dir() else ""
+        path, _ = QFileDialog.getOpenFileName(self.window(), self.tl(self.IMPORT_KEY), start, "Text Files (*.txt)")
+        if path:
+            self.load_file(path)
+
+    def export_file(self):
+        path, _ = QFileDialog.getSaveFileName(self.window(), self.tl(self.EXPORT_KEY), self.DEFAULT_NAME, "Text Files (*.txt)")
+        if path:
+            self.save_file(path)
+
+    def show_recent(self):
+        menu = QMenu(self)
+        recent = self.ctl.recent(self.CATEGORY)
+        if not recent:
+            menu.addAction(self.tl("no_recent_imports")).setEnabled(False)
+        for path in recent:
+            act = menu.addAction(os.path.basename(path))
+            act.setToolTip(path)
+            act.triggered.connect(lambda _=False, p=path: self.load_file(p))
+        menu.exec(self.recent_btn.mapToGlobal(self.recent_btn.rect().bottomLeft()))
+
+    def _set_toggle(self, btn, running: bool, run_key: str, kill_key: str):
+        btn.setText(self.tl(kill_key) if running else self.tl(run_key))
+        btn.setIcon(icon("stop" if running else "play", "#FFFFFF", 16))
+        btn.setIconSize(QSize(16, 16))

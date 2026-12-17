@@ -1,0 +1,387 @@
+"""Settings page (native): the legacy settings dialog as ordered cards + the GitHub updater card.
+
+Values are applied with Save through `Controller.apply_settings` (one UpdateSettings command, like the legacy
+dialog). The Cherax palette is fixed, so the legacy colour pickers are gone; font / locale need a restart.
+The updater token is stored in `updater_token.local` (never in settings.json)."""
+from __future__ import annotations
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+
+from src.ui import theme
+from src.ui.controller import Controller
+from src.ui.pages.base import Page
+from src.ui.widgets.common import button, card, hairline
+from src import i18n
+from src.i18n import t
+
+CLIENT_OPTIONS = ['None', 'p1', 'p2', 'p3', 'p4']
+CLIENT_KEYS = ('client_to_follow', 'client_to_boost', 'hitter_client')
+RESTART_EXTRA = {'font', 'font_size'}
+COLUMN_W = 740        # settings column (left aligned)
+LABEL_W = 230         # label column of a settings row
+COMBO_W = 220
+INPUT_W = 340
+
+
+class _NoWheel:
+    def wheelEvent(self, e): e.ignore()
+
+
+class _Combo(_NoWheel, QComboBox): pass
+class _Spin(_NoWheel, QSpinBox): pass
+class _DSpin(_NoWheel, QDoubleSpinBox): pass
+
+
+class SettingsPage(Page):
+    def __init__(self, ctl: Controller, widget_tags: dict | None = None):
+        super().__init__(t("page.settings.title"), t("page.settings.subtitle"))
+        self.ctl = ctl
+        self.tl = ctl.translate
+        self.w: dict = {}
+        tl = self.tl
+
+        self.root.setContentsMargins(32, 28, 32, 16)
+        body = QVBoxLayout(); body.setSpacing(0); body.setContentsMargins(0, 0, 0, 0)
+        c, l = self._card(tl('settings_general'))
+        self.locale_combo = _Combo(); self.w['locale'] = self.locale_combo
+        for code, name in i18n.available():
+            self.locale_combo.addItem(name, code)
+        self.locale_combo.setFixedWidth(COMBO_W)
+        self.locale_combo.setToolTip(t("settings.language_tip"))
+        l.addLayout(self._labeled(t("settings.language"), self.locale_combo))
+        for k in ('overlay_mode', 'hud_enabled', 'auto_attach', 'use_potions', 'buy_potions', 'drop_logging', 'use_anti_afk'):
+            self._check(l, k, tl(f'setting_{k}'))
+        body.addWidget(c)
+
+        c, l = self._card(t("ui.keybinds"))
+        self._check(l, 'hotkeys_enabled', t("settings.enable_hotkeys"), t("settings.enable_hotkeys_tip"))
+        self._check(l, 'show_keybinds', t("settings.show_keybinds"), t("settings.show_keybinds_tip"))
+        ov = QHBoxLayout(); ov.setSpacing(8)
+        self.overlay_key_btn = button("", "key"); self.overlay_key_btn.setMinimumWidth(150)
+        self.overlay_key_btn.setToolTip(t("settings.overlay_key_tip"))
+        self.overlay_key_btn.clicked.connect(lambda _=False: self.capture_overlay_key())
+        self.overlay_reset_btn = button(t("settings.overlay_key_reset"), "retry")
+        self.overlay_reset_btn.clicked.connect(lambda _=False: self.reset_overlay_key())
+        ov.addWidget(self.overlay_key_btn); ov.addWidget(self.overlay_reset_btn)
+        l.addLayout(self._labeled(t("settings.overlay_key"), ov))
+        self.overlay_status = QLabel(""); self.overlay_status.setObjectName("Hint"); self.overlay_status.setWordWrap(True)
+        l.addWidget(self.overlay_status)
+        kb = QHBoxLayout(); kb.setSpacing(8)
+        self.keybinds_reset_btn = button(tl('reset_defaults'), "retry")
+        self.keybinds_reset_btn.setToolTip(t("settings.reset_keybinds_tip"))
+        self.keybinds_reset_btn.clicked.connect(lambda _=False: ctl.reset_hotkeys())
+        kb.addWidget(self.keybinds_reset_btn)
+        hint = QLabel(t("ui.rebind_a_key_with_the_pencil_next_to_each_ac")); hint.setObjectName("Hint")
+        kb.addWidget(hint, 1)
+        l.addLayout(kb)
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_appearance'))
+        self.font_edit = QLineEdit(); self.w['font'] = self.font_edit
+        self.font_edit.setFixedWidth(COMBO_W)
+        l.addLayout(self._labeled(tl('setting_font') + ' *', self.font_edit))
+        self._spin(l, 'font_size', tl('setting_font_size') + ' *', 6, 24, 1, integer=True)
+        self.accent_combo = _Combo(); self.w['ui_accent'] = self.accent_combo
+        self.accent_combo.addItems([a["label"] for a in theme.ACCENT_PRESETS.values()])
+        self.accent_combo.setFixedWidth(COMBO_W)
+        l.addLayout(self._labeled(t("settings.accent"), self.accent_combo))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_sigil'))
+        self._check(l, 'use_team_up', tl('setting_use_team_up'))
+        self._client(l, 'client_to_follow', tl('setting_client_to_follow'))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_questing'))
+        self._client(l, 'client_to_boost', tl('setting_client_to_boost'))
+        self._check(l, 'friend_teleport', tl('setting_friend_teleport'))
+        self._check(l, 'gear_switching_in_solo_zones', tl('setting_gear_switching'))
+        self._client(l, 'hitter_client', tl('setting_hitter_client'))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_auto_pet'))
+        self._check(l, 'ignore_pet_level_up', tl('setting_ignore_pet_level_up'))
+        self._check(l, 'only_play_dance_game', tl('setting_only_dance_game'))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_combat'))
+        self._check(l, 'kill_minions_first', tl('setting_kill_minions_first'))
+        self._check(l, 'automatic_team_based_combat', tl('setting_auto_team_combat'))
+        self._check(l, 'discard_duplicate_cards', tl('setting_discard_duplicates'))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_client'))
+        self._check(l, 'client_resizing', tl('setting_client_resizing'))
+        self._check(l, 'force_resize_border', tl('setting_force_resize_border'))
+        self._check(l, 'freecam_scroll_speed', tl('setting_freecam_scroll_speed'))
+        mode = _Combo(); mode.addItems(['prefix', 'original', 'character']); self.w['client_title_mode'] = mode
+        mode.setFixedWidth(COMBO_W)
+        l.addLayout(self._labeled(tl('setting_client_title_mode'), mode))
+        prefix = QLineEdit(); self.w['client_title_prefix'] = prefix
+        prefix.setFixedWidth(COMBO_W)
+        l.addLayout(self._labeled(tl('setting_client_title_prefix'), prefix))
+        self._check(l, 'show_character_name_in_title', tl('setting_show_character_name'))
+        body.addWidget(c)
+
+        c, l = self._card(tl('settings_launcher'))
+        self._check(l, 'remember_chosen_clients', tl('setting_remember_chosen_clients'))
+        self._check(l, 'verify_patch_files', tl('setting_verify_patch_files'))
+        body.addWidget(c)
+
+        body.addWidget(self._updates_card())
+
+        body.addWidget(hairline())
+        about = QHBoxLayout(); about.setContentsMargins(0, 12, 0, 8)
+        self.about = QLabel(f"Erebus v{ctl.app_version()}"); self.about.setObjectName("Mono")
+        about.addWidget(self.about); about.addStretch(1)
+        body.addLayout(about)
+        body.addStretch(1)
+
+        col = QWidget(); col.setMaximumWidth(COLUMN_W); col.setObjectName("Bare")
+        col.setLayout(body)
+        holder = QWidget(); holder.setObjectName("Bare")
+        hl = QHBoxLayout(holder); hl.setContentsMargins(0, 0, 12, 0); hl.setSpacing(0)
+        hl.addWidget(col, 100); hl.addStretch(1)
+        area = QScrollArea(); area.setWidgetResizable(True); area.setWidget(holder)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        self.root.addWidget(area, 1)
+
+        self.root.addWidget(hairline())
+        bar = QHBoxLayout(); bar.setSpacing(8); bar.setContentsMargins(0, 4, 0, 0)
+        self.restart_note = QLabel("* " + tl('settings_restart_note')); self.restart_note.setObjectName("Muted")
+        self.restart_note.setStyleSheet(f"color: {theme.WARN};"); self.restart_note.hide()
+        self.save_btn = button(tl('settings_save'), "check", primary=True)
+        self.reset_btn = button(tl('settings_cancel'), "reset")
+        self.save_btn.clicked.connect(lambda _=False: self.save())
+        self.reset_btn.clicked.connect(lambda _=False: self.load())
+        bar.addWidget(self.restart_note); bar.addStretch(1); bar.addWidget(self.reset_btn); bar.addWidget(self.save_btn)
+        self.root.addLayout(bar)
+
+        self.load()
+        self._refresh_overlay_key()
+        ctl.settings_changed.connect(lambda ch: self._refresh_overlay_key() if "overlay_hotkey" in ch else None)
+        ctl.update_checked.connect(self._on_checked)
+        ctl.update_status.connect(self.update_status.setText)
+
+    # ---- builders ----
+    def _card(self, title):
+        c, l = card(title)
+        return c, l
+
+    def _labeled(self, text, widget_or_layout) -> QHBoxLayout:
+        row = QHBoxLayout(); row.setSpacing(12); row.setContentsMargins(0, 2, 0, 2)
+        lab = QLabel(text); lab.setObjectName("Muted"); lab.setFixedWidth(LABEL_W)
+        row.addWidget(lab)
+        if isinstance(widget_or_layout, QHBoxLayout):
+            row.addLayout(widget_or_layout)
+        else:
+            row.addWidget(widget_or_layout)
+        row.addStretch(1)
+        return row
+
+    def _check(self, layout, key, text, tip: str = ""):
+        cb = QCheckBox(text); self.w[key] = cb
+        if tip:
+            cb.setToolTip(tip)
+        layout.addWidget(cb)
+
+    def _spin(self, layout, key, text, lo, hi, step, integer=False):
+        sp = _Spin() if integer else _DSpin()
+        sp.setRange(lo, hi); sp.setSingleStep(step)
+        if not integer:
+            sp.setDecimals(1)
+        sp.setFixedWidth(110)
+        self.w[key] = sp
+        layout.addLayout(self._labeled(text, sp))
+
+    def _client(self, layout, key, text):
+        cb = _Combo(); cb.addItems(CLIENT_OPTIONS); self.w[key] = cb
+        cb.setFixedWidth(COMBO_W)
+        layout.addLayout(self._labeled(text, cb))
+
+    def _updates_card(self):
+        ctl = self.ctl
+        c, l = self._card(t("ui.updates_github"))
+        self.version_lbl = QLabel(t("settings.current_version", version=ctl.app_version())); self.version_lbl.setObjectName("Mono")
+        l.addWidget(self.version_lbl)
+        self.repo_edit = QLineEdit(); self.repo_edit.setPlaceholderText("owner/repo"); self.w['update_repo'] = self.repo_edit
+        self.repo_edit.setFixedWidth(INPUT_W)
+        l.addLayout(self._labeled(t("settings.repository"), self.repo_edit))
+        self.token_edit = QLineEdit(); self.token_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.token_edit.setPlaceholderText(t("settings.token_ph"))
+        self.token_edit.setMinimumWidth(240); self.token_edit.setMaximumWidth(380)
+        self.token_save_btn = button(t("ui.save"), "key"); self.token_clear_btn = button(t("ui.clear"), "trash")
+        row = QHBoxLayout(); row.setSpacing(8)               # compact group: input + Save + Clear, one stretch after
+        row.addWidget(self.token_edit, 100)
+        row.addWidget(self.token_save_btn); row.addWidget(self.token_clear_btn)
+        row.addStretch(1)
+        trow = QHBoxLayout(); trow.setSpacing(12); trow.setContentsMargins(0, 2, 0, 2)
+        tlab = QLabel(t("ui.token")); tlab.setObjectName("Muted"); tlab.setFixedWidth(LABEL_W)
+        trow.addWidget(tlab); trow.addLayout(row, 1)
+        l.addLayout(trow)
+        self.token_state = QLabel(""); self.token_state.setObjectName("Hint")
+        l.addWidget(self.token_state)
+        cb = QCheckBox(t("ui.check_for_updates_on_startup")); self.w['update_check_on_start'] = cb
+        cb.setToolTip(t("settings.check_start_tip"))
+        l.addWidget(cb)
+        row2 = QHBoxLayout(); row2.setSpacing(8)
+        self.check_btn = button(t("ui.check_now"), "refresh", primary=True)
+        self.open_btn = button(t("ui.show_update"), "download"); self.open_btn.hide()
+        self.update_status = QLabel(""); self.update_status.setObjectName("Muted"); self.update_status.setWordWrap(True)
+        row2.addWidget(self.check_btn); row2.addWidget(self.open_btn); row2.addWidget(self.update_status, 1)
+        l.addLayout(row2)
+        self.token_save_btn.clicked.connect(self.save_token)
+        self.token_clear_btn.clicked.connect(self.clear_token)
+        self.check_btn.clicked.connect(self.check_now)
+        self.open_btn.clicked.connect(lambda _=False: self.show_update())
+        self._refresh_token_state()
+        return c
+
+    # ---- load / save ----
+    def _value(self, key):
+        v = self.ctl.setting(key, None)
+        return self.ctl.default_setting(key) if v is None and key not in CLIENT_KEYS else v
+
+    def load(self):
+        for key, w in self.w.items():
+            v = self._value(key)
+            if isinstance(w, QCheckBox):
+                w.setChecked(bool(v))
+            elif isinstance(w, QSpinBox):
+                w.setValue(int(v if v is not None else 9))
+            elif isinstance(w, QDoubleSpinBox):
+                w.setValue(float(v if v is not None else 5.0))
+            elif key == 'ui_accent':
+                w.setCurrentText(theme.ACCENT_PRESETS[theme.resolve_accent(v)]["label"])
+            elif key == 'locale':
+                w.setCurrentIndex(max(0, w.findData(i18n.normalize(v))))
+            elif isinstance(w, QComboBox):
+                w.setCurrentText(str(v) if v else ('None' if key in CLIENT_KEYS else ''))
+            elif isinstance(w, QLineEdit):
+                w.setText(str(v or ''))
+        self.restart_note.hide()
+
+    def collect(self) -> dict:
+        out = {}
+        for key, w in self.w.items():
+            if isinstance(w, QCheckBox):
+                out[key] = w.isChecked()
+            elif isinstance(w, QSpinBox):
+                out[key] = w.value()
+            elif isinstance(w, QDoubleSpinBox):
+                out[key] = w.value()
+            elif key == 'ui_accent':
+                out[key] = next((k for k, a in theme.ACCENT_PRESETS.items() if a["label"] == w.currentText()), theme.DEFAULT_ACCENT)
+            elif key == 'locale':
+                out[key] = w.currentData() or i18n.DEFAULT_LANGUAGE
+            elif isinstance(w, QComboBox):
+                txt = w.currentText()
+                out[key] = (None if txt == 'None' else txt) if key in CLIENT_KEYS else txt
+            elif isinstance(w, QLineEdit):
+                out[key] = w.text().strip() if key == 'update_repo' else w.text()
+        return out
+
+    def save(self) -> dict:
+        new = self.collect()
+        old = {k: self._value(k) for k in new}
+        changed = {k: v for k, v in new.items() if v != old.get(k)}
+        restart = set(self.ctl.apply_settings(changed)) if changed else set()
+        if changed.keys() & RESTART_EXTRA:
+            restart |= changed.keys() & RESTART_EXTRA
+        self.restart_note.setVisible(bool(restart))
+        if 'ui_accent' in changed:
+            self.apply_accent(changed['ui_accent'])
+        if 'locale' in changed:
+            i18n.set_language(changed['locale'])            # live: every bound widget re-translates, no state is lost
+            self._refresh_dynamic()
+        return changed
+
+    def apply_accent(self, name: str):
+        """Live accent switch: re-style the app and retint icons (no restart)."""
+        from PyQt6.QtWidgets import QApplication
+        theme.set_accent(name)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(theme.restyle(app.styleSheet()))
+        self.ctl.accent_changed.emit(theme.ACCENT_NAME)
+
+    # ---- show / hide window key (applies live, independent of the Save button) ----
+    def _refresh_overlay_key(self, error: str = ""):
+        cur = self.ctl.overlay_hotkey()
+        self.overlay_key_btn.setText(cur)
+        self.overlay_status.setText(error or t("settings.overlay_key_active", shortcut=cur))
+        self.overlay_status.setStyleSheet(f"color: {theme.WARN};" if error else "")
+
+    def set_overlay_key(self, spec: str) -> bool:
+        ok, code, detail = self.ctl.set_overlay_hotkey(spec)
+        if ok:
+            self._refresh_overlay_key()
+        else:
+            self._refresh_overlay_key(t(f"settings.overlay_err_{code}", name=self.ctl.action_name(detail) if code == "conflict" else detail))
+        return ok
+
+    def capture_overlay_key(self):
+        from src.gui.widgets import HotkeyCapture
+        from src import overlay_hotkey as ov
+        dlg = HotkeyCapture(t("settings.overlay_key"), {}, "__overlay__", tl=self.ctl.translate, parent=self.window())
+        def done(key, mods):
+            try:
+                self.set_overlay_key(ov.from_capture(key, mods))
+            except ov.HotkeyError as e:
+                self._refresh_overlay_key(t(f"settings.overlay_err_{e.code}", name=e.detail))
+        dlg.captured.connect(done)
+        dlg.exec()
+
+    def reset_overlay_key(self):
+        self.ctl.reset_overlay_hotkey()
+        self._refresh_overlay_key()
+
+    def _refresh_dynamic(self):
+        self._refresh_overlay_key()
+        self._refresh_token_state()
+        self.restart_note.setText("* " + self.tl('settings_restart_note'))
+
+    # ---- updater ----
+    def _refresh_token_state(self):
+        self.token_state.setText(t("settings.token_saved") if self.ctl.update_token_present() else t("settings.token_none"))
+
+    def save_token(self):
+        t = self.token_edit.text().strip()
+        if t:
+            self.ctl.save_update_token(t)
+            self.token_edit.clear()
+        self._refresh_token_state()
+
+    def clear_token(self):
+        self.ctl.clear_update_token()
+        self.token_edit.clear()
+        self._refresh_token_state()
+
+    def check_now(self):
+        repo = self.repo_edit.text().strip()
+        if repo and repo != self.ctl.update_repo():
+            self.ctl.apply_settings({'update_repo': repo})
+        self.update_status.setText(t("settings.checking"))
+        self.check_btn.setEnabled(False)
+        self.ctl.check_updates(manual=True)
+
+    def _on_checked(self, rel, error: str, manual: bool):
+        self.check_btn.setEnabled(True)
+        if error:
+            self.update_status.setText(t("update.error", error=error))
+        elif rel is not None:
+            self.update_status.setText(t("settings.update_available", version=rel.version))
+            self.open_btn.show()
+        elif manual:
+            self.update_status.setText(t("settings.up_to_date", version=self.ctl.app_version()))
+
+    def show_update(self):
+        rel = self.ctl.available_update()
+        if rel is not None:
+            from src.ui.update_dialog import UpdateDialog
+            UpdateDialog(self.ctl, rel, self.window()).exec()
+
+    def exports(self) -> dict:
+        return {"save": self.save, "load": self.load}

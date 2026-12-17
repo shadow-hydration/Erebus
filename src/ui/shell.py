@@ -1,0 +1,44 @@
+"""Cherax shell for the real app: installs sidebar + custom titlebar around a QMainWindow's
+central widget and hands back the right-hand column for the legacy content/footer/status bar."""
+from __future__ import annotations
+
+from PyQt6.QtCore import QObject
+from PyQt6.QtWidgets import QHBoxLayout, QSizeGrip, QVBoxLayout, QWidget
+
+from src.ui.sidebar import Sidebar
+from src.ui.window import Titlebar
+
+
+class Shell(QObject):
+    def __init__(self, window, central: QWidget, title: str, pinned: bool):
+        super().__init__(window)
+        central.setObjectName("Root")
+        outer = QHBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.sidebar = Sidebar()
+        outer.addWidget(self.sidebar)
+        right = QWidget(); right.setObjectName("Content")
+        self.right_layout = QVBoxLayout(right)
+        self.right_layout.setContentsMargins(0, 0, 0, 0)
+        self.right_layout.setSpacing(0)
+        self.titlebar = Titlebar(window, title)
+        self.titlebar.set_pinned(pinned)
+        self.titlebar.close_clicked.connect(window.close)
+        self.titlebar.hide()                      # native (DWM-darkened) title bar is used instead
+        self.sidebar.pin_clicked.connect(self.titlebar.pin_clicked)
+        self.sidebar.set_pinned(pinned)
+        self.right_layout.addWidget(self.titlebar)
+        outer.addWidget(right, 1)
+        self._grip = QSizeGrip(central)
+        self._grip.setFixedSize(14, 14)
+        self._grip.hide()
+        central.installEventFilter(self)
+        self._central = central
+
+    def eventFilter(self, obj, ev):
+        from PyQt6.QtCore import QEvent
+        if obj is self._central and ev.type() == QEvent.Type.Resize:
+            self._grip.move(self._central.width() - 16, self._central.height() - 16)
+            self._grip.raise_()
+        return False

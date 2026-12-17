@@ -1,0 +1,5 @@
+###p1 BOSS SOLO: R1 blade+heal check, R2 trap on boss, R3 blade, then enchanted hits. Emergency heal under 40% HP.
+{1} ?(self.health < 40%) any<heal> @ self | any<blade> @ self | any<damage> @ boss
+{2} ?(self.health < 40%) any<heal> @ self | any<trap> @ boss | any<blade> @ self | any<damage> @ boss
+{3} ?(self.health < 40%) any<heal> @ self | any<blade> @ self | any<damage>[epic] @ boss | any<damage> @ boss
+?(self.health < 40%) any<heal> @ self | any<damage>[epic] @ boss | any<damage>[colossal] @ boss | any<damage&aoe>[epic] @ aoe | any<damage> @ boss | any<damage> @ enemy | pass

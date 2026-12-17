@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "_note": "Default worlds and zones. Waypoint lists stay empty until coordinates are verified in game; add your own with 'Save Current Pos'.",
+  "worlds": [
+    {
+      "id": "WizardCity",
+      "name": "Wizard City",
+      "zones": [
+        {
+          "id": "WizardCity/WC_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Krokotopia",
+      "name": "Krokotopia",
+      "zones": [
+        {
+          "id": "Krokotopia/KT_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Marleybone",
+      "name": "Marleybone",
+      "zones": [
+        {
+          "id": "Marleybone/MB_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "MooShu",
+      "name": "MooShu",
+      "zones": [
+        {
+          "id": "MooShu/MS_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "DragonSpire",
+      "name": "Dragonspyre",
+      "zones": [
+        {
+          "id": "DragonSpire/DS_Hub_Cathedral",
+          "name": "Hub (Cathedral)",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Grizzleheim",
+      "name": "Grizzleheim",
+      "zones": [
+        {
+          "id": "Grizzleheim/GH_MainHub",
+          "name": "Main Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Celestia",
+      "name": "Celestia",
+      "zones": [
+        {
+          "id": "Celestia/CL_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Wysteria",
+      "name": "Wysteria",
+      "zones": [
+        {
+          "id": "Wysteria/PA_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Zafaria",
+      "name": "Zafaria",
+      "zones": [
+        {
+          "id": "Zafaria/ZF_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Avalon",
+      "name": "Avalon",
+      "zones": [
+        {
+          "id": "Avalon/AV_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Azteca",
+      "name": "Azteca",
+      "zones": [
+        {
+          "id": "Azteca/AZ_Z00_Zocalo",
+          "name": "The Zocalo",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Khrysalis",
+      "name": "Khrysalis",
+      "zones": [
+        {
+          "id": "Khrysalis/KR_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Polaris",
+      "name": "Polaris",
+      "zones": [
+        {
+          "id": "Polaris/PL_Z00_Walruskberg",
+          "name": "Walruskberg",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Mirage",
+      "name": "Mirage",
+      "zones": [
+        {
+          "id": "Mirage/MR_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Empyrea",
+      "name": "Empyrea",
+      "zones": [
+        {
+          "id": "Empyrea/EM_Z00_Aeriel_HUB",
+          "name": "Aeriel Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Karamelle",
+      "name": "Karamelle",
+      "zones": [
+        {
+          "id": "Karamelle/KM_Z00_HUB",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    },
+    {
+      "id": "Lemuria",
+      "name": "Lemuria",
+      "zones": [
+        {
+          "id": "Lemuria/LM_Z00_Hub",
+          "name": "Hub",
+          "waypoints": []
+        }
+      ]
+    }
+  ]
+}

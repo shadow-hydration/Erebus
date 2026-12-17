@@ -1,0 +1,92 @@
+###shadow_expertmode
+# ======================================================================
+# DUNGEON FARMER (any sigil dungeon, solo or multi-client in sync)
+# Stand in front of the sigil (all clients on the sigil). Combat + Dialogue modules ON,
+# playstyle loaded from the Combat tab (e.g. 02_boss_solo_standard / 03+04 duo).
+# Per run: enter -> kill every fight -> leave -> recover -> wait cooldown -> repeat.
+# Each run prints its time (timer "run") in the Console.
+# NOTE: ShadowLang has no counters or arithmetic, so the number of runs is the literal
+#       in `times 20 {` at the bottom: edit it. Use `loop {` for endless farming.
+# ======================================================================
+
+# ---- CONFIG ----------------------------------------------------------
+setvar GoToSigilFirst = False        # True = teleport to SigilPos before every run
+setvar SigilPos = XYZ(0.0, 0.0, 0.0) # only used when GoToSigilFirst = True (position in front of the sigil)
+setvar UseWaypoints = False          # True = visit the waypoints below before each fight
+setvar WaypointA = XYZ(0.0, 0.0, 0.0)
+setvar WaypointB = XYZ(0.0, 0.0, 0.0)
+setvar ExitByHome = False            # True = leave the dungeon with the HOME key (teleports to your house hub)
+# Potion thresholds: edit the numbers in every `usepotion H, M` line (health %, mana %)
+setvar SigilCooldown = 3             # seconds to wait before re-entering
+# ----------------------------------------------------------------------
+
+block enter_dungeon {
+    log entering dungeon
+    mass sendkey X, 0.2
+    mass waitforzonechange
+    mass waitforzonechange completion
+    sleep 1.5
+}
+
+block fight_everything {
+    times 8 {
+        mass waitforfree
+        if UseWaypoints = True {
+            mass teleport WaypointA
+            sleep 0.5
+        }
+        mass tp closestmob
+        sleep 1
+        if any incombat {
+            mass waitforbattle completion
+            sleep 1.5
+        } else {
+            break
+        }
+        usepotion 45, 25
+    }
+}
+
+block leave_dungeon {
+    log leaving dungeon
+    if ExitByHome = True {
+        mass sendkey HOME, 0.1
+        sleep 0.2
+        mass sendkey HOME, 0.1
+    } else {
+        mass tp quest
+        sleep 0.5
+        mass sendkey X, 0.2
+    }
+    mass waitforzonechange
+    mass waitforzonechange completion
+    sleep 1
+}
+
+block recover {
+    usepotion 45, 25
+    if any potioncountbelow 2 {
+        mass buypotions ifneeded
+        mass waitforfree
+    }
+}
+
+block one_run {
+    starttimer run
+    if GoToSigilFirst = True {
+        mass teleport SigilPos
+        sleep 0.5
+    }
+    call enter_dungeon
+    call fight_everything
+    call leave_dungeon
+    call recover
+    endtimer run
+    sleep SigilCooldown
+}
+
+log Dungeon farmer started
+times 20 {
+    call one_run
+}
+log Dungeon farmer finished

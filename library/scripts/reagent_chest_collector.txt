@@ -1,0 +1,61 @@
+###shadow_expertmode
+# ======================================================================
+# REAGENT / CHEST / WISP COLLECTOR for the current zone.
+# Teleports to each collectable (by vague entity name, language independent as it uses the
+# internal object names) and presses X. Edit the target names for your zone.
+# Stand in the zone, Combat module ON (to survive wandering mobs). Stops by itself after the sweeps.
+# ======================================================================
+
+# ---- CONFIG ----------------------------------------------------------
+setvar Target1 = "Reagent"       # internal name fragments: Reagent, Chest, Treasure, Wisp ...
+setvar Target2 = "Chest"
+setvar Target3 = "Wisp"
+setvar WaitRespawn = False       # True = after the last sweep wait 60s and sweep again (endless)
+# ----------------------------------------------------------------------
+
+block grab {
+    sleep 0.3
+    mass sendkey X, 0.2
+    sleep 0.7
+}
+
+block sweep_t1 {
+    times 6 {
+        mass entitytp Target1
+        call grab
+    }
+}
+
+block sweep_t2 {
+    times 6 {
+        mass entitytp Target2
+        call grab
+    }
+}
+
+block sweep_t3 {
+    times 6 {
+        mass entitytp Target3
+        call grab
+    }
+}
+
+block full_sweep {
+    mass waitforfree
+    call sweep_t1
+    call sweep_t2
+    call sweep_t3
+    if any incombat {
+        mass waitforbattle completion
+    }
+}
+
+log Collector started
+call full_sweep
+log Zone sweep finished
+until WaitRespawn = False {
+    sleep 60
+    call full_sweep
+    log Zone sweep finished
+}
+log Collector done - change realm/zone and restart for another pass

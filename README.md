@@ -1,0 +1,88 @@
+# Erebus
+
+Wizard101 utility and overlay GUI for Windows: multi-client control, questing and dungeon bots, combat
+configs, quick teleports, a freecam with live speed control and a reverse-engineering workbench (RE Studio),
+all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
+User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
+
+**Version 1.0.0**
+
+## Features
+- **Launcher / clients**: attach to running `WizardGraphicalClient.exe` instances, tile windows, hook/unhook/kill/relaunch, optional auto-attach.
+- **Hotkeys**: per-action key bindings that are active **only while a Wizard101 window is in the foreground**.
+  Typing keys (letters, digits, space) are polled, never registered system-wide, so they never block typing in other
+  apps or in the GUI. Only the show/hide overlay key is global (`Settings -> Keybinds`, remappable live).
+- **Freecam**: toggle with `F1`; the mouse wheel changes the camera speed while the freecam is on and Wizard101 has the focus
+  (scroll up `x1.2`, scroll down `/1.2`, middle click back to `1.0x`). Speed uses a lightweight software-delta backend
+  (about 60 Hz) that scales the game's own movement, so it works with any movement key and for both speed-up and slow-down.
+  Disable it with `freecam_scroll_speed` in Settings.
+- **Teleports**: World -> Zone -> Waypoint list with quick search, a `Current Zone` shortcut, one-click `TP` and
+  `Save Current Pos` for your own waypoints (add, rename, delete). The teleport is refused with a clear message when the client is in another zone.
+- **Bot, Combat, Camera, Flythrough, Stats, Dev Utils, Console, Settings**: native pages.
+- **Scripts**: bot scripts (`.txt`) with live validation, pause/resume/stop and per-line error diagnostics.
+- **Overlay / HUD**: global show/hide hotkey, click-through HUD, command palette (`Ctrl+K`).
+- **RE Studio**: memory/type inspection tools and the `Erebus offset / AOB report` diagnostic.
+- **Languages**: English (default) and Italiano, switchable live.
+- **Auto-updater**: checks GitHub Releases for the repository set in `Settings -> Updates`, verifies the `.sha256`, swaps the exe and restarts. User data is never touched.
+
+## Install (prebuilt)
+1. Download `erebus-vX.Y.Z-win64.zip` from the Releases page.
+2. Extract it and run `erebus.exe` (keep the `_internal` folder next to it). Log in your Wizard101 clients first.
+
+The game path is auto-detected (running client, saved setting, registry, standard folders, Steam, shortcuts).
+A path is valid only with `Bin\WizardGraphicalClient.exe` and `Data\GameData`.
+
+## Run from source
+```
+uv run python erebus.py                 # uv workspace (Python >= 3.13)
+.venv\Scripts\python erebus.py          # or any env with the dependencies installed
+```
+Needs the native modules `wizlaunch` and `kinif` (maturin wheels from `libs/`). Without `wizlaunch`
+the Launcher reports an explicit error instead of crashing.
+Flags: `--no-hook` (UI only), `--smoke-test <seconds>` (start, verify, exit).
+
+## Build the `.exe`
+```
+build_exe.bat                  # -> dist\erebus\erebus.exe (PyInstaller onedir, with _internal\)
+dist\erebus\erebus.exe --smoke-test 5
+```
+Optional: build `libs/wizpatch` with cargo first; it is bundled when present.
+`release.bat` (see `scripts/release.py`) packages the build and its `.sha256`.
+
+## Scripts and library
+The `library/` folder ships ready-made content, validated by `tests/test_automation_pack.py`:
+- `library/combat` presets (Combat tab -> Import), `library/bot` templates (Bot tab -> Import),
+  `library/scripts` automation scripts (Scripts tab lists them automatically).
+- Details and recommended combos: [`library/README.md`](library/README.md).
+
+Scripts tab behaviour:
+- Scans `Downloads`, `%APPDATA%\Erebus\bots` and `extra_script_dirs`; unrecognized `.txt` are hidden unless *show unrecognized / invalid* is ticked.
+- Scripts start with the `###shadow_expertmode` header.
+- **Run / Pause / Resume / Stop**, **Import** (copies, never modifies the original), **Reload**.
+- Errors show in the Console as `file:line: Type: message` plus the source line.
+
+## Shortcuts
+| Key | Action |
+|---|---|
+| `Insert` (`overlay_hotkey`) | show/hide overlay (global); hidden = click-through HUD |
+| `Ctrl+K` | command palette |
+| `Ctrl+Alt+1/2/3` | profile Questing / Farming / Pet (global) |
+| `F1` | freecam on/off (Wizard101 focused) |
+| mouse wheel / middle click | freecam speed up-down / reset to `1.0x` (freecam on, Wizard101 focused) |
+
+Palette: `run <script>`, `stop bot`, `pause bot`, `resume bot`, `scan downloads`, `speed 2.5`, `tp quest`,
+`tp <waypoint>`, `wp save <name>`, `tile 1|2|4`, `reattach`, `profile farming`, `test hooks`, `hud`, `overlay`.
+Client hotkeys are configured in the Hotkeys tab.
+
+## Waypoints
+Default worlds and zones ship in `data/waypoints.json` (read-only). Your own points are stored separately in
+`%APPDATA%\Erebus\user_waypoints.json`, so updates never overwrite them.
+
+## Tests
+```
+.venv\Scripts\python -m pytest
+.venv\Scripts\python tests\gui_smoke.py
+```
+
+## License
+GPL-3.0-only, see [`LICENSE`](LICENSE). Built on WizWalker and related open-source components under `libs/`.

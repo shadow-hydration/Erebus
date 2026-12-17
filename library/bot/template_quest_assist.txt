@@ -1,0 +1,20 @@
+###shadow_expertmode
+# TEMPLATE: quest assist  (teleport to quest -> interact -> combat -> wait)
+# Combat + Dialogue modules ON. Edit `times 50` = number of quest steps.
+times 50 {
+    mass waitforfree
+    mass tp quest
+    sleep 0.5
+    if any hasdialogue {
+        mass sendkey SPACEBAR, 0.1
+        sleep 0.3
+    }
+    mass sendkey X, 0.2
+    sleep 1
+    if any incombat {
+        mass waitforbattle completion
+        sleep 1
+    }
+    usepotion 45, 25
+}
+log quest assist finished

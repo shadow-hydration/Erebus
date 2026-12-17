@@ -1,0 +1,25 @@
+###shadow_expertmode
+# TEMPLATE: boss farm  (enter room -> fight -> leave -> wisps/potion -> repeat)
+# Combat module ON, playstyle e.g. 02_boss_solo_standard. Edit `times 20` = boss kills.
+block restore {
+    usepotion 50, 30
+    if any healthbelow 50% {
+        entitytp health
+        sleep 0.5
+    }
+    if any manabelow 30% {
+        entitytp mana
+        sleep 0.5
+    }
+}
+times 20 {
+    mass waitforfree
+    mass tp closestmob
+    sleep 1
+    if any incombat {
+        mass waitforbattle completion
+        sleep 1.5
+    }
+    call restore
+}
+log boss farm finished

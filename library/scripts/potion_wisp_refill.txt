@@ -1,0 +1,41 @@
+###shadow_expertmode
+# ======================================================================
+# POTION / WISP REFILL: collects health and mana wisps in the current zone until HP and Mana
+# are full, drinks nothing, then returns to the start position (saved by the script itself:
+# set StartPos below, or leave UseStartPos = False to stay where the last wisp was).
+# ======================================================================
+
+# ---- CONFIG ----------------------------------------------------------
+setvar UseStartPos = False
+setvar StartPos = XYZ(0.0, 0.0, 0.0)   # position to return to when UseStartPos = True
+# ----------------------------------------------------------------------
+
+block health_wisps {
+    times 8 {
+        if any healthbelow 98% {
+            entitytp health
+            sleep 0.7
+        } else {
+            break
+        }
+    }
+}
+
+block mana_wisps {
+    times 8 {
+        if any manabelow 98% {
+            entitytp mana
+            sleep 0.7
+        } else {
+            break
+        }
+    }
+}
+
+mass waitforfree
+call health_wisps
+call mana_wisps
+if UseStartPos = True {
+    mass teleport StartPos
+}
+log Refill finished

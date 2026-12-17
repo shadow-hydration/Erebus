@@ -1,0 +1,38 @@
+###shadow_expertmode
+# TEMPLATE: dungeon loop  (sigil -> kill -> exit -> restart)
+# Stand at the sigil, Combat + Dialogue modules ON, playstyle loaded in the Combat tab.
+# Edit the numbers: `times 3` = fights per dungeon, `times 10` = dungeon runs.
+block enter {
+    mass sendkey X, 0.2
+    mass waitforzonechange
+    mass waitforzonechange completion
+    sleep 1.5
+}
+block kill_all {
+    times 3 {
+        mass waitforfree
+        mass tp closestmob
+        sleep 1
+        if any incombat {
+            mass waitforbattle completion
+            sleep 1
+        }
+    }
+}
+block exit_dungeon {
+    mass sendkey HOME, 0.1
+    sleep 0.2
+    mass sendkey HOME, 0.1
+    mass waitforzonechange completion
+    sleep 1
+}
+times 10 {
+    starttimer run
+    call enter
+    call kill_all
+    call exit_dungeon
+    mass usepotion 45, 25
+    endtimer run
+    sleep 3
+}
+log finished

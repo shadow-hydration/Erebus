@@ -1,0 +1,53 @@
+###shadow_expertmode
+# ======================================================================
+# MULTI-CLIENT SYNC FOLLOW (duo / multi-client)
+# p1 is the LEADER. Followers (p2, p3, ...) are kept on the leader: same zone and same position.
+# Dialogue is skipped on every client; when the leader presses X (door/sigil) followers do too.
+# Combat: load 03_duo_hitter.txt (p1 hitter, p2 support) or 04_duo_support.txt in the Combat tab
+# and keep the Combat module ON: each client then uses its own ###pN profile.
+# ======================================================================
+
+# ---- CONFIG ----------------------------------------------------------
+setvar FollowDelay = 0.5      # seconds between sync checks
+setvar SyncDialogue = True    # True = press SPACEBAR on every client while the leader has a dialogue
+setvar SyncDoors = True       # True = followers press X right after the leader changes zone
+# ----------------------------------------------------------------------
+
+block catch_up {
+    if not samezone {
+        log follower in another zone - using friend teleport to leader is not possible, teleporting to p1 position
+    }
+    except p1 teleport p1
+}
+
+block dialogue_sync {
+    if SyncDialogue = True {
+        if p1 hasdialogue {
+            mass sendkey SPACEBAR, 0.1
+        }
+    }
+}
+
+block fight_sync {
+    if any incombat {
+        mass waitforbattle completion
+        sleep 1
+    }
+}
+
+log Sync follow started - p1 is the leader
+loop {
+    call fight_sync
+    call dialogue_sync
+    if not samexyz {
+        call catch_up
+    }
+    if SyncDoors = True {
+        if p1 loading {
+            except p1 waitforzonechange completion
+            sleep 1
+            call catch_up
+        }
+    }
+    sleep FollowDelay
+}

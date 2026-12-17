@@ -1,0 +1,4 @@
+###p1 LOW LEVEL LEVELING: no enchant/AOE dependency. Heals under 45% HP, one basic blade, then the strongest single hit.
+?(self.health < 45%) any<heal> @ self | ?(self.beneficial_charms < 1) any<blade> @ self | any<damage> @ enemy | any<damage> @ boss | pass
+###p2 LOW LEVEL LEVELING (client 2): same profile.
+?(self.health < 45%) any<heal> @ self | ?(self.beneficial_charms < 1) any<blade> @ self | any<damage> @ enemy | any<damage> @ boss | pass

@@ -1,0 +1,4 @@
+###p1 FAST MOB FARM (1-2 turns): enchanted AOE, plain AOE, single hit, pass. Heals under 35% HP.
+?(self.health < 35%) any<heal> @ self | any<damage&aoe>[epic] @ aoe | any<damage&aoe>[colossal] @ aoe | any<damage&aoe> @ aoe | any<damage>[epic] @ enemy | any<damage> @ enemy | pass
+###p2 FAST MOB FARM (1-2 turns): enchanted AOE, plain AOE, single hit, pass. Heals under 35% HP.
+?(self.health < 35%) any<heal> @ self | any<damage&aoe>[epic] @ aoe | any<damage&aoe>[colossal] @ aoe | any<damage&aoe> @ aoe | any<damage>[epic] @ enemy | any<damage> @ enemy | pass

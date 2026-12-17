@@ -1,0 +1,54 @@
+###shadow_expertmode
+# ======================================================================
+# MOB / BOSS REPEATER: fast loop for one boss room or a mob zone.
+# Load 01_fast_mob_farm.txt (mobs) or 02_boss_solo_standard.txt (boss) in the Combat tab,
+# turn the Combat module ON, stand in the room. Loop: closest mob -> fight -> wisps/potion -> again.
+# Each cycle prints its time (timer "kill"). Counting kills is not possible in ShadowLang;
+# the Console shows one "kill" line per finished fight.
+# ======================================================================
+
+# ---- CONFIG ----------------------------------------------------------
+# Potion thresholds: edit the numbers in the `usepotion H, M` line (health %, mana %)
+setvar UseWisps = True           # True = collect health/mana wisps when low (needs wisps in the zone)
+# ----------------------------------------------------------------------
+
+block find_mob {
+    times 6 {
+        if any incombat {
+            break
+        }
+        mass tp closestmob
+        sleep 0.8
+    }
+}
+
+block restore {
+    usepotion 50, 30
+    if UseWisps = True {
+        if any healthbelow 50% {
+            entitytp health
+            sleep 0.5
+        }
+        if any manabelow 30% {
+            entitytp mana
+            sleep 0.5
+        }
+    }
+}
+
+log Mob/boss repeater started
+loop {
+    mass waitforfree
+    starttimer kill
+    call find_mob
+    if any incombat {
+        mass waitforbattle completion
+        sleep 1
+        endtimer kill
+        call restore
+    } else {
+        endtimer kill
+        log no mob found - waiting 3s
+        sleep 3
+    }
+}

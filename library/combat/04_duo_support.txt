@@ -1,0 +1,6 @@
+###p1 SUPPORT: blades/traps/charms on the hitter and boss, heals an ally under 45% HP (or itself under 40%), otherwise hits or passes.
+?(any(allies).health < 45%) any<heal> @ ally | ?(self.health < 40%) any<heal> @ self | ?(ally.beneficial_charms < 3) any<blade> @ ally | any<trap> @ boss | any<charm> @ ally | any<ward> @ self | any<damage> @ boss | pass
+###p2 HITTER: waits for 1-2 turns of blades/traps, then finishes with enchanted AOE/single hit. Heals under 40% HP.
+{1} ?(self.health < 40%) any<heal> @ self | any<blade> @ self | pass
+{2} ?(self.health < 40%) any<heal> @ self | ?(self.beneficial_charms >= 2) any<damage>[epic] @ boss | any<trap> @ boss | pass
+?(self.health < 40%) any<heal> @ self | ?(self.beneficial_charms >= 2) any<damage&aoe>[epic] @ aoe | ?(self.beneficial_charms >= 2) any<damage>[epic] @ boss | ?(self.beneficial_charms >= 1) any<damage> @ boss | ?(self.beneficial_charms < 1) any<blade> @ self | any<damage> @ boss | pass
