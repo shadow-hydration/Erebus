@@ -2,7 +2,7 @@
 
 Two layers, merged by boss name (case-insensitive, extra spaces ignored):
   * shipped `data/boss_cheats.json`  (structure only: no invented cheats),
-  * the user's `%APPDATA%\erebus\boss_cheats.json` (notes written from the UI; wins over the shipped entry).
+  * the user's `%APPDATA%/Erebus/boss_cheats.json` (notes written from the UI; wins over the shipped entry).
 Saving is atomic (temp file + replace) and keeps a `.bak` of the previous user file."""
 from __future__ import annotations
 

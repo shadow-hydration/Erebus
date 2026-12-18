@@ -18,12 +18,31 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   Disable it with `freecam_scroll_speed` in Settings.
 - **Teleports**: World -> Zone -> Waypoint list with quick search, a `Current Zone` shortcut, one-click `TP` and
   `Save Current Pos` for your own waypoints (add, rename, delete). The teleport is refused with a clear message when the client is in another zone.
+- **Radar** (new in 1.1.0): live 2D map of the selected client's zone at 20 FPS (wheel zoom, optional rotation with
+  the view, legend) showing you, the other clients, mobs / bosses, NPCs, reagents, chests, portals, interactables and
+  the quest goal. The entity scanner filters by type and name, sorted by distance; double click or right click to
+  teleport there (refused in combat, while loading, in another zone or too far away) or to aim the freecam at it.
+  Extra name rules can be added in `%APPDATA%\Erebus\radar_rules.json` (`{"reagent": ["..."], "chest": [...]}`).
+- **Kill calculator** (Stats page, new in 1.1.0): damage estimate of every damage spell in the hand of your hooked
+  clients against the chosen enemy (school damage, pierce vs resist, critical vs block, blades, traps, shields,
+  auras, random ranges) with a `LETHAL` badge, plus the live round counter and the spells seen per participant.
+- **Boss notes** (Stats page): your own cheats / strategy notes per boss, shown when that enemy is in the duel and
+  saved in `%APPDATA%\Erebus\boss_cheats.json`.
+- **Multi-client sync** (Workspace page): Follow leader, Sync teleport, Mass interact (X), Potion / mana check
+  (optionally drinking where needed) and Staggered combat join to choose the slot order.
+- **Cinematic camera** (Camera page): Arena Orbit, Tactical top-down, Low Hero and Free presets in one click, plus
+  Auto-Orbit with live speed, radius and height; turning it off restores the normal camera.
+- **Engine health** (Dev Utils): OK / WARN / FAIL lights for build profile (IT/US + hash), native hooks,
+  camera / freecam, duel / stats and OrderedWorlds, with the full diagnostic report one click away.
 - **Bot, Combat, Camera, Flythrough, Stats, Dev Utils, Console, Settings**: native pages.
 - **Scripts**: bot scripts (`.txt`) with live validation, pause/resume/stop and per-line error diagnostics.
 - **Overlay / HUD**: global show/hide hotkey, click-through HUD, command palette (`Ctrl+K`).
 - **RE Studio**: memory/type inspection tools and the `Erebus offset / AOB report` diagnostic.
 - **Languages**: English (default) and Italiano, switchable live.
-- **Auto-updater**: checks GitHub Releases for the repository set in `Settings -> Updates`, verifies the `.sha256`, swaps the exe and restarts. User data is never touched.
+- **Auto-updater**: checks the official GitHub Releases (or the repository set in `Settings -> Updates`) in the
+  background, only for published releases; a newer version shows a small banner with the changelog and a link to the
+  download page. Installing stays a user action (`Settings -> Updates`: verifies the `.sha256`, swaps the exe and
+  restarts); user data is never touched. The startup check can be turned off in Settings.
 
 ## Install (prebuilt)
 1. Download `erebus-vX.Y.Z-win64.zip` from the Releases page.
