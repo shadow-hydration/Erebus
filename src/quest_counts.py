@@ -18,6 +18,15 @@ Where the numbers come from (checked on the Wizard101 IT client, build Wizard_1_
     (`MS_Death` for `DTH1`..`DTH3`, `WC_Streets/WC_Unicorn` for `UNICORN`). A quest whose code matches no single zone
     is counted in the world only ("unassigned").
 
+v1.2.3 (same catalog version, extra fields):
+  * The zone files (`gamedata.bin`, `triggers.xml` of every world wad) hold requirement nodes `<quest>_Complete` +
+    the quest's `QuestTitle_*` key: they give the title key of main quests no badge names (the client reports that
+    key for an active quest, identically on the IT and the US client) and chapters no badge names (AH-DARK-MAIN-*).
+    Root.wad has no quest templates (quests are server-side), so there is no prerequisite graph in the files.
+  * `chain`: storyline order of each world (build_chain): quest numbers inside a chapter, numbered zones in number
+    order across chapters. The tracker marks every main quest before the active one as done (storyline).
+  * Active quests are matched by learned quest id, then lang key, then IT / EN title (Catalog.match).
+
 `tools/build_quest_catalog.py` writes `data/quest_catalog.json` (catalog version 2). Pure logic (no Qt, no game)."""
 from __future__ import annotations
 
@@ -296,9 +305,75 @@ class _Zones:
         return self.z.get(key, key)
 
 
-def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: str = "", doc: str = "") -> dict:
+_ZONE_MAIN_RX = re.compile(r"^(?P<w>[A-Z]{2,3})-(?P<z>[A-Z0-9]+)-MAIN-(?P<n>\d{3})$")
+_BRIDGE_RX = re.compile(r"^(PRE|POST|MID)[A-Z]", re.I)      # AR-PREAH-MAIN-001: hand-over quests between worlds
+
+
+def zone_chapters(mentioned) -> dict[tuple[str, str], set[int]]:
+    """{(world code, chapter): main quest numbers} named in the zone files. A chapter not named by any badge is only
+    trusted with >= 2 distinct numbers covering at least half of 1..max (AH-FORD-MAIN-003 alone is a typo)."""
+    out: dict[tuple[str, str], set[int]] = {}
+    for e in mentioned or []:
+        m = _ZONE_MAIN_RX.match(str(e).upper())
+        if m and not _BRIDGE_RX.match(m["z"]):
+            out.setdefault((m["w"], m["z"]), set()).add(int(m["n"]))
+    return out
+
+
+def norm_key(key) -> str:
+    """Language-independent quest key: 'QuestTitle_00002291' / 'questtitle_00002291' / '00002291' -> '00002291'."""
+    s = str(key or "").strip()
+    return re.sub(r"^questtitle_", "", s, flags=re.I).upper()
+
+
+def norm_text(text) -> str:
+    """Quest title as shown (IT or EN): accents, case, punctuation and spacing ignored."""
+    import unicodedata
+    s = "".join(c for c in unicodedata.normalize("NFKD", str(text or "")) if not unicodedata.combining(c))
+    return " ".join(re.sub(r"[\W_]+", " ", s.casefold()).split())        # ’ and ' both split words
+
+
+def build_chain(code: str, quests: list[dict], zone_keys) -> tuple[list[list[str]], str]:
+    """v1.2.3: storyline order of a world's main quests, as segments of main groups: inside a segment every quest
+    comes after the previous ones. Quests are numbered per chapter (AH-BLUE-MAIN-001..004). Worlds with numbered
+    zones (AH_Z00..Z10) play their zones in number order, so the chapters of those zones form ONE segment in zone
+    order; two chapters sharing a zone, chapters tied to no single zone and older worlds (folder zones, order not in
+    the files) keep one segment per chapter. Returns (segments, source)."""
+    chapters: dict[str, list[tuple[int, str, str | None]]] = {}
+    for q in quests:
+        m = _MAIN_RX.match(q.get("entry", ""))
+        if not q.get("main") or not m or m["alt"] or m["w"].upper() != code:
+            continue
+        lst = chapters.setdefault(m["z"].upper(), [])
+        if q["group"] not in [g for _n, g, _z in lst]:
+            lst.append((int(m["n"]), q["group"], q.get("zone")))
+    numbered = any(re.fullmatch(r"Z\d+", k or "") for k in zone_keys)
+    by_zone: dict[str, list[str]] = {}
+    for ch, lst in chapters.items():
+        zones = {z for _n, _g, z in lst}
+        if numbered and len(zones) == 1 and re.fullmatch(r"Z\d+", next(iter(zones)) or ""):
+            by_zone.setdefault(next(iter(zones)), []).append(ch)
+    main_seg: list[str] = []
+    single = set()
+    for zk in sorted(by_zone, key=_zone_sort):
+        if len(by_zone[zk]) == 1:
+            ch = by_zone[zk][0]
+            main_seg += [g for _n, g, _z in sorted(chapters[ch])]
+            single.add(ch)
+    segs = [main_seg] if main_seg else []
+    segs += [[g for _n, g, _z in sorted(chapters[ch])] for ch in sorted(chapters) if ch not in single]
+    return segs, ("zone-order" if main_seg else "chapter")
+
+
+def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: str = "", doc: str = "",
+                  zone_quests: dict | None = None) -> dict:
     """Catalog JSON (version 2) from deserialized badge templates ({badge name: tree}) and the exterior zone folders
-    of every world ({world dir: ['AH_Z06_ForbiddenCity', 'MS_Death/MS_Death_Zone1_BurialGround', ...]})."""
+    of every world ({world dir: ['AH_Z06_ForbiddenCity', 'MS_Death/MS_Death_Zone1_BurialGround', ...]}).
+    v1.2.3 `zone_quests` (tools/build_quest_catalog.zone_quest_refs): {'titles': {quest: [QuestTitle keys]},
+    'mentioned': [quest names]} from the zone files - the title key of main quests no badge names (matched against the
+    client's active quests) and the chapters / last numbers no badge names."""
+    zq = zone_quests or {}
+    ztitles = {str(k): sorted(set(v)) for k, v in (zq.get("titles") or {}).items() if v}
     roots = sorted(n for n in badges if SIDE_ROOT_RX.match(n))
     referenced = set()
     for n in roots:                                            # roots used by another root are not roots
@@ -346,6 +421,12 @@ def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: s
                 lst = chapters[(m["w"].upper(), m["z"])][int(m["n"])]
                 if q["entry"] not in [x["entry"] for x in lst]:
                     lst.append(q)
+    for (wc, zc), nums in zone_chapters(zq.get("mentioned")).items():
+        top = max(nums)
+        if (wc, zc) in chapters:                                 # AH-BALE-MAIN-009 after the badge's 008
+            chapters[(wc, zc)].setdefault(top, [])
+        elif len(nums) >= 2 and 2 * len(nums) >= top:
+            chapters[(wc, zc)] = {top: []}
     for (code, _z) in chapters:
         if code not in worlds:
             wdir = pick_dir(code, "")
@@ -403,6 +484,13 @@ def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: s
                     quests.append(rec)
         for q in quests:
             q["side"] = not q["main"]
+            keys = ztitles.get(q["entry"], [])
+            if not q["title"] and keys:                          # title key from the zone files (v1.2.3)
+                q["title"], keys = keys[0], keys[1:]
+                q["derived"] = False
+            alt = [k for k in keys if k != q["title"]]
+            if alt:
+                q["alt_titles"] = alt
         groups: dict[str, dict] = {}
         for q in quests:
             g = groups.setdefault(q["group"], {"zones": set(), "main": q["main"]})
@@ -431,8 +519,9 @@ def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: s
         for k in sorted(set(zs.z) | set(per_zone)):
             z = per_zone.get(k, {"total": 0, "main": 0, "side": 0})
             zones[k] = {**z, "dir": zs.dir_of(k), "codes": sorted(c for c, v in code_map.items() if v == k)}
+        chain, source = build_chain(code, quests, zs.z)
         w.update(total=main_n + side_n, main=main_n, side=side_n, main_known=has_main, zones=zones,
-                 unmapped=unmapped, quests=quests, ambiguous=False)
+                 unmapped=unmapped, quests=quests, ambiguous=False, chain=chain, chain_source=source)
     return {"version": CATALOG_VERSION, "client": client, "doc": doc, "worlds": worlds}
 
 
@@ -446,7 +535,10 @@ class Catalog:
     worlds: dict = field(default_factory=dict)
     client: str = ""
     version: int = 1
-    _by_title: dict = field(default_factory=dict)               # lang key -> (world code, zone key, group, entry)
+    _by_title: dict = field(default_factory=dict)               # norm lang key -> (world code, zone key, group, entry)
+    _by_entry: dict = field(default_factory=dict)               # entry -> same tuple
+    _by_name: dict = field(default_factory=dict)                # norm IT / EN title -> tuple, None when ambiguous
+    _chain_pos: dict = field(default_factory=dict)              # (code, group) -> (segment, index)
 
     @staticmethod
     def load(path: Path | None = None) -> "Catalog":
@@ -463,9 +555,62 @@ class Catalog:
                 q.setdefault("main", False)
                 q.setdefault("side", not q["main"])
                 q.setdefault("group", f"or:{code}" if q.get("alt") else q.get("entry", ""))
-                if q.get("title"):
-                    cat._by_title.setdefault(q["title"], (code, q.get("zone"), q["group"], q.get("entry", "")))
+                hit = (code, q.get("zone"), q["group"], q.get("entry", ""))
+                if q.get("entry"):
+                    cat._by_entry.setdefault(q["entry"], hit)
+                for k in [q.get("title")] + list(q.get("alt_titles") or []):
+                    if k:
+                        cat._by_title.setdefault(norm_key(k), hit)
+                for name in {norm_text(v) for v in (q.get("names") or {}).values()} - {""}:
+                    prev = cat._by_name.get(name, hit)
+                    cat._by_name[name] = hit if prev is not None and prev[2:] == hit[2:] else None
+            for si, seg in enumerate(w.get("chain") or []):
+                for i, g in enumerate(seg):
+                    cat._chain_pos.setdefault((code, g), (si, i))
         return cat
+
+    # ---- active quests (v1.2.3) ----
+    def match(self, item, ids: dict | None = None):
+        """Catalog quest of one active quest read from the client ({id, key, title, mainline} or a bare lang key):
+        1. the quest id (QuestClientManager key, the same on every client language) when it was matched before
+           (`ids`: {str(id): entry}, learned by src.quest_tracker); 2. the title lang key (`QuestTitle_00002291`, the
+           same on the IT and the US client); 3. the shown title, compared with the catalog's IT and EN names.
+        (world code, zone key, group, entry) or None."""
+        if isinstance(item, str):
+            item = {"key": item}
+        if not isinstance(item, dict):
+            return None
+        qid = item.get("id")
+        if ids and qid is not None:
+            e = ids.get(str(qid))
+            if e in self._by_entry:
+                return self._by_entry[e]
+        k = norm_key(item.get("key"))
+        if k and k in self._by_title:
+            return self._by_title[k]
+        n = norm_text(item.get("title"))
+        return self._by_name.get(n) if n else None
+
+    def chain_pos(self, code: str, group: str):
+        return self._chain_pos.get((code, group))
+
+    def predecessors(self, code: str, entry: str) -> set[str]:
+        """Main groups that come before `entry` in its storyline segment (empty when it is in no segment)."""
+        hit = self._by_entry.get(entry)
+        pos = self.chain_pos(code, hit[2]) if hit and hit[0] == code else None
+        if pos is None:
+            return set()
+        seg = (self.worlds[code].get("chain") or [])[pos[0]]
+        return set(seg[:pos[1]])
+
+    def segment_zones(self, code: str, entry: str) -> set[str]:
+        """Zones ('' = unassigned) whose main quests share the storyline segment of `entry`."""
+        hit = self._by_entry.get(entry)
+        pos = self.chain_pos(code, hit[2]) if hit and hit[0] == code else None
+        if pos is None:
+            return set()
+        seg = set((self.worlds[code].get("chain") or [])[pos[0]])
+        return {q.get("zone") or "" for q in self.world_quests(code) if q.get("group") in seg}
 
     # ---- lookups ----
     def world_for(self, zone_path: str) -> str:
@@ -514,7 +659,10 @@ class Catalog:
         return list((self.worlds.get(code) or {}).get("quests") or [])
 
     def lookup_title(self, key: str):
-        return self._by_title.get(key)
+        return self._by_title.get(norm_key(key)) if key else None
+
+    def lookup_entry(self, entry: str):
+        return self._by_entry.get(entry)
 
     def totals(self, code: str, zone: str | None = None, scope: str = "all") -> int | None:
         """Distinct quests (OR groups once) of a world, or of one zone of it ('' = unassigned ones)."""
@@ -542,14 +690,29 @@ def _zone_sort(k: str):
     return (0, int(m[1]), "") if m else (1, 0, k.lower())
 
 
-def counts(cat: Catalog, zone_path: str, active_titles: list[str] | None = None, progress=None,
-           scope: str = "all") -> dict:
+def active_hits(cat: Catalog, active, ids: dict | None = None) -> list[tuple[dict, tuple]]:
+    """[(active item, catalog hit)] of the client's active quests that are in the catalog (one per quest group)."""
+    out, seen = [], set()
+    for a in active or []:
+        hit = cat.match(a, ids)
+        if hit and hit[2] not in seen:
+            seen.add(hit[2])
+            out.append((a if isinstance(a, dict) else {"key": a}, hit))
+    return out
+
+
+def counts(cat: Catalog, zone_path: str, active_titles: list | None = None, progress=None,
+           scope: str = "all", ids: dict | None = None) -> dict:
     """{world, zone_key, zone_dir, world_total, zone_total, world_done, zone_done, world_active, zone_active, badges,
-    main_known}. Totals are None when unknown (no catalog world / zone not attributable / a zone with no known quest).
-    `*_done` is None unless `progress` (src.quest_tracker.CharacterView) has tracked data for that world / zone."""
+    main_known, active_entries, main_active, source}. Totals are None when unknown (no catalog world / zone not
+    attributable / a zone with no known quest). `*_done` is None unless `progress` (src.quest_tracker.CharacterView)
+    has tracked data or a storyline position for that world / zone. `active_titles`: the client's active quests
+    (dicts {id, key, title, mainline} or bare lang keys), matched by id / lang key / IT-EN title (Catalog.match).
+    `source`: 'storyline' (a main quest of this world was seen in the quest log), 'tracked' (local ticks /
+    auto-detected completions only) or '' (nothing)."""
     out = {"world": "", "zone_key": "", "zone_dir": "", "world_total": None, "zone_total": None,
            "world_done": None, "zone_done": None, "world_active": 0, "zone_active": 0, "badges": [],
-           "main_known": False}
+           "main_known": False, "active_entries": [], "main_active": [], "source": ""}
     code = cat.world_for(zone_path)
     if not code:
         return out
@@ -565,10 +728,13 @@ def counts(cat: Catalog, zone_path: str, active_titles: list[str] | None = None,
         out["world_done"] = progress.done(cat, code, None, scope)
         if out["zone_total"] is not None:
             out["zone_done"] = progress.done(cat, code, zk, scope)
-    for t in set(active_titles or []):
-        hit = cat._by_title.get(t)
-        if hit and hit[0] == code:
+        out["source"] = progress.source(code) if hasattr(progress, "source") else ""
+    for _a, hit in active_hits(cat, active_titles, ids):
+        if hit[0] == code:
             out["world_active"] += 1
+            out["active_entries"].append(hit[3])
+            if cat.chain_pos(code, hit[2]) is not None or str(hit[2]).startswith("main:"):
+                out["main_active"].append(hit[3])
             if zk and hit[1] == zk:
                 out["zone_active"] += 1
     return out

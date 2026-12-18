@@ -4,8 +4,9 @@
         [--types %APPDATA%\\Erebus\\types\\Wizard_1_620_0_Live.json] [--out data\\quest_catalog.json] [--no-names]
 
 Reads Root.wad `Badges/**.xml` with katsuba + the wiztype TypeList Erebus already caches (entity_collision), the
-exterior zone folders from the GameData wad file names (`<World>-<Zone>[-<Sub>...].wad`, interiors excluded), and -
-unless --no-names - the quest titles (Locale/<en-US|it>/QuestTitle.lang) and the game's world / zone display names.
+exterior zone folders from the GameData wad file names (`<World>-<Zone>[-<Sub>...].wad`, interiors excluded), the
+quest names / QuestTitle keys of every world wad's zone files (v1.2.3, zone_quest_refs, ~20 s) and - unless
+--no-names - the quest titles (Locale/<en-US|it>/QuestTitle.lang) and the game's world / zone display names.
 Catalog version 2 (see src/quest_counts.py). Read-only: no game process is touched."""
 from __future__ import annotations
 
@@ -26,7 +27,10 @@ DOC = ("Quests per world from the game files (Root.wad Badges/**). Side quests: 
        "listed - the ones only implied by the number are 'derived' (no title). Chapters no badge names are missing. "
        "An OR group (one quest per school) counts once. zones: Zxx zones (interiors count with their zone) or folder "
        "paths for older worlds; quests whose code matches no single zone are counted in the world only. Completed "
-       "quests are not stored by the client: Erebus tracks them locally per character. Regenerate with "
+       "quests are not stored by the client: Erebus tracks them locally per character. v1.2.3: the zone files "
+       "(gamedata.bin / triggers.xml) add the QuestTitle key of main quests no badge names and the chapters no badge "
+       "names; 'chain' = storyline order per world (quest numbers inside a chapter, numbered zones in number order; "
+       "older worlds: inside each chapter only). Root.wad has no quest templates / prerequisite graph. Regenerate with "
        "tools/build_quest_catalog.py.")
 
 LOCALES = {"en": "en-US", "it": "it"}
@@ -58,6 +62,51 @@ def zone_folders(gamedata: Path) -> dict[str, list[str]]:
             continue
         out.setdefault(parts[0], set()).add("/".join(parts[1:]))
     return {k: sorted(v) for k, v in out.items()}
+
+
+_REF_RX = re.compile(rb"(?<![A-Za-z0-9-])([A-Za-z]{2,3}-[A-Za-z0-9]+-(?:MAIN|SIDE)-\d{3}(?:-[A-Za-z0-9]+)?)"
+                     rb"(_Complete)?(?![A-Za-z0-9])")
+
+
+def scan_quest_refs(blob: bytes, titles: dict[str, set], mentioned: set):
+    """v1.2.3: quest names in one serialized zone file. Requirement nodes store `<quest>_Complete` (m_entryName) and,
+    right after it, the quest's `QuestTitle_*` lang key (m_displayName: u32 bit size, u32 property hash, u16 length,
+    text) - the same key the client reports as the active quest's name_lang_key. Every name is also collected."""
+    for m in _REF_RX.finditer(blob):
+        entry = m.group(1).decode("ascii")
+        mentioned.add(entry)
+        if not m.group(2):
+            continue
+        p = m.end()
+        if p + 10 > len(blob):
+            continue
+        n = int.from_bytes(blob[p + 8:p + 10], "little")
+        s = blob[p + 10:p + 10 + n]
+        if 12 <= n <= 40 and s.startswith(b"QuestTitle_") and re.fullmatch(rb"QuestTitle_[0-9A-Za-z]+", s):
+            titles.setdefault(entry, set()).add(s.decode("ascii"))
+
+
+def zone_quest_refs(gamedata: Path) -> dict:
+    """{'titles': {quest: [QuestTitle keys]}, 'mentioned': [quest names]} from every world wad's .bin / .xml files
+    (zone data, triggers). Housing and test wads are skipped."""
+    from src.deck_view import WadIndex
+    titles: dict[str, set] = {}
+    mentioned: set = set()
+    for wad in sorted(gamedata.glob("*.wad")):
+        if "-" not in wad.stem or wad.stem.lower().startswith(("housing", "locale", "root")):
+            continue
+        try:
+            idx = WadIndex(wad)
+        except Exception:
+            continue
+        for name in list(idx._files):
+            if not name.lower().endswith((".bin", ".xml")):
+                continue
+            try:
+                scan_quest_refs(idx.get(name), titles, mentioned)
+            except Exception:
+                continue
+    return {"titles": {k: sorted(v) for k, v in sorted(titles.items())}, "mentioned": sorted(mentioned)}
 
 
 def _lang_table(root, gamedata: Path, locale: str, langfile: str) -> dict[str, str]:
@@ -161,7 +210,8 @@ def main(argv=None) -> int:
         if name:
             badges[name] = obj
     client = re.sub(r"\.json$", "", types.name)
-    cat = QC.build_catalog(badges, zone_folders(gamedata), client=client, doc=DOC)
+    refs = zone_quest_refs(gamedata)
+    cat = QC.build_catalog(badges, zone_folders(gamedata), client=client, doc=DOC, zone_quests=refs)
     if not a.no_names:
         add_names(cat, root, gamedata, type_list)
     Path(a.out).write_text(json.dumps(cat, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")

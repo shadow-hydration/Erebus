@@ -1,6 +1,6 @@
 {
  "client": "Wizard_1_620_0_Live",
- "doc": "Quests per world from the game files (Root.wad Badges/**). Side quests: every leaf of the 'Finish all <World> side quests' badges (complete list). Main quests: the client ships no per-quest list; the badges name the last quest of each storyline chapter (AH-FLOOD-MAIN-013) and quests are numbered per chapter, so 001..013 are listed - the ones only implied by the number are 'derived' (no title). Chapters no badge names are missing. An OR group (one quest per school) counts once. zones: Zxx zones (interiors count with their zone) or folder paths for older worlds; quests whose code matches no single zone are counted in the world only. Completed quests are not stored by the client: Erebus tracks them locally per character. Regenerate with tools/build_quest_catalog.py.",
+ "doc": "Quests per world from the game files (Root.wad Badges/**). Side quests: every leaf of the 'Finish all <World> side quests' badges (complete list). Main quests: the client ships no per-quest list; the badges name the last quest of each storyline chapter (AH-FLOOD-MAIN-013) and quests are numbered per chapter, so 001..013 are listed - the ones only implied by the number are 'derived' (no title). Chapters no badge names are missing. An OR group (one quest per school) counts once. zones: Zxx zones (interiors count with their zone) or folder paths for older worlds; quests whose code matches no single zone are counted in the world only. Completed quests are not stored by the client: Erebus tracks them locally per character. v1.2.3: the zone files (gamedata.bin / triggers.xml) add the QuestTitle key of main quests no badge names and the chapters no badge names; 'chain' = storyline order per world (quest numbers inside a chapter, numbered zones in number order; older worlds: inside each chapter only). Root.wad has no quest templates / prerequisite graph. Regenerate with tools/build_quest_catalog.py.",
  "version": 2,
  "worlds": {
   "AH": {
@@ -8,7 +8,99 @@
    "badges": [
     "FinishAllAhmarraSideQuests"
    ],
-   "main": 58,
+   "chain": [
+    [
+     "main:AH-BALE-001",
+     "main:AH-BALE-002",
+     "main:AH-BALE-003",
+     "main:AH-BALE-004",
+     "main:AH-BALE-005",
+     "main:AH-BALE-006",
+     "main:AH-BALE-007",
+     "main:AH-BALE-008",
+     "main:AH-BALE-009",
+     "main:AH-WEST-001",
+     "main:AH-WEST-002",
+     "main:AH-WEST-003",
+     "main:AH-FLOOD-001",
+     "main:AH-FLOOD-002",
+     "main:AH-FLOOD-003",
+     "main:AH-FLOOD-004",
+     "main:AH-FLOOD-005",
+     "main:AH-FLOOD-006",
+     "main:AH-FLOOD-007",
+     "main:AH-FLOOD-008",
+     "main:AH-FLOOD-009",
+     "main:AH-FLOOD-010",
+     "main:AH-FLOOD-011",
+     "main:AH-FLOOD-012",
+     "main:AH-FLOOD-013",
+     "main:AH-STORM-001",
+     "main:AH-STORM-002",
+     "main:AH-STORM-003",
+     "main:AH-STORM-004",
+     "main:AH-STORM-005",
+     "main:AH-STORM-006",
+     "main:AH-STORM-007",
+     "main:AH-STORM-008",
+     "main:AH-STORM-009",
+     "main:AH-PRIM-001",
+     "main:AH-PRIM-002",
+     "main:AH-PRIM-003",
+     "main:AH-PRIM-004",
+     "main:AH-PRIM-005",
+     "main:AH-PRIM-006",
+     "main:AH-PRIM-007",
+     "main:AH-PRIM-008",
+     "main:AH-PRIM-009",
+     "main:AH-PRIM-010",
+     "main:AH-PRIM-011",
+     "main:AH-PRIM-012",
+     "main:AH-PRIM-013",
+     "main:AH-PRIM-014",
+     "main:AH-EAST-001",
+     "main:AH-EAST-002",
+     "main:AH-EAST-003",
+     "main:AH-EAST-004",
+     "main:AH-FORB-001",
+     "main:AH-FORB-002",
+     "main:AH-FORB-003",
+     "main:AH-FORB-004",
+     "main:AH-FORB-005",
+     "main:AH-FORB-006",
+     "main:AH-FORB-007",
+     "main:AH-FORB-008",
+     "main:AH-FORB-009",
+     "main:AH-BLUE-001",
+     "main:AH-BLUE-002",
+     "main:AH-BLUE-003",
+     "main:AH-BLUE-004",
+     "main:AH-YELLOW-001",
+     "main:AH-YELLOW-002",
+     "main:AH-YELLOW-003",
+     "main:AH-YELLOW-004",
+     "main:AH-YELLOW-005",
+     "main:AH-WHITE-001",
+     "main:AH-WHITE-002",
+     "main:AH-WHITE-003",
+     "main:AH-WHITE-004",
+     "main:AH-DARK-001",
+     "main:AH-DARK-002",
+     "main:AH-DARK-003",
+     "main:AH-DARK-004",
+     "main:AH-DARK-005",
+     "main:AH-DARK-006",
+     "main:AH-DARK-007",
+     "main:AH-DARK-008",
+     "main:AH-DARK-009",
+     "main:AH-DARK-010"
+    ],
+    [
+     "main:AH-USU-001"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 85,
    "main_known": true,
    "names": {
     "en": "Ahmarra",
@@ -437,12 +529,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BALE-MAIN-001",
      "group": "main:AH-BALE-001",
      "main": true,
+     "names": {
+      "en": "Chaos in Her Wake",
+      "it": "Caos sulla Sua Scia"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002238",
      "zone": "Z00"
     },
     {
@@ -467,42 +563,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BALE-MAIN-004",
      "group": "main:AH-BALE-004",
      "main": true,
+     "names": {
+      "en": "She Fells Sou. Shelli",
+      "it": "Lei Abbatte Sou. Shelli"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002241",
      "zone": "Z00"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BALE-MAIN-005",
      "group": "main:AH-BALE-005",
      "main": true,
+     "names": {
+      "en": "Thanks For All the Fishing",
+      "it": "Grazie per Tutto il Pesce"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBDB",
      "zone": "Z00"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BALE-MAIN-006",
      "group": "main:AH-BALE-006",
      "main": true,
+     "names": {
+      "en": "Map Quest",
+      "it": "Missione Mappa"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBDC",
      "zone": "Z00"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BALE-MAIN-007",
      "group": "main:AH-BALE-007",
      "main": true,
+     "names": {
+      "en": "Mock Turtle's Wrong",
+      "it": "Il Tortello Finto Sbaglia"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBDD",
      "zone": "Z00"
     },
     {
@@ -521,32 +633,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
+     "entry": "AH-BALE-MAIN-009",
+     "group": "main:AH-BALE-009",
+     "main": true,
+     "names": {
+      "en": "The Fault in the Stars",
+      "it": "Colpa delle Stelle"
+     },
+     "side": false,
+     "title": "QuestTitle_1ABC10",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": false,
      "entry": "AH-BLUE-MAIN-001",
      "group": "main:AH-BLUE-001",
      "main": true,
+     "names": {
+      "en": "From Beyond",
+      "it": "Dall’Aldilà"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002288",
      "zone": "Z07"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BLUE-MAIN-002",
      "group": "main:AH-BLUE-002",
      "main": true,
+     "names": {
+      "en": "The King in Yellow",
+      "it": "Il Re in Giallo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002289",
      "zone": "Z07"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-BLUE-MAIN-003",
      "group": "main:AH-BLUE-003",
      "main": true,
+     "names": {
+      "en": "The Outsider",
+      "it": "L’Estraneo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002291",
      "zone": "Z07"
     },
     {
@@ -566,6 +704,186 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "AH-DARK-MAIN-001",
+     "group": "main:AH-DARK-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-002",
+     "group": "main:AH-DARK-002",
+     "main": true,
+     "names": {
+      "en": "Animals Crossing",
+      "it": "Animali in Attraversamento"
+     },
+     "side": false,
+     "title": "QuestTitle_00002296",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-003",
+     "group": "main:AH-DARK-003",
+     "main": true,
+     "names": {
+      "en": "Ghosts of the Storm",
+      "it": "Fantasmi della Tempesta"
+     },
+     "side": false,
+     "title": "QuestTitle_00002305",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-004",
+     "group": "main:AH-DARK-004",
+     "main": true,
+     "names": {
+      "en": "Tidal Whiplash",
+      "it": "Frustata di Marea"
+     },
+     "side": false,
+     "title": "QuestTitle_00002308",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-DARK-MAIN-005",
+     "group": "main:AH-DARK-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-DARK-MAIN-006",
+     "group": "main:AH-DARK-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-007",
+     "group": "main:AH-DARK-007",
+     "main": true,
+     "names": {
+      "en": "Kap's Last Scrape",
+      "it": "L’Ultimo Graffio di Kap"
+     },
+     "side": false,
+     "title": "QuestTitle_00002309",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-008",
+     "group": "main:AH-DARK-008",
+     "main": true,
+     "names": {
+      "en": "Crossing Over",
+      "it": "Attraversare"
+     },
+     "side": false,
+     "title": "QuestTitle_1ABCAC",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-009",
+     "group": "main:AH-DARK-009",
+     "main": true,
+     "names": {
+      "en": "Eternal Judgement",
+      "it": "Giudizio Eterno"
+     },
+     "side": false,
+     "title": "QuestTitle_1ABCAE",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-DARK-MAIN-010",
+     "group": "main:AH-DARK-010",
+     "main": true,
+     "names": {
+      "en": "Checkmate",
+      "it": "Scacco Matto"
+     },
+     "side": false,
+     "title": "QuestTitle_1ABCAF",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-EAST-MAIN-001",
+     "group": "main:AH-EAST-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-EAST-MAIN-002",
+     "group": "main:AH-EAST-002",
+     "main": true,
+     "names": {
+      "en": "Jelly School",
+      "it": "Scuola di Gelatina"
+     },
+     "side": false,
+     "title": "QuestTitle_00002311",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-EAST-MAIN-003",
+     "group": "main:AH-EAST-003",
+     "main": true,
+     "names": {
+      "en": "Finding... Someone",
+      "it": "Trovare... Qualcuno"
+     },
+     "side": false,
+     "title": "QuestTitle_00002312",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-EAST-MAIN-004",
+     "group": "main:AH-EAST-004",
+     "main": true,
+     "names": {
+      "en": "Sinking Feeling",
+      "it": "Sensazione di Affondare"
+     },
+     "side": false,
+     "title": "QuestTitle_00002313",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "AH-FLOOD-MAIN-001",
      "group": "main:AH-FLOOD-001",
      "main": true,
@@ -575,12 +893,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-FLOOD-MAIN-002",
      "group": "main:AH-FLOOD-002",
      "main": true,
+     "names": {
+      "en": "Edam Eb Tsum Secifircas",
+      "it": "Ittaf Onnav Iicifircas I"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002246",
      "zone": "Z02"
     },
     {
@@ -595,22 +917,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-FLOOD-MAIN-004",
      "group": "main:AH-FLOOD-004",
      "main": true,
+     "names": {
+      "en": "Watch Your Step",
+      "it": "Guarda Dove Metti i Piedi"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002248",
      "zone": "Z02"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-FLOOD-MAIN-005",
      "group": "main:AH-FLOOD-005",
      "main": true,
+     "names": {
+      "en": "King of Old",
+      "it": "Re di un Tempo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002249",
      "zone": "Z02"
     },
     {
@@ -635,12 +965,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-FLOOD-MAIN-008",
      "group": "main:AH-FLOOD-008",
      "main": true,
+     "names": {
+      "en": "Sacrifices Must Be Made",
+      "it": "I Sacrifici Vanno Fatti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002258",
      "zone": "Z02"
     },
     {
@@ -675,12 +1009,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-FLOOD-MAIN-012",
      "group": "main:AH-FLOOD-012",
      "main": true,
+     "names": {
+      "en": "Tears of Heaven",
+      "it": "Lacrime del Cielo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002262",
      "zone": "Z02"
     },
     {
@@ -696,6 +1034,112 @@
      "side": false,
      "title": "QuestTitle_00002263",
      "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-FORB-MAIN-001",
+     "group": "main:AH-FORB-001",
+     "main": true,
+     "side": false,
+     "title": "QuestTitle_1ABC83",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-FORB-MAIN-002",
+     "group": "main:AH-FORB-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-FORB-MAIN-003",
+     "group": "main:AH-FORB-003",
+     "main": true,
+     "names": {
+      "en": "Memory",
+      "it": "Memoria"
+     },
+     "side": false,
+     "title": "QuestTitle_00002278",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-FORB-MAIN-004",
+     "group": "main:AH-FORB-004",
+     "main": true,
+     "names": {
+      "en": "The Very Odd Folk",
+      "it": "La Gente Molto Strana"
+     },
+     "side": false,
+     "title": "QuestTitle_00002279",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-FORB-MAIN-005",
+     "group": "main:AH-FORB-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-FORB-MAIN-006",
+     "group": "main:AH-FORB-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-FORB-MAIN-007",
+     "group": "main:AH-FORB-007",
+     "main": true,
+     "names": {
+      "en": "The Downfall Era",
+      "it": "L’Era della Caduta"
+     },
+     "side": false,
+     "title": "QuestTitle_00002298",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-FORB-MAIN-008",
+     "group": "main:AH-FORB-008",
+     "main": true,
+     "names": {
+      "en": "The Dream-Quest of Kaddath",
+      "it": "La Ricerca Onirica di Kaddath"
+     },
+     "side": false,
+     "title": "QuestTitle_00002304",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-FORB-MAIN-009",
+     "group": "main:AH-FORB-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
     },
     {
      "alt": false,
@@ -729,42 +1173,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-PRIM-MAIN-004",
      "group": "main:AH-PRIM-004",
      "main": true,
+     "names": {
+      "en": "Terra Firma",
+      "it": "Terra Ferma"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002250",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-PRIM-MAIN-005",
      "group": "main:AH-PRIM-005",
      "main": true,
+     "names": {
+      "en": "Collinear Move",
+      "it": "Mossa Collineare"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002253",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-PRIM-MAIN-006",
      "group": "main:AH-PRIM-006",
      "main": true,
+     "names": {
+      "en": "The Birds!",
+      "it": "Gli Uccelli!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002254",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-PRIM-MAIN-007",
      "group": "main:AH-PRIM-007",
      "main": true,
+     "names": {
+      "en": "Of Tree We Sing",
+      "it": "Dell’Albero Cantiamo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002256",
      "zone": "Z04"
     },
     {
@@ -799,12 +1259,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-PRIM-MAIN-011",
      "group": "main:AH-PRIM-011",
      "main": true,
+     "names": {
+      "en": "Bug Island Bugaloo",
+      "it": "Bugaloo dell’Isola degli Insetti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002266",
      "zone": "Z04"
     },
     {
@@ -843,22 +1307,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-001",
      "group": "main:AH-STORM-001",
      "main": true,
+     "names": {
+      "en": "Shadows of Shellion",
+      "it": "Ombre di Conchileone"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF2",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-002",
      "group": "main:AH-STORM-002",
      "main": true,
+     "names": {
+      "en": "Lightning in a Barrel",
+      "it": "Fulmine in un Barile"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF3",
      "zone": "Z03"
     },
     {
@@ -873,42 +1345,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-004",
      "group": "main:AH-STORM-004",
      "main": true,
+     "names": {
+      "en": "Wraith & Peace",
+      "it": "Spettro e Pace"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF5",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-005",
      "group": "main:AH-STORM-005",
      "main": true,
+     "names": {
+      "en": "A Lesson in Suffering",
+      "it": "Una Lezione di Sofferenza"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF6",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-006",
      "group": "main:AH-STORM-006",
      "main": true,
+     "names": {
+      "en": "Spread the Word",
+      "it": "Diffondi la Voce"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF8",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-STORM-MAIN-007",
      "group": "main:AH-STORM-007",
      "main": true,
+     "names": {
+      "en": "Prisoners of Winda",
+      "it": "Prigionieri di Winda"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1ABBF9",
      "zone": "Z03"
     },
     {
@@ -952,6 +1440,40 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "AH-WEST-MAIN-001",
+     "group": "main:AH-WEST-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AH-WEST-MAIN-002",
+     "group": "main:AH-WEST-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "AH-WEST-MAIN-003",
+     "group": "main:AH-WEST-003",
+     "main": true,
+     "names": {
+      "en": "How the West Was Lost",
+      "it": "Come Fu Perso l’Ovest"
+     },
+     "side": false,
+     "title": "QuestTitle_1ABBFE",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "AH-WHITE-MAIN-001",
      "group": "main:AH-WHITE-001",
      "main": true,
@@ -961,22 +1483,33 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "alt_titles": [
+      "QuestTitle_1ABC97"
+     ],
+     "derived": false,
      "entry": "AH-WHITE-MAIN-002",
      "group": "main:AH-WHITE-002",
      "main": true,
+     "names": {
+      "en": "The Doom That Came to Ahmarra",
+      "it": "La Rovina che Giunse ad Ahmarra"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002301",
      "zone": "Z09"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-WHITE-MAIN-003",
      "group": "main:AH-WHITE-003",
      "main": true,
+     "names": {
+      "en": "The Terrible Old Man",
+      "it": "Il Terribile Vecchio"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002302",
      "zone": "Z09"
     },
     {
@@ -995,42 +1528,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-YELLOW-MAIN-001",
      "group": "main:AH-YELLOW-001",
      "main": true,
+     "names": {
+      "en": "The Alchemist",
+      "it": "L’Alchimista"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002281",
      "zone": "Z08"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-YELLOW-MAIN-002",
      "group": "main:AH-YELLOW-002",
      "main": true,
+     "names": {
+      "en": "The Unnameable",
+      "it": "L’Innominabile"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002282",
      "zone": "Z08"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-YELLOW-MAIN-003",
      "group": "main:AH-YELLOW-003",
      "main": true,
+     "names": {
+      "en": "The Books",
+      "it": "I Libri"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002283",
      "zone": "Z08"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AH-YELLOW-MAIN-004",
      "group": "main:AH-YELLOW-004",
      "main": true,
+     "names": {
+      "en": "The Picture in the House",
+      "it": "Il Quadro nella Casa"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002310",
      "zone": "Z08"
     },
     {
@@ -1049,7 +1598,7 @@
     }
    ],
    "side": 24,
-   "total": 82,
+   "total": 109,
    "unmapped": {
     "SPELL": 1,
     "USU": 1
@@ -1061,26 +1610,26 @@
       "BALE"
      ],
      "dir": "AH_Z00_BaleFlotilla",
-     "main": 8,
+     "main": 9,
      "names": {
       "en": "Bale Flotilla",
       "it": "Flottiglia Bale"
      },
      "side": 6,
-     "total": 14
+     "total": 15
     },
     "Z01": {
      "codes": [
       "WEST"
      ],
      "dir": "AH_Z01_WesternSea",
-     "main": 0,
+     "main": 3,
      "names": {
       "en": "Western Sea",
       "it": "Mare Occidentale"
      },
      "side": 1,
-     "total": 1
+     "total": 4
     },
     "Z02": {
      "codes": [
@@ -1126,26 +1675,26 @@
       "EAST"
      ],
      "dir": "AH_Z05_EasternSea",
-     "main": 0,
+     "main": 4,
      "names": {
       "en": "Eastern Sea",
       "it": "Mare Orientale"
      },
      "side": 1,
-     "total": 1
+     "total": 5
     },
     "Z06": {
      "codes": [
       "FORB"
      ],
      "dir": "AH_Z06_ForbiddenCity",
-     "main": 0,
+     "main": 9,
      "names": {
       "en": "Forbidden City",
       "it": "Città Proibita"
      },
      "side": 2,
-     "total": 2
+     "total": 11
     },
     "Z07": {
      "codes": [
@@ -1191,20 +1740,68 @@
       "DARK"
      ],
      "dir": "AH_Z10_DarkWaterTrench",
-     "main": 0,
+     "main": 10,
      "names": {
       "en": "Dark Water Trench",
       "it": "Fossa delle Acque Oscure"
      },
      "side": 2,
-     "total": 2
+     "total": 12
     }
    }
   },
   "AR": {
    "ambiguous": false,
    "badges": [],
-   "main": 17,
+   "chain": [
+    [
+     "main:AR-midMR-001"
+    ],
+    [
+     "main:AR-POL-001",
+     "main:AR-POL-002",
+     "main:AR-POL-003",
+     "main:AR-POL-004",
+     "main:AR-POL-005",
+     "main:AR-POL-006",
+     "main:AR-POL-007",
+     "main:AR-POL-008",
+     "main:AR-POL-009",
+     "main:AR-POL-010",
+     "main:AR-POL-011",
+     "main:AR-POL-012"
+    ],
+    [
+     "main:AR-PostAH-001"
+    ],
+    [
+     "main:AR-PostEM-001",
+     "main:AR-PostEM-002"
+    ],
+    [
+     "main:AR-PostLM-001"
+    ],
+    [
+     "main:AR-PostWL-001"
+    ],
+    [
+     "main:AR-PreDM-001",
+     "main:AR-PreDM-002",
+     "main:AR-PreDM-003",
+     "main:AR-PreDM-004",
+     "main:AR-PreDM-005"
+    ],
+    [
+     "main:AR-PreLM-001",
+     "main:AR-PreLM-002",
+     "main:AR-PreLM-003"
+    ],
+    [
+     "main:AR-PreNV-001"
+    ]
+   ],
+   "chain_source": "chapter",
+   "main": 27,
    "main_known": true,
    "names": {
     "en": "Arcanum",
@@ -1226,6 +1823,106 @@
      "derived": false,
      "entry": "AR-POL-MAIN-002",
      "group": "main:AR-POL-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-003",
+     "group": "main:AR-POL-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-004",
+     "group": "main:AR-POL-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-005",
+     "group": "main:AR-POL-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-006",
+     "group": "main:AR-POL-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-007",
+     "group": "main:AR-POL-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-008",
+     "group": "main:AR-POL-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-009",
+     "group": "main:AR-POL-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-010",
+     "group": "main:AR-POL-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-011",
+     "group": "main:AR-POL-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "AR-POL-MAIN-012",
+     "group": "main:AR-POL-012",
      "main": true,
      "side": false,
      "title": "",
@@ -1299,22 +1996,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AR-PreDM-MAIN-001",
      "group": "main:AR-PreDM-001",
      "main": true,
+     "names": {
+      "en": "A Rough Start",
+      "it": "Un'Inizio Difficile"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002154",
      "zone": null
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AR-PreDM-MAIN-002",
      "group": "main:AR-PreDM-002",
      "main": true,
+     "names": {
+      "en": "Life & Lumies",
+      "it": "Vita e Luce"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002169",
      "zone": null
     },
     {
@@ -1329,12 +2034,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AR-PreDM-MAIN-004",
      "group": "main:AR-PreDM-004",
      "main": true,
+     "names": {
+      "en": "Bomb with the Wind",
+      "it": "Via col Botto"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002172",
      "zone": null
     },
     {
@@ -1367,12 +2076,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "AR-PreLM-MAIN-002",
      "group": "main:AR-PreLM-002",
      "main": true,
+     "names": {
+      "en": "Say the Magic Words",
+      "it": "Pronuncia la parola magica"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173680",
      "zone": null
     },
     {
@@ -1415,10 +2128,10 @@
     }
    ],
    "side": 0,
-   "total": 17,
+   "total": 27,
    "unmapped": {
     "MIDMR": 1,
-    "POL": 2,
+    "POL": 12,
     "POSTAH": 1,
     "POSTEM": 2,
     "POSTLM": 1,
@@ -1458,6 +2171,8 @@
    "badges": [
     "FinishAllAvalonSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -1896,6 +2611,8 @@
    "badges": [
     "FinishAllAztecaSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -2460,6 +3177,8 @@
    "badges": [
     "FinishAllCelestiaSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 1,
    "main_known": false,
    "names": {
@@ -3045,7 +3764,67 @@
    "badges": [
     "FinishAllDarkmoorSideQuests"
    ],
-   "main": 44,
+   "chain": [
+    [
+     "main:DM-OUT-001",
+     "main:DM-OUT-002",
+     "main:DM-OUT-003",
+     "main:DM-OUT-004",
+     "main:DM-OUT-005",
+     "main:DM-OUT-006",
+     "main:DM-GRAVE-001",
+     "main:DM-GRAVE-002",
+     "main:DM-GRAVE-003",
+     "main:DM-GRAVE-004",
+     "main:DM-GRAVE-005",
+     "main:DM-GRAVE-006",
+     "main:DM-GRAVE-007",
+     "main:DM-GRAVE-008",
+     "main:DM-GRAVE-009",
+     "main:DM-GRAVE-010",
+     "main:DM-GRAVE-011",
+     "main:DM-GRAVE-012",
+     "main:DM-MORT-001",
+     "main:DM-MORT-002",
+     "main:DM-MORT-003",
+     "main:DM-MORT-004",
+     "main:DM-MORT-005",
+     "main:DM-MORT-006",
+     "main:DM-MORT-007",
+     "main:DM-MORT-008",
+     "main:DM-MORT-009",
+     "main:DM-MORT-010",
+     "main:DM-MORT-011",
+     "main:DM-HOWL-001",
+     "main:DM-HOWL-002",
+     "main:DM-HOWL-003",
+     "main:DM-HOWL-004",
+     "main:DM-HOWL-005",
+     "main:DM-HOWL-006",
+     "main:DM-HOWL-007",
+     "main:DM-HOWL-008",
+     "main:DM-BLACK-001",
+     "main:DM-BLACK-002",
+     "main:DM-BLACK-003",
+     "main:DM-BLACK-004",
+     "main:DM-BLACK-005",
+     "main:DM-BLACK-006",
+     "main:DM-BLACK-007",
+     "main:DM-BLACK-008",
+     "main:DM-BLACK-009",
+     "main:DM-BLACK-010",
+     "main:DM-BLACK-011",
+     "main:DM-BLACK-012",
+     "main:DM-BLACK-013",
+     "main:DM-BLACK-014",
+     "main:DM-BLACK-015",
+     "main:DM-SCHOL-001",
+     "main:DM-SCHOL-002",
+     "main:DM-SCHOL-003"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 55,
    "main_known": true,
    "names": {
     "en": "Darkmoor",
@@ -3390,12 +4169,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-001",
      "group": "main:DM-BLACK-001",
      "main": true,
+     "names": {
+      "en": "We Don't Need No Inculcation",
+      "it": "Non ci Servono Indottrinamenti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19F0A8",
      "zone": "Z04"
     },
     {
@@ -3420,12 +4203,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-004",
      "group": "main:DM-BLACK-004",
      "main": true,
+     "names": {
+      "en": "First, It Knocks",
+      "it": "Primo, vuole Uscire"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002134",
      "zone": "Z04"
     },
     {
@@ -3440,12 +4227,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-006",
      "group": "main:DM-BLACK-006",
      "main": true,
+     "names": {
+      "en": "Third, It Devours",
+      "it": "Terzo, vuole Divorare"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002136",
      "zone": "Z04"
     },
     {
@@ -3460,12 +4251,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-008",
      "group": "main:DM-BLACK-008",
      "main": true,
+     "names": {
+      "en": "Icks From the Pit",
+      "it": "Urla dall'Arena"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002138",
      "zone": "Z04"
     },
     {
@@ -3500,22 +4295,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-012",
      "group": "main:DM-BLACK-012",
      "main": true,
+     "names": {
+      "en": "Velma's Vengeance",
+      "it": "La Vendetta di Velma"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002143",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-BLACK-MAIN-013",
      "group": "main:DM-BLACK-013",
      "main": true,
+     "names": {
+      "en": "What We Did in the Shadows",
+      "it": "Cosa Abbiamo Fatto nelle Ombre"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002144",
      "zone": "Z04"
     },
     {
@@ -3554,12 +4357,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-GRAVE-MAIN-002",
      "group": "main:DM-GRAVE-002",
      "main": true,
+     "names": {
+      "en": "Dog Days",
+      "it": "Vita da Cani"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002157",
      "zone": "Z01"
     },
     {
@@ -3574,12 +4381,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-GRAVE-MAIN-004",
      "group": "main:DM-GRAVE-004",
      "main": true,
+     "names": {
+      "en": "The Sword and the Stone",
+      "it": "La Spada e la Roccia"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002159",
      "zone": "Z01"
     },
     {
@@ -3594,32 +4405,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-GRAVE-MAIN-006",
      "group": "main:DM-GRAVE-006",
      "main": true,
+     "names": {
+      "en": "Creatures of the Day",
+      "it": "Creature del Giorno"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002161",
      "zone": "Z01"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-GRAVE-MAIN-007",
      "group": "main:DM-GRAVE-007",
      "main": true,
+     "names": {
+      "en": "Scholomari Parley",
+      "it": "Patto degli Scolomanti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002164",
      "zone": "Z01"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-GRAVE-MAIN-008",
      "group": "main:DM-GRAVE-008",
      "main": true,
+     "names": {
+      "en": "Stakes and Stones",
+      "it": "Pietre e Bastoni"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002165",
      "zone": "Z01"
     },
     {
@@ -3649,21 +4472,53 @@
     {
      "alt": false,
      "derived": true,
-     "entry": "DM-HOWL-MAIN-001",
-     "group": "main:DM-HOWL-001",
+     "entry": "DM-GRAVE-MAIN-011",
+     "group": "main:DM-GRAVE-011",
      "main": true,
      "side": false,
      "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "DM-GRAVE-MAIN-012",
+     "group": "main:DM-GRAVE-012",
+     "main": true,
+     "names": {
+      "en": "Parliament Parler",
+      "it": "Il parlamento parlante"
+     },
+     "side": false,
+     "title": "QuestTitle_00002200",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "DM-HOWL-MAIN-001",
+     "group": "main:DM-HOWL-001",
+     "main": true,
+     "names": {
+      "en": "Talking About Bruno",
+      "it": "Parlando di Bruno"
+     },
+     "side": false,
+     "title": "QuestTitle_00002155",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-HOWL-MAIN-002",
      "group": "main:DM-HOWL-002",
      "main": true,
+     "names": {
+      "en": "There Won't Be Blood",
+      "it": "Non ci sarà Sangue"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_18F18A",
      "zone": "Z03"
     },
     {
@@ -3688,12 +4543,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-HOWL-MAIN-005",
      "group": "main:DM-HOWL-005",
      "main": true,
+     "names": {
+      "en": "The Beasts Within",
+      "it": "La Bestia Dentro di Te"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_18F18D",
      "zone": "Z03"
     },
     {
@@ -3708,12 +4567,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-HOWL-MAIN-007",
      "group": "main:DM-HOWL-007",
      "main": true,
+     "names": {
+      "en": "The Fourth Man",
+      "it": "Il Quarto Uomo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_18F18F",
      "zone": "Z03"
     },
     {
@@ -3742,12 +4605,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-002",
      "group": "main:DM-MORT-002",
      "main": true,
+     "names": {
+      "en": "Village Sheeple",
+      "it": "Village Sheeple"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00002176",
      "zone": "Z02"
     },
     {
@@ -3762,32 +4629,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-004",
      "group": "main:DM-MORT-004",
      "main": true,
+     "names": {
+      "en": "The Recent Victim",
+      "it": "La vittima recente"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19BE7D",
      "zone": "Z02"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-005",
      "group": "main:DM-MORT-005",
      "main": true,
+     "names": {
+      "en": "The Future Victim?",
+      "it": "La futura vittima?"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19BE81",
      "zone": "Z02"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-006",
      "group": "main:DM-MORT-006",
      "main": true,
+     "names": {
+      "en": "The Survivors",
+      "it": "I sopravvissuti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19BE84",
      "zone": "Z02"
     },
     {
@@ -3802,12 +4681,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-008",
      "group": "main:DM-MORT-008",
      "main": true,
+     "names": {
+      "en": "These Mobs Are Revolting",
+      "it": "Questi mostri sono rivoltanti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19BE8D",
      "zone": "Z02"
     },
     {
@@ -3822,12 +4705,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "DM-MORT-MAIN-010",
      "group": "main:DM-MORT-010",
      "main": true,
+     "names": {
+      "en": "Interlude with a Vampire",
+      "it": "Interludio con un vampiro"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_19BE8F",
      "zone": "Z02"
     },
     {
@@ -3843,10 +4730,112 @@
      "side": false,
      "title": "QuestTitle_19BE92",
      "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "DM-OUT-MAIN-001",
+     "group": "main:DM-OUT-001",
+     "main": true,
+     "names": {
+      "en": "The More You Tarot",
+      "it": "Più ne sai"
+     },
+     "side": false,
+     "title": "QuestTitle_19BE6A",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-OUT-MAIN-002",
+     "group": "main:DM-OUT-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-OUT-MAIN-003",
+     "group": "main:DM-OUT-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-OUT-MAIN-004",
+     "group": "main:DM-OUT-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-OUT-MAIN-005",
+     "group": "main:DM-OUT-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-OUT-MAIN-006",
+     "group": "main:DM-OUT-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "DM-SCHOL-MAIN-001",
+     "group": "main:DM-SCHOL-001",
+     "main": true,
+     "names": {
+      "en": "Scholduggery",
+      "it": "Scolo-manti?"
+     },
+     "side": false,
+     "title": "QuestTitle_19F0B8",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "DM-SCHOL-MAIN-002",
+     "group": "main:DM-SCHOL-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "DM-SCHOL-MAIN-003",
+     "group": "main:DM-SCHOL-003",
+     "main": true,
+     "names": {
+      "en": "The Databrain That Wouldn't Die",
+      "it": "Il Cervello di Dati non Vuole Morire"
+     },
+     "side": false,
+     "title": "QuestTitle_00002148",
+     "zone": "Z05"
     }
    ],
    "side": 18,
-   "total": 62,
+   "total": 73,
    "unmapped": {
     "CAST": 1,
     "SPELL": 1
@@ -3858,26 +4847,26 @@
       "OUT"
      ],
      "dir": "DM_Z00_OutsidersCamp",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Outsiders Camp",
       "it": "Accampamento degli Estranei"
      },
      "side": 5,
-     "total": 5
+     "total": 11
     },
     "Z01": {
      "codes": [
       "GRAVE"
      ],
      "dir": "DM_Z01_Graveholm",
-     "main": 10,
+     "main": 12,
      "names": {
       "en": "Graveholm",
       "it": "Graveholm"
      },
      "side": 6,
-     "total": 16
+     "total": 18
     },
     "Z02": {
      "codes": [
@@ -3919,15 +4908,17 @@
      "total": 16
     },
     "Z05": {
-     "codes": [],
+     "codes": [
+      "SCHOL"
+     ],
      "dir": "DM_Z05_ScholomanceEntrance",
-     "main": 0,
+     "main": 3,
      "names": {
       "en": "Scholomance",
       "it": "Scholomance"
      },
      "side": 0,
-     "total": 0
+     "total": 3
     }
    }
   },
@@ -3936,6 +4927,8 @@
    "badges": [
     "FinishAllDragonspyreSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -4145,7 +5138,95 @@
    "badges": [
     "FinishAllEmpyreaSideQuests"
    ],
-   "main": 7,
+   "chain": [
+    [
+     "main:EM-ZANA-001",
+     "main:EM-ZANA-002",
+     "main:EM-ZANA-003",
+     "main:EM-ZANA-004",
+     "main:EM-ZANA-005",
+     "main:EM-ZANA-006",
+     "main:EM-ZANA-007",
+     "main:EM-ZANA-008",
+     "main:EM-ZANA-009",
+     "main:EM-ZANA-010",
+     "main:EM-ZANA-011",
+     "main:EM-ZANA-012",
+     "main:EM-ZANA-013",
+     "main:EM-ZANA-014",
+     "main:EM-ZANA-015",
+     "main:EM-OUTER-001",
+     "main:EM-OUTER-002",
+     "main:EM-OUTER-003",
+     "main:EM-OUTER-004",
+     "main:EM-OUTER-005",
+     "main:EM-OUTER-006",
+     "main:EM-OUTER-007",
+     "main:EM-OUTER-008",
+     "main:EM-OUTER-009",
+     "main:EM-OUTER-010",
+     "main:EM-SEPI-001",
+     "main:EM-SEPI-002",
+     "main:EM-SEPI-003",
+     "main:EM-SEPI-004",
+     "main:EM-SEPI-005",
+     "main:EM-SEPI-006",
+     "main:EM-SEPI-007",
+     "main:EM-SAMS-001",
+     "main:EM-SAMS-002",
+     "main:EM-SAMS-003",
+     "main:EM-SAMS-004",
+     "main:EM-SAMS-005",
+     "main:EM-SAMS-006",
+     "main:EM-SAMS-007",
+     "main:EM-SAMS-008",
+     "main:EM-SAMS-009",
+     "main:EM-SAMS-010",
+     "main:EM-SAMS-011",
+     "main:EM-SAMS-012",
+     "main:EM-SAMS-013",
+     "main:EM-SAMS-014",
+     "main:EM-SAMS-015",
+     "main:EM-SAMS-016",
+     "main:EM-SAMS-017",
+     "main:EM-SAMS-018",
+     "main:EM-SAMS-019",
+     "main:EM-SAMS-020",
+     "main:EM-SAMS-021",
+     "main:EM-SAMS-022",
+     "main:EM-HUSK-001",
+     "main:EM-HUSK-002",
+     "main:EM-HUSK-003",
+     "main:EM-HUSK-004"
+    ],
+    [
+     "main:EM-AERO-001",
+     "main:EM-AERO-002",
+     "main:EM-AERO-003",
+     "main:EM-AERO-004",
+     "main:EM-AERO-005",
+     "main:EM-AERO-006",
+     "main:EM-AERO-007",
+     "main:EM-AERO-008",
+     "main:EM-AERO-009"
+    ],
+    [
+     "main:EM-NIMB-001",
+     "main:EM-NIMB-002",
+     "main:EM-NIMB-003",
+     "main:EM-NIMB-004",
+     "main:EM-NIMB-005",
+     "main:EM-NIMB-006",
+     "main:EM-NIMB-007"
+    ],
+    [
+     "main:EM-REV-001",
+     "main:EM-REV-002",
+     "main:EM-REV-003"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 77,
    "main_known": true,
    "names": {
     "en": "Empyrea",
@@ -4617,6 +5698,564 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "EM-AERO-MAIN-001",
+     "group": "main:EM-AERO-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-002",
+     "group": "main:EM-AERO-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-003",
+     "group": "main:EM-AERO-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-004",
+     "group": "main:EM-AERO-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-005",
+     "group": "main:EM-AERO-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-006",
+     "group": "main:EM-AERO-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-007",
+     "group": "main:EM-AERO-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-008",
+     "group": "main:EM-AERO-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-AERO-MAIN-009",
+     "group": "main:EM-AERO-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-HUSK-MAIN-001",
+     "group": "main:EM-HUSK-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z16"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-HUSK-MAIN-002",
+     "group": "main:EM-HUSK-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z16"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-HUSK-MAIN-003",
+     "group": "main:EM-HUSK-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z16"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "EM-HUSK-MAIN-004",
+     "group": "main:EM-HUSK-004",
+     "main": true,
+     "names": {
+      "en": "Braving the Storm",
+      "it": "Contro la tempesta"
+     },
+     "side": false,
+     "title": "QuestTitle_161890",
+     "zone": "Z16"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-001",
+     "group": "main:EM-NIMB-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-002",
+     "group": "main:EM-NIMB-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-003",
+     "group": "main:EM-NIMB-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-004",
+     "group": "main:EM-NIMB-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-005",
+     "group": "main:EM-NIMB-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-006",
+     "group": "main:EM-NIMB-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-NIMB-MAIN-007",
+     "group": "main:EM-NIMB-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-001",
+     "group": "main:EM-OUTER-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-002",
+     "group": "main:EM-OUTER-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-003",
+     "group": "main:EM-OUTER-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-004",
+     "group": "main:EM-OUTER-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-005",
+     "group": "main:EM-OUTER-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-006",
+     "group": "main:EM-OUTER-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-007",
+     "group": "main:EM-OUTER-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-008",
+     "group": "main:EM-OUTER-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-009",
+     "group": "main:EM-OUTER-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-OUTER-MAIN-010",
+     "group": "main:EM-OUTER-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-REV-MAIN-001",
+     "group": "main:EM-REV-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-REV-MAIN-002",
+     "group": "main:EM-REV-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-REV-MAIN-003",
+     "group": "main:EM-REV-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "EM-SAMS-MAIN-001",
+     "group": "main:EM-SAMS-001",
+     "main": true,
+     "names": {
+      "en": "Into the Jungle",
+      "it": "Andiamo nella Giungla"
+     },
+     "side": false,
+     "title": "QuestTitle_162493",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-002",
+     "group": "main:EM-SAMS-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-003",
+     "group": "main:EM-SAMS-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-004",
+     "group": "main:EM-SAMS-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-005",
+     "group": "main:EM-SAMS-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-006",
+     "group": "main:EM-SAMS-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-007",
+     "group": "main:EM-SAMS-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-008",
+     "group": "main:EM-SAMS-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-009",
+     "group": "main:EM-SAMS-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-010",
+     "group": "main:EM-SAMS-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-011",
+     "group": "main:EM-SAMS-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-012",
+     "group": "main:EM-SAMS-012",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-013",
+     "group": "main:EM-SAMS-013",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-014",
+     "group": "main:EM-SAMS-014",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-015",
+     "group": "main:EM-SAMS-015",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-016",
+     "group": "main:EM-SAMS-016",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-017",
+     "group": "main:EM-SAMS-017",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-018",
+     "group": "main:EM-SAMS-018",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-019",
+     "group": "main:EM-SAMS-019",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-020",
+     "group": "main:EM-SAMS-020",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-021",
+     "group": "main:EM-SAMS-021",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-SAMS-MAIN-022",
+     "group": "main:EM-SAMS-022",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "EM-SEPI-MAIN-001",
      "group": "main:EM-SEPI-001",
      "main": true,
@@ -4680,17 +6319,172 @@
      "entry": "EM-SEPI-MAIN-007",
      "group": "main:EM-SEPI-007",
      "main": true,
+     "names": {
+      "en": "Brain Drain",
+      "it": "Lavaggio del cervello"
+     },
+     "side": false,
+     "title": "QuestTitle_15615D",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-001",
+     "group": "main:EM-ZANA-001",
+     "main": true,
      "side": false,
      "title": "",
-     "zone": "Z05"
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-002",
+     "group": "main:EM-ZANA-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-003",
+     "group": "main:EM-ZANA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-004",
+     "group": "main:EM-ZANA-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-005",
+     "group": "main:EM-ZANA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-006",
+     "group": "main:EM-ZANA-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-007",
+     "group": "main:EM-ZANA-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-008",
+     "group": "main:EM-ZANA-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-009",
+     "group": "main:EM-ZANA-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-010",
+     "group": "main:EM-ZANA-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-011",
+     "group": "main:EM-ZANA-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-012",
+     "group": "main:EM-ZANA-012",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-013",
+     "group": "main:EM-ZANA-013",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-014",
+     "group": "main:EM-ZANA-014",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "EM-ZANA-MAIN-015",
+     "group": "main:EM-ZANA-015",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
     }
    ],
    "side": 33,
-   "total": 40,
+   "total": 110,
    "unmapped": {
-    "AERO": 6,
+    "AERO": 15,
     "EXPLORER": 2,
-    "NIMB": 1
+    "NIMB": 8,
+    "REV": 3
    },
    "world_dir": "Empyrea",
    "zones": {
@@ -4723,26 +6517,26 @@
       "ZANA"
      ],
      "dir": "EM_Z02_Zanadu",
-     "main": 0,
+     "main": 15,
      "names": {
       "en": "Zanadu",
       "it": "Zanadu"
      },
      "side": 6,
-     "total": 6
+     "total": 21
     },
     "Z03": {
      "codes": [
       "OUTER"
      ],
      "dir": "EM_Z03_OuterAthanor",
-     "main": 0,
+     "main": 10,
      "names": {
       "en": "Outer Athanor",
       "it": "Periferia di Atanor"
      },
      "side": 3,
-     "total": 3
+     "total": 13
     },
     "Z04": {
      "codes": [
@@ -4852,13 +6646,13 @@
       "SAMS"
      ],
      "dir": "EM_Z13_SamsaraDestroyed",
-     "main": 0,
+     "main": 22,
      "names": {
       "en": "Samsara Village",
       "it": "Villaggio di Samsara"
      },
      "side": 5,
-     "total": 5
+     "total": 27
     },
     "Z14": {
      "codes": [],
@@ -4883,15 +6677,17 @@
      "total": 0
     },
     "Z16": {
-     "codes": [],
+     "codes": [
+      "HUSK"
+     ],
      "dir": "EM_Z16_Husk",
-     "main": 0,
+     "main": 4,
      "names": {
       "en": "Husk",
       "it": "Boschetto Oscuro"
      },
      "side": 0,
-     "total": 0
+     "total": 4
     }
    }
   },
@@ -4901,6 +6697,8 @@
     "FinishAllGH2SideQuests",
     "FinishAllGHSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 1,
    "main_known": false,
    "names": {
@@ -5403,7 +7201,74 @@
    "badges": [
     "FinishKMSideline"
    ],
-   "main": 37,
+   "chain": [
+    [
+     "main:KM-GUM-001",
+     "main:KM-GUM-002",
+     "main:KM-GUM-003",
+     "main:KM-SWEET-001",
+     "main:KM-SWEET-002",
+     "main:KM-SWEET-003",
+     "main:KM-SWEET-004",
+     "main:KM-NIBB-001",
+     "main:KM-NIBB-002",
+     "main:KM-NIBB-003",
+     "main:KM-NIBB-004",
+     "main:KM-NIBB-005",
+     "main:KM-NIBB-006",
+     "main:KM-NIBB-007",
+     "main:KM-NIBB-008",
+     "main:KM-NIBB-009",
+     "main:KM-MINE-001",
+     "main:KM-MINE-002",
+     "main:KM-GUTEN-001",
+     "main:KM-GUTEN-002",
+     "main:KM-GUTEN-003",
+     "main:KM-GUTEN-004",
+     "main:KM-GUTEN-005",
+     "main:KM-GUTEN-006",
+     "main:KM-FARM-001",
+     "main:KM-FARM-002",
+     "main:KM-FARM-003",
+     "main:KM-FARM-004",
+     "main:KM-FARM-005",
+     "main:KM-FARM-006",
+     "main:KM-GOBB-001",
+     "main:KM-GOBB-002",
+     "main:KM-GOBB-003",
+     "main:KM-GOBB-004",
+     "main:KM-GOBB-005",
+     "main:KM-GOBB-006",
+     "main:KM-GOBB-007",
+     "main:KM-GOBB-008",
+     "main:KM-GOBB-009",
+     "main:KM-GOBB-010",
+     "main:KM-GOBB-011"
+    ],
+    [
+     "main:KM-BLACK-001",
+     "main:KM-BLACK-002",
+     "main:KM-BLACK-003",
+     "main:KM-BLACK-004",
+     "main:KM-BLACK-005"
+    ],
+    [
+     "main:KM-KCITY-001",
+     "main:KM-KCITY-002",
+     "main:KM-KCITY-003",
+     "main:KM-KCITY-004",
+     "main:KM-KCITY-005",
+     "main:KM-KCITY-006",
+     "main:KM-KCITY-007",
+     "main:KM-KCITY-008",
+     "main:KM-KCITY-009",
+     "main:KM-KCITY-010",
+     "main:KM-KCITY-011",
+     "main:KM-KCITY-012"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 58,
    "main_known": true,
    "names": {
     "en": "Karamelle",
@@ -5692,12 +7557,74 @@
     },
     {
      "alt": false,
+     "derived": false,
+     "entry": "KM-BLACK-MAIN-001",
+     "group": "main:KM-BLACK-001",
+     "main": true,
+     "names": {
+      "en": "WITCH Way",
+      "it": "Il modo delle STREGHE"
+     },
+     "side": false,
+     "title": "QuestTitle_171690",
+     "zone": null
+    },
+    {
+     "alt": false,
      "derived": true,
-     "entry": "KM-FARM-MAIN-001",
-     "group": "main:KM-FARM-001",
+     "entry": "KM-BLACK-MAIN-002",
+     "group": "main:KM-BLACK-002",
      "main": true,
      "side": false,
      "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-BLACK-MAIN-003",
+     "group": "main:KM-BLACK-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KM-BLACK-MAIN-004",
+     "group": "main:KM-BLACK-004",
+     "main": true,
+     "names": {
+      "en": "Screams in the Witch-House",
+      "it": "Urla nella casa della strega"
+     },
+     "side": false,
+     "title": "QuestTitle_17169B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-BLACK-MAIN-005",
+     "group": "main:KM-BLACK-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KM-FARM-MAIN-001",
+     "group": "main:KM-FARM-001",
+     "main": true,
+     "names": {
+      "en": "What's the Farm?",
+      "it": "Cos'è la fattoria?"
+     },
+     "side": false,
+     "title": "QuestTitle_17166D",
      "zone": "Z09"
     },
     {
@@ -5742,6 +7669,16 @@
      },
      "side": false,
      "title": "QuestTitle_00001801",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-FARM-MAIN-006",
+     "group": "main:KM-FARM-006",
+     "main": true,
+     "side": false,
+     "title": "",
      "zone": "Z09"
     },
     {
@@ -5806,12 +7743,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-GOBB-MAIN-007",
      "group": "main:KM-GOBB-007",
      "main": true,
+     "names": {
+      "en": "Gobbsmacked!",
+      "it": "Divoraschiacciato!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001787",
      "zone": "Z10"
     },
     {
@@ -5857,6 +7798,96 @@
      "side": false,
      "title": "QuestTitle_00001792",
      "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUM-MAIN-001",
+     "group": "main:KM-GUM-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUM-MAIN-002",
+     "group": "main:KM-GUM-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUM-MAIN-003",
+     "group": "main:KM-GUM-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-001",
+     "group": "main:KM-GUTEN-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-002",
+     "group": "main:KM-GUTEN-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-003",
+     "group": "main:KM-GUTEN-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-004",
+     "group": "main:KM-GUTEN-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-005",
+     "group": "main:KM-GUTEN-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-GUTEN-MAIN-006",
+     "group": "main:KM-GUTEN-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
     },
     {
      "alt": false,
@@ -5950,22 +7981,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-KCITY-MAIN-010",
      "group": "main:KM-KCITY-010",
      "main": true,
+     "names": {
+      "en": "Into the Unknown",
+      "it": "Nello sconosciuto"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_170A8D",
      "zone": null
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-KCITY-MAIN-011",
      "group": "main:KM-KCITY-011",
      "main": true,
+     "names": {
+      "en": "The Ultimate Mystery",
+      "it": "Il mistero definitivo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_170A8E",
      "zone": null
     },
     {
@@ -5984,6 +8023,30 @@
     },
     {
      "alt": false,
+     "derived": false,
+     "entry": "KM-MINE-MAIN-001",
+     "group": "main:KM-MINE-001",
+     "main": true,
+     "names": {
+      "en": "There's a Hole in Your Mine",
+      "it": "C'è un buco nella tua miniera"
+     },
+     "side": false,
+     "title": "QuestTitle_00001805",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-MINE-MAIN-002",
+     "group": "main:KM-MINE-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
      "derived": true,
      "entry": "KM-NIBB-MAIN-001",
      "group": "main:KM-NIBB-001",
@@ -5994,32 +8057,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-NIBB-MAIN-002",
      "group": "main:KM-NIBB-002",
      "main": true,
+     "names": {
+      "en": "Trouble with Nibbles",
+      "it": "Problema con le sgranocchiate"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001766",
      "zone": "Z05"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-NIBB-MAIN-003",
      "group": "main:KM-NIBB-003",
      "main": true,
+     "names": {
+      "en": "A Foundry Most Foul",
+      "it": "Una Fonderia puzzolente"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001770",
      "zone": "Z05"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "KM-NIBB-MAIN-004",
      "group": "main:KM-NIBB-004",
      "main": true,
+     "names": {
+      "en": "Forever Mines",
+      "it": "Miniere per sempre"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001771",
      "zone": "Z05"
     },
     {
@@ -6068,6 +8143,16 @@
     },
     {
      "alt": false,
+     "derived": true,
+     "entry": "KM-NIBB-MAIN-009",
+     "group": "main:KM-NIBB-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
      "derived": false,
      "entry": "KM-SWEET-MAIN-001",
      "group": "main:KM-SWEET-001",
@@ -6079,11 +8164,50 @@
      "side": false,
      "title": "QuestTitle_16B550",
      "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KM-SWEET-MAIN-002",
+     "group": "main:KM-SWEET-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KM-SWEET-MAIN-003",
+     "group": "main:KM-SWEET-003",
+     "main": true,
+     "names": {
+      "en": "Quaky-Quaky",
+      "it": "Terre-Terremoto"
+     },
+     "side": false,
+     "title": "QuestTitle_00001753",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KM-SWEET-MAIN-004",
+     "group": "main:KM-SWEET-004",
+     "main": true,
+     "names": {
+      "en": "Holey Factory Floor!",
+      "it": "Pavimento della fabbrica a buchi!"
+     },
+     "side": false,
+     "title": "QuestTitle_00001754",
+     "zone": "Z04"
     }
    ],
    "side": 20,
-   "total": 57,
+   "total": 78,
    "unmapped": {
+    "BLACK": 5,
     "KCITY": 17
    },
    "world_dir": "Karamelle",
@@ -6126,61 +8250,61 @@
       "GUM"
      ],
      "dir": "KM_Z03_GumdropForest",
-     "main": 0,
+     "main": 3,
      "names": {
       "en": "Gumdrop Forest",
       "it": "Foresta di caramelle gommose"
      },
      "side": 1,
-     "total": 1
+     "total": 4
     },
     "Z04": {
      "codes": [
       "SWEET"
      ],
      "dir": "KM_Z04_Sweetzburg",
-     "main": 1,
+     "main": 4,
      "names": {
       "en": "Sweetzburg",
       "it": "Sweetzburg"
      },
      "side": 3,
-     "total": 4
+     "total": 7
     },
     "Z05": {
      "codes": [
       "NIBB"
      ],
      "dir": "KM_Z05_Nibbleheim",
-     "main": 8,
+     "main": 9,
      "names": {
       "en": "Nibbleheim",
       "it": "Nibbleheim"
      },
      "side": 5,
-     "total": 13
+     "total": 14
     },
     "Z06": {
      "codes": [
       "MINE"
      ],
      "dir": "KM_Z06_Mines",
-     "main": 0,
+     "main": 2,
      "side": 1,
-     "total": 1
+     "total": 3
     },
     "Z07": {
      "codes": [
       "GUTEN"
      ],
      "dir": "KM_Z07_Gutenstadt",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Gutenstadt",
       "it": "Gutenstadt"
      },
      "side": 2,
-     "total": 2
+     "total": 8
     },
     "Z08": {
      "codes": [],
@@ -6198,13 +8322,13 @@
       "FARM"
      ],
      "dir": "KM_Z09_CandyCornFarm",
-     "main": 5,
+     "main": 6,
      "names": {
       "en": "Candy Corn Farm",
       "it": "Fattoria Zuccherino"
      },
      "side": 3,
-     "total": 8
+     "total": 9
     },
     "Z10": {
      "codes": [
@@ -6226,6 +8350,8 @@
    "badges": [
     "FinishAllKhrysalisSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -7029,7 +9155,48 @@
     "FinishAllKrokotopiaSideQuests",
     "FinishAllSelenopolisSideQuests"
    ],
-   "main": 7,
+   "chain": [
+    [
+     "main:KT-SELE-001",
+     "main:KT-SELE-002",
+     "main:KT-SELE-003",
+     "main:KT-SELE-004",
+     "main:KT-SELE-005",
+     "main:KT-SELE-006",
+     "main:KT-MARK-001",
+     "main:KT-MARK-002",
+     "main:KT-MARK-003",
+     "main:KT-MARK-004",
+     "main:KT-MARK-005",
+     "main:KT-MARK-006",
+     "main:KT-GARD-001",
+     "main:KT-GARD-002",
+     "main:KT-GARD-003",
+     "main:KT-GARD-004",
+     "main:KT-GARD-005",
+     "main:KT-GARD-006",
+     "main:KT-GARD-007"
+    ],
+    [
+     "main:KT-PreCel-001"
+    ],
+    [
+     "main:KT-TOMBS-001",
+     "main:KT-TOMBS-002",
+     "main:KT-TOMBS-003",
+     "main:KT-TOMBS-004",
+     "main:KT-TOMBS-005",
+     "main:KT-TOMBS-006",
+     "main:KT-TOMBS-007",
+     "main:KT-TOMBS-008",
+     "main:KT-TOMBS-009",
+     "main:KT-TOMBS-010",
+     "main:KT-TOMBS-011",
+     "main:KT-TOMBS-012"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 32,
    "main_known": true,
    "names": {
     "en": "Krokotopia",
@@ -7640,6 +9807,168 @@
     },
     {
      "alt": false,
+     "derived": true,
+     "entry": "KT-GARD-MAIN-001",
+     "group": "main:KT-GARD-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-GARD-MAIN-002",
+     "group": "main:KT-GARD-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-GARD-MAIN-003",
+     "group": "main:KT-GARD-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-GARD-MAIN-004",
+     "group": "main:KT-GARD-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-GARD-MAIN-005",
+     "group": "main:KT-GARD-005",
+     "main": true,
+     "names": {
+      "en": "The Mean Tree",
+      "it": "L'Albero Furfante"
+     },
+     "side": false,
+     "title": "QuestTitle_185467",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-GARD-MAIN-006",
+     "group": "main:KT-GARD-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-GARD-MAIN-007",
+     "group": "main:KT-GARD-007",
+     "main": true,
+     "names": {
+      "en": "Nightchant and the Moon",
+      "it": "CantoNotturno e La Luna"
+     },
+     "side": false,
+     "title": "QuestTitle_00002051",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-001",
+     "group": "main:KT-MARK-001",
+     "main": true,
+     "names": {
+      "en": "A Tale of Two Captives",
+      "it": "Un Racconto Di Due Prigionieri"
+     },
+     "side": false,
+     "title": "QuestTitle_00002042",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-002",
+     "group": "main:KT-MARK-002",
+     "main": true,
+     "names": {
+      "en": "Ra is War",
+      "it": "Ra è Guerra"
+     },
+     "side": false,
+     "title": "QuestTitle_00002043",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-003",
+     "group": "main:KT-MARK-003",
+     "main": true,
+     "names": {
+      "en": "Anubis, Anu-That",
+      "it": "Anubis, Anutris"
+     },
+     "side": false,
+     "title": "QuestTitle_00002052",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-004",
+     "group": "main:KT-MARK-004",
+     "main": true,
+     "names": {
+      "en": "Thothic Horror",
+      "it": "Orrore Thotico"
+     },
+     "side": false,
+     "title": "QuestTitle_00002053",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-005",
+     "group": "main:KT-MARK-005",
+     "main": true,
+     "names": {
+      "en": "Tawarest in Peace",
+      "it": "Tawaresta Ferma Qui"
+     },
+     "side": false,
+     "title": "QuestTitle_00002055",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-MARK-MAIN-006",
+     "group": "main:KT-MARK-006",
+     "main": true,
+     "names": {
+      "en": "The Final Act",
+      "it": "L'Atto Finale"
+     },
+     "side": false,
+     "title": "QuestTitle_00002057",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
      "derived": false,
      "entry": "KT-PreCel-MAIN-001",
      "group": "main:KT-PreCel-001",
@@ -7715,17 +10044,170 @@
      "side": false,
      "title": "QuestTitle_00002081",
      "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-TOMBS-MAIN-001",
+     "group": "main:KT-TOMBS-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-002",
+     "group": "main:KT-TOMBS-002",
+     "main": true,
+     "names": {
+      "en": "Are You My Mummy?",
+      "it": "Sei la mia Mummia?"
+     },
+     "side": false,
+     "title": "QuestTitle_19454A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-003",
+     "group": "main:KT-TOMBS-003",
+     "main": true,
+     "names": {
+      "en": "The Ghost Eaters!",
+      "it": "I Mangiatori di Fantasmi!"
+     },
+     "side": false,
+     "title": "QuestTitle_00002059",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-TOMBS-MAIN-004",
+     "group": "main:KT-TOMBS-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-005",
+     "group": "main:KT-TOMBS-005",
+     "main": true,
+     "names": {
+      "en": "You and Mimas",
+      "it": "Tu e Mimas"
+     },
+     "side": false,
+     "title": "QuestTitle_00002062",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-006",
+     "group": "main:KT-TOMBS-006",
+     "main": true,
+     "names": {
+      "en": "Stuck on Khonsu",
+      "it": "Fermato da Khonsu"
+     },
+     "side": false,
+     "title": "QuestTitle_19455B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-007",
+     "group": "main:KT-TOMBS-007",
+     "main": true,
+     "names": {
+      "en": "Light and Night Fight",
+      "it": "Lotta Tra Luce e Notte"
+     },
+     "side": false,
+     "title": "QuestTitle_00002065",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-008",
+     "group": "main:KT-TOMBS-008",
+     "main": true,
+     "names": {
+      "en": "Friends Like These",
+      "it": "Amici Come Questi"
+     },
+     "side": false,
+     "title": "QuestTitle_00002066",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-TOMBS-MAIN-009",
+     "group": "main:KT-TOMBS-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-010",
+     "group": "main:KT-TOMBS-010",
+     "main": true,
+     "names": {
+      "en": "Wherever Yous Are",
+      "it": "Ovunque Tu Sia"
+     },
+     "side": false,
+     "title": "QuestTitle_00002073",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "KT-TOMBS-MAIN-011",
+     "group": "main:KT-TOMBS-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "KT-TOMBS-MAIN-012",
+     "group": "main:KT-TOMBS-012",
+     "main": true,
+     "names": {
+      "en": "Behold His Works and Despair",
+      "it": "Opera e Disperazione"
+     },
+     "side": false,
+     "title": "QuestTitle_00002077",
+     "zone": null
     }
    ],
    "side": 37,
-   "total": 44,
+   "total": 69,
    "unmapped": {
     "001": 1,
     "C17": 1,
     "PRECEL": 1,
     "SPELL": 1,
     "SPHUB": 1,
-    "TAWA": 1
+    "TAWA": 1,
+    "TOMBS": 12
    },
    "world_dir": "Krokotopia",
    "zones": {
@@ -7806,13 +10288,13 @@
       "MARK"
      ],
      "dir": "KT_Selenopolis/KT_Z05_Market",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Marketplace of Ideas",
       "it": "Mercato delle Idee"
      },
      "side": 2,
-     "total": 2
+     "total": 8
     },
     "Z06": {
      "codes": [],
@@ -7826,15 +10308,17 @@
      "total": 0
     },
     "Z07": {
-     "codes": [],
+     "codes": [
+      "GARD"
+     ],
      "dir": "KT_Selenopolis/KT_Z07_Garden",
-     "main": 0,
+     "main": 7,
      "names": {
       "en": "Garden of Khonsu",
       "it": "Giardino di Khonsu"
      },
      "side": 0,
-     "total": 0
+     "total": 7
     }
    }
   },
@@ -7843,7 +10327,77 @@
    "badges": [
     "FinishAllLemuriaSideQuests"
    ],
-   "main": 60,
+   "chain": [
+    [
+     "main:LM-WILD-001",
+     "main:LM-WILD-002",
+     "main:LM-WILD-003",
+     "main:LM-URSAI-001",
+     "main:LM-URSAI-002",
+     "main:LM-URSAI-003",
+     "main:LM-URSAI-004",
+     "main:LM-URSAI-005",
+     "main:LM-URSAI-006",
+     "main:LM-URSAI-007",
+     "main:LM-URSAI-008",
+     "main:LM-URSAI-009",
+     "main:LM-NIGHT-001",
+     "main:LM-NIGHT-002",
+     "main:LM-NIGHT-003",
+     "main:LM-NIGHT-004",
+     "main:LM-NIGHT-005",
+     "main:LM-NIGHT-006",
+     "main:LM-NIGHT-007",
+     "main:LM-NIGHT-008",
+     "main:LM-NIGHT-009",
+     "main:LM-NIGHT-010",
+     "main:LM-NIGHT-011",
+     "main:LM-MAND-001",
+     "main:LM-MAND-002",
+     "main:LM-MAND-003",
+     "main:LM-MAND-004",
+     "main:LM-MAND-005",
+     "main:LM-MAND-006",
+     "main:LM-MAND-007",
+     "main:LM-MAND-008",
+     "main:LM-SKY-001",
+     "main:LM-SKY-002",
+     "main:LM-SKY-003",
+     "main:LM-SKY-004",
+     "main:LM-SKY-005",
+     "main:LM-SKY-006",
+     "main:LM-HEAP-001",
+     "main:LM-HEAP-002",
+     "main:LM-HEAP-003",
+     "main:LM-HEAP-004",
+     "main:LM-HEAP-005",
+     "main:LM-HEAP-006",
+     "main:LM-HEAP-007",
+     "main:LM-HEAP-008",
+     "main:LM-HEAP-009",
+     "main:LM-HEAP-010",
+     "main:LM-HEAP-011",
+     "main:LM-HEAP-012",
+     "main:LM-HEAP-013"
+    ],
+    [
+     "main:LM-TELOS-001",
+     "main:LM-TELOS-002",
+     "main:LM-TELOS-003",
+     "main:LM-TELOS-004",
+     "main:LM-TELOS-005",
+     "main:LM-TELOS-006",
+     "main:LM-TELOS-007",
+     "main:LM-TELOS-008",
+     "main:LM-TELOS-009",
+     "main:LM-TELOS-010",
+     "main:LM-TELOS-011",
+     "main:LM-TELOS-012",
+     "main:LM-TELOS-013"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 63,
    "main_known": true,
    "names": {
     "en": "Lemuria",
@@ -8050,22 +10604,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-HEAP-MAIN-004",
      "group": "main:LM-HEAP-004",
      "main": true,
+     "names": {
+      "en": "Prune Disgrace",
+      "it": "Disgrazia della prugna secca"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_174429",
      "zone": "Z07"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-HEAP-MAIN-005",
      "group": "main:LM-HEAP-005",
      "main": true,
+     "names": {
+      "en": "Dinner is for Closers",
+      "it": "La cena è per chi completa il proprio lavoro"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17442B",
      "zone": "Z07"
     },
     {
@@ -8110,32 +10672,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-HEAP-MAIN-010",
      "group": "main:LM-HEAP-010",
      "main": true,
+     "names": {
+      "en": "Worst Criminal Ever",
+      "it": "Peggior criminale di sempre"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_174431",
      "zone": "Z07"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-HEAP-MAIN-011",
      "group": "main:LM-HEAP-011",
      "main": true,
+     "names": {
+      "en": "Detective Mission",
+      "it": "Missione da detective"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_174432",
      "zone": "Z07"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-HEAP-MAIN-012",
      "group": "main:LM-HEAP-012",
      "main": true,
+     "names": {
+      "en": "Lion's Care",
+      "it": "La cura del leone"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_174434",
      "zone": "Z07"
     },
     {
@@ -8164,22 +10738,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-MAND-MAIN-002",
      "group": "main:LM-MAND-002",
      "main": true,
+     "names": {
+      "en": "The Search Continues",
+      "it": "La ricerca continua"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001822",
      "zone": "Z05"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-MAND-MAIN-003",
      "group": "main:LM-MAND-003",
      "main": true,
+     "names": {
+      "en": "Mothly Hospitality",
+      "it": "Ospitalità da falene"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001824",
      "zone": "Z05"
     },
     {
@@ -8204,22 +10786,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-MAND-MAIN-006",
      "group": "main:LM-MAND-006",
      "main": true,
+     "names": {
+      "en": "Mandar the Swordsmander",
+      "it": "Mandar il Salaccino"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001828",
      "zone": "Z05"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-MAND-MAIN-007",
      "group": "main:LM-MAND-007",
      "main": true,
+     "names": {
+      "en": "Mandar the Boarbarian",
+      "it": "Mandar il Cinghiarbaro"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001830",
      "zone": "Z05"
     },
     {
@@ -8248,12 +10838,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-NIGHT-MAIN-002",
      "group": "main:LM-NIGHT-002",
      "main": true,
+     "names": {
+      "en": "Gasp! Malughast!",
+      "it": "Gasp! Malughast!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17321D",
      "zone": "Z03"
     },
     {
@@ -8278,12 +10872,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-NIGHT-MAIN-005",
      "group": "main:LM-NIGHT-005",
      "main": true,
+     "names": {
+      "en": "A Fool's Rules",
+      "it": "Regole di uno sciocco"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173220",
      "zone": "Z03"
     },
     {
@@ -8328,12 +10926,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-NIGHT-MAIN-010",
      "group": "main:LM-NIGHT-010",
      "main": true,
+     "names": {
+      "en": "Ghast of Us",
+      "it": "Ombre nostre"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173227",
      "zone": "Z03"
     },
     {
@@ -8362,22 +10964,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-SKY-MAIN-002",
      "group": "main:LM-SKY-002",
      "main": true,
+     "names": {
+      "en": "The Secret Struggle",
+      "it": "Lo sforzo segreto"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17441C",
      "zone": "Z06"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-SKY-MAIN-003",
      "group": "main:LM-SKY-003",
      "main": true,
+     "names": {
+      "en": "To the Rescue!",
+      "it": "Al salvataggio!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17441F",
      "zone": "Z06"
     },
     {
@@ -8392,12 +11002,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-SKY-MAIN-005",
      "group": "main:LM-SKY-005",
      "main": true,
+     "names": {
+      "en": "To Save Sky City!",
+      "it": "Salvare la Città del cielo!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_174422",
      "zone": "Z06"
     },
     {
@@ -8416,22 +11030,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-TELOS-MAIN-001",
      "group": "main:LM-TELOS-001",
      "main": true,
+     "names": {
+      "en": "Lord of the Ringtails",
+      "it": "Signore dei bassarischi"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1736A6",
      "zone": null
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-TELOS-MAIN-002",
      "group": "main:LM-TELOS-002",
      "main": true,
+     "names": {
+      "en": "Sancless Job",
+      "it": "Lavoro Sancless"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1736B0",
      "zone": null
     },
     {
@@ -8506,32 +11128,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-TELOS-MAIN-010",
      "group": "main:LM-TELOS-010",
      "main": true,
+     "names": {
+      "en": "Amazing Bass",
+      "it": "Basso eccezionale"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001835",
      "zone": null
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-TELOS-MAIN-011",
      "group": "main:LM-TELOS-011",
      "main": true,
+     "names": {
+      "en": "For Whom the Treble Tolls",
+      "it": "Per chi suona il soprano"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1736DC",
      "zone": null
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-TELOS-MAIN-012",
      "group": "main:LM-TELOS-012",
      "main": true,
+     "names": {
+      "en": "Do or Scion",
+      "it": "Fare o discendenti"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1736E0",
      "zone": null
     },
     {
@@ -8590,32 +11224,44 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-URSAI-MAIN-005",
      "group": "main:LM-URSAI-005",
      "main": true,
+     "names": {
+      "en": "Writ At Large",
+      "it": "Decreto in generale"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173213",
      "zone": "Z02"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-URSAI-MAIN-006",
      "group": "main:LM-URSAI-006",
      "main": true,
+     "names": {
+      "en": "Tosh.Oh!",
+      "it": "Sciocchezze. Oh!"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173215",
      "zone": "Z02"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "LM-URSAI-MAIN-007",
      "group": "main:LM-URSAI-007",
      "main": true,
+     "names": {
+      "en": "The Chicken's Coup",
+      "it": "Il colpo di stato della gallina"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173217",
      "zone": "Z02"
     },
     {
@@ -8641,10 +11287,44 @@
      "side": false,
      "title": "QuestTitle_17321A",
      "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "LM-WILD-MAIN-001",
+     "group": "main:LM-WILD-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "LM-WILD-MAIN-002",
+     "group": "main:LM-WILD-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "LM-WILD-MAIN-003",
+     "group": "main:LM-WILD-003",
+     "main": true,
+     "names": {
+      "en": "Grease a Few Hooves",
+      "it": "Olia un po' di zoccoli"
+     },
+     "side": false,
+     "title": "QuestTitle_17320E",
+     "zone": "Z01"
     }
    ],
    "side": 12,
-   "total": 72,
+   "total": 75,
    "unmapped": {
     "TELOS": 18
    },
@@ -8666,13 +11346,13 @@
       "WILD"
      ],
      "dir": "LM_Z01_WildLands",
-     "main": 0,
+     "main": 3,
      "names": {
       "en": "Wildlands",
       "it": "Terre selvagge"
      },
      "side": 1,
-     "total": 1
+     "total": 4
     },
     "Z02": {
      "codes": [
@@ -8757,6 +11437,8 @@
    "badges": [
     "FinishAllMarleyboneSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -9167,7 +11849,105 @@
    "badges": [
     "FinishAllMirageSideQuests"
    ],
-   "main": 5,
+   "chain": [
+    [
+     "main:MR-ALKA-001",
+     "main:MR-ALKA-002",
+     "main:MR-ALKA-003",
+     "main:MR-ALKA-004",
+     "main:MR-ALKA-005",
+     "main:MR-ALKA-006",
+     "main:MR-ALKA-007",
+     "main:MR-ALKA-008",
+     "main:MR-AGGR-001",
+     "main:MR-AGGR-002",
+     "main:MR-AGGR-003",
+     "main:MR-AGGR-004",
+     "main:MR-AGGR-005",
+     "main:MR-AGGR-006",
+     "main:MR-AGGR-007",
+     "main:MR-AGGR-008",
+     "main:MR-AGGR-009",
+     "main:MR-AGGR-010",
+     "main:MR-AGGR-011",
+     "main:MR-AGGR-012",
+     "main:MR-AGGR-013",
+     "main:MR-AGGR-014",
+     "main:MR-AGGR-015",
+     "main:MR-AGGR-016",
+     "main:MR-RUBA-001",
+     "main:MR-RUBA-002",
+     "main:MR-RUBA-003",
+     "main:MR-RUBA-004",
+     "main:MR-RUBA-005",
+     "main:MR-RUBA-006",
+     "main:MR-RUBA-007",
+     "main:MR-RUBA-008",
+     "main:MR-RUBA-009",
+     "main:MR-RUBA-010",
+     "main:MR-RUBA-011",
+     "main:MR-ISTA-001",
+     "main:MR-ISTA-002",
+     "main:MR-ISTA-003",
+     "main:MR-ISTA-004",
+     "main:MR-ISTA-005",
+     "main:MR-ISTA-006",
+     "main:MR-YAKH-001",
+     "main:MR-YAKH-002",
+     "main:MR-YAKH-003",
+     "main:MR-YAKH-004",
+     "main:MR-YAKH-005",
+     "main:MR-YAKH-006",
+     "main:MR-THIE-001",
+     "main:MR-THIE-002",
+     "main:MR-THIE-003",
+     "main:MR-THIE-004",
+     "main:MR-CHRO-001",
+     "main:MR-CHRO-002",
+     "main:MR-CHRO-003",
+     "main:MR-CHRO-004",
+     "main:MR-CHRO-005"
+    ],
+    [
+     "main:MR-CARA-001",
+     "main:MR-CARA-002",
+     "main:MR-CARA-003",
+     "main:MR-CARA-004",
+     "main:MR-CARA-005",
+     "main:MR-CARA-006",
+     "main:MR-CARA-007",
+     "main:MR-CARA-008",
+     "main:MR-CARA-009",
+     "main:MR-CARA-010",
+     "main:MR-CARA-011",
+     "main:MR-CARA-012",
+     "main:MR-CARA-013",
+     "main:MR-CARA-014",
+     "main:MR-CARA-015",
+     "main:MR-CARA-016",
+     "main:MR-CARA-017",
+     "main:MR-CARA-018",
+     "main:MR-CARA-019",
+     "main:MR-CARA-020"
+    ],
+    [
+     "main:MR-CATE-001",
+     "main:MR-CATE-002",
+     "main:MR-CATE-003",
+     "main:MR-CATE-004",
+     "main:MR-CATE-005",
+     "main:MR-CATE-006",
+     "main:MR-CATE-007",
+     "main:MR-CATE-008",
+     "main:MR-CATE-009",
+     "main:MR-CATE-010",
+     "main:MR-CATE-011",
+     "main:MR-CATE-012",
+     "main:MR-CATE-013"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 89,
    "main_known": true,
    "names": {
     "en": "Mirage",
@@ -9471,6 +12251,580 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "MR-AGGR-MAIN-001",
+     "group": "main:MR-AGGR-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-002",
+     "group": "main:MR-AGGR-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-003",
+     "group": "main:MR-AGGR-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-004",
+     "group": "main:MR-AGGR-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-005",
+     "group": "main:MR-AGGR-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-006",
+     "group": "main:MR-AGGR-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "MR-AGGR-MAIN-007",
+     "group": "main:MR-AGGR-007",
+     "main": true,
+     "names": {
+      "en": "Fangs Reprisal",
+      "it": "Altri Dentavvelenati"
+     },
+     "side": false,
+     "title": "QuestTitle_151387",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-008",
+     "group": "main:MR-AGGR-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-009",
+     "group": "main:MR-AGGR-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-010",
+     "group": "main:MR-AGGR-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-011",
+     "group": "main:MR-AGGR-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-012",
+     "group": "main:MR-AGGR-012",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-013",
+     "group": "main:MR-AGGR-013",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-014",
+     "group": "main:MR-AGGR-014",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-015",
+     "group": "main:MR-AGGR-015",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-AGGR-MAIN-016",
+     "group": "main:MR-AGGR-016",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-001",
+     "group": "main:MR-ALKA-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-002",
+     "group": "main:MR-ALKA-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-003",
+     "group": "main:MR-ALKA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-004",
+     "group": "main:MR-ALKA-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-005",
+     "group": "main:MR-ALKA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-006",
+     "group": "main:MR-ALKA-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-007",
+     "group": "main:MR-ALKA-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ALKA-MAIN-008",
+     "group": "main:MR-ALKA-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-001",
+     "group": "main:MR-CARA-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-002",
+     "group": "main:MR-CARA-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-003",
+     "group": "main:MR-CARA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-004",
+     "group": "main:MR-CARA-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-005",
+     "group": "main:MR-CARA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-006",
+     "group": "main:MR-CARA-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-007",
+     "group": "main:MR-CARA-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-008",
+     "group": "main:MR-CARA-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-009",
+     "group": "main:MR-CARA-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-010",
+     "group": "main:MR-CARA-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-011",
+     "group": "main:MR-CARA-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-012",
+     "group": "main:MR-CARA-012",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-013",
+     "group": "main:MR-CARA-013",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-014",
+     "group": "main:MR-CARA-014",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-015",
+     "group": "main:MR-CARA-015",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-016",
+     "group": "main:MR-CARA-016",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-017",
+     "group": "main:MR-CARA-017",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-018",
+     "group": "main:MR-CARA-018",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-019",
+     "group": "main:MR-CARA-019",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CARA-MAIN-020",
+     "group": "main:MR-CARA-020",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-001",
+     "group": "main:MR-CATE-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-002",
+     "group": "main:MR-CATE-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-003",
+     "group": "main:MR-CATE-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-004",
+     "group": "main:MR-CATE-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-005",
+     "group": "main:MR-CATE-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-006",
+     "group": "main:MR-CATE-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-007",
+     "group": "main:MR-CATE-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-008",
+     "group": "main:MR-CATE-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-009",
+     "group": "main:MR-CATE-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-010",
+     "group": "main:MR-CATE-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-011",
+     "group": "main:MR-CATE-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-012",
+     "group": "main:MR-CATE-012",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-CATE-MAIN-013",
+     "group": "main:MR-CATE-013",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "MR-CHRO-MAIN-001",
      "group": "main:MR-CHRO-001",
      "main": true,
@@ -9517,10 +12871,280 @@
      "side": false,
      "title": "",
      "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-001",
+     "group": "main:MR-ISTA-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-002",
+     "group": "main:MR-ISTA-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-003",
+     "group": "main:MR-ISTA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-004",
+     "group": "main:MR-ISTA-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-005",
+     "group": "main:MR-ISTA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-ISTA-MAIN-006",
+     "group": "main:MR-ISTA-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-001",
+     "group": "main:MR-RUBA-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-002",
+     "group": "main:MR-RUBA-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-003",
+     "group": "main:MR-RUBA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-004",
+     "group": "main:MR-RUBA-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-005",
+     "group": "main:MR-RUBA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-006",
+     "group": "main:MR-RUBA-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-007",
+     "group": "main:MR-RUBA-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-008",
+     "group": "main:MR-RUBA-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-009",
+     "group": "main:MR-RUBA-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-010",
+     "group": "main:MR-RUBA-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-RUBA-MAIN-011",
+     "group": "main:MR-RUBA-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-THIE-MAIN-001",
+     "group": "main:MR-THIE-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-THIE-MAIN-002",
+     "group": "main:MR-THIE-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-THIE-MAIN-003",
+     "group": "main:MR-THIE-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-THIE-MAIN-004",
+     "group": "main:MR-THIE-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-001",
+     "group": "main:MR-YAKH-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-002",
+     "group": "main:MR-YAKH-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-003",
+     "group": "main:MR-YAKH-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-004",
+     "group": "main:MR-YAKH-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-005",
+     "group": "main:MR-YAKH-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "MR-YAKH-MAIN-006",
+     "group": "main:MR-YAKH-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
     }
    ],
    "side": 21,
-   "total": 26,
+   "total": 110,
    "unmapped": {
     "EXPLORER": 2
    },
@@ -9542,26 +13166,26 @@
       "ALKA"
      ],
      "dir": "MR_Z01_AlkaliBarrows",
-     "main": 0,
+     "main": 8,
      "names": {
       "en": "Alkali Barrows",
       "it": "Tumuli degli Alcali"
      },
      "side": 1,
-     "total": 1
+     "total": 9
     },
     "Z02": {
      "codes": [
       "AGGR"
      ],
      "dir": "MR_Z02_Aggrobah",
-     "main": 0,
+     "main": 16,
      "names": {
       "en": "Aggrobah",
       "it": "Aggrobah"
      },
      "side": 3,
-     "total": 3
+     "total": 19
     },
     "Z03": {
      "codes": [
@@ -9569,65 +13193,65 @@
       "CATE"
      ],
      "dir": "MR_Z03_CaterwaulCanyon",
-     "main": 0,
+     "main": 33,
      "names": {
       "en": "Caterwaul Canyons",
       "it": "Gola di Tiragraffi"
      },
      "side": 6,
-     "total": 6
+     "total": 39
     },
     "Z04": {
      "codes": [
       "RUBA"
      ],
      "dir": "MR_Z04_RubalWastes",
-     "main": 0,
+     "main": 11,
      "names": {
       "en": "Rubal Wastes",
       "it": "Campi di Rubal"
      },
      "side": 2,
-     "total": 2
+     "total": 13
     },
     "Z05": {
      "codes": [
       "ISTA"
      ],
      "dir": "MR_Z05_Istanboa",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Istanboa",
       "it": "Istanboa"
      },
      "side": 3,
-     "total": 3
+     "total": 9
     },
     "Z06": {
      "codes": [
       "YAKH"
      ],
      "dir": "MR_Z06_YakhalMountain",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Yakhal Mountain",
       "it": "Monte Yakhal"
      },
      "side": 2,
-     "total": 2
+     "total": 8
     },
     "Z07": {
      "codes": [
       "THIE"
      ],
      "dir": "MR_Z07_ThievesDen",
-     "main": 0,
+     "main": 4,
      "names": {
       "en": "Thieves' Den",
       "it": "Caverna dei Ladroni"
      },
      "side": 2,
-     "total": 2
+     "total": 6
     },
     "Z08": {
      "codes": [],
@@ -9671,6 +13295,17 @@
    "badges": [
     "FinishAllMooShuSideQuests"
    ],
+   "chain": [
+    [
+     "main:MS-CAT-001",
+     "main:MS-CAT-002",
+     "main:MS-CAT-003",
+     "main:MS-CAT-004",
+     "main:MS-CAT-005",
+     "main:MS-CAT-006"
+    ]
+   ],
+   "chain_source": "chapter",
    "main": 7,
    "main_known": true,
    "names": {
@@ -9912,12 +13547,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "MS-CAT-MAIN-002",
      "group": "main:MS-CAT-002",
      "main": true,
+     "names": {
+      "en": "The Longest Yarn",
+      "it": "Il filo più lungo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1797A9",
      "zone": "MS_Catmandu"
     },
     {
@@ -9942,12 +13581,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "MS-CAT-MAIN-005",
      "group": "main:MS-CAT-005",
      "main": true,
+     "names": {
+      "en": "Felinious Monk",
+      "it": "Monaco felino"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1797BB",
      "zone": "MS_Catmandu"
     },
     {
@@ -10082,7 +13725,66 @@
    "badges": [
     "FinishAllNovusSideQuests"
    ],
-   "main": 48,
+   "chain": [
+    [
+     "main:NV-CONA-001",
+     "main:NV-CONA-002",
+     "main:NV-CONA-003",
+     "main:NV-CONA-004",
+     "main:NV-CONA-005",
+     "main:NV-STONE-001",
+     "main:NV-STONE-002",
+     "main:NV-STONE-003",
+     "main:NV-STONE-004",
+     "main:NV-STONE-005",
+     "main:NV-PUERT-001",
+     "main:NV-PUERT-002",
+     "main:NV-PUERT-003",
+     "main:NV-PUERT-004",
+     "main:NV-PUERT-005",
+     "main:NV-PUERT-006",
+     "main:NV-PUERT-007",
+     "main:NV-PUERT-008",
+     "main:NV-PUERT-009",
+     "main:NV-PUERT-010",
+     "main:NV-PUERT-011",
+     "main:NV-PUERT-012",
+     "main:NV-PUERT-013",
+     "main:NV-PUERT-014",
+     "main:NV-PUERT-015",
+     "main:NV-PUERT-016",
+     "main:NV-PUERT-017",
+     "main:NV-PUERT-018",
+     "main:NV-PUERT-019",
+     "main:NV-PUERT-020",
+     "main:NV-PUERT-021",
+     "main:NV-NEWV-001",
+     "main:NV-NEWV-002",
+     "main:NV-NEWV-003",
+     "main:NV-NEWV-004",
+     "main:NV-NEWV-005",
+     "main:NV-NEWV-006",
+     "main:NV-NEWV-007",
+     "main:NV-NEWV-008",
+     "main:NV-NEWV-009",
+     "main:NV-NEWV-010",
+     "main:NV-NEWV-011",
+     "main:NV-NEWV-012",
+     "main:NV-NEWV-013",
+     "main:NV-NEWV-014",
+     "main:NV-ROSE-001",
+     "main:NV-ROSE-002",
+     "main:NV-ROSE-003",
+     "main:NV-ROSE-004",
+     "main:NV-ROSE-005",
+     "main:NV-ROSE-006",
+     "main:NV-ROSE-007",
+     "main:NV-ROSE-008",
+     "main:NV-ROSE-009"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 54,
    "main_known": true,
    "names": {
     "en": "Novus",
@@ -10297,12 +13999,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-CONA-MAIN-002",
      "group": "main:NV-CONA-002",
      "main": true,
+     "names": {
+      "en": "No Bad Deed",
+      "it": "Nessuna cattiva azione"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001920",
      "zone": "Z01"
     },
     {
@@ -10355,12 +14061,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-002",
      "group": "main:NV-NEWV-002",
      "main": true,
+     "names": {
+      "en": "What Works on Irks",
+      "it": "Cosa funziona sugli Irk"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001900",
      "zone": "Z04"
     },
     {
@@ -10375,12 +14085,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-004",
      "group": "main:NV-NEWV-004",
      "main": true,
+     "names": {
+      "en": "The Deepest Circle of Well",
+      "it": "Il gatto nel pozzo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_1797FE",
      "zone": "Z04"
     },
     {
@@ -10395,22 +14109,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-006",
      "group": "main:NV-NEWV-006",
      "main": true,
+     "names": {
+      "en": "Let Ship the Dogs of War",
+      "it": "Cani merci"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_179807",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-007",
      "group": "main:NV-NEWV-007",
      "main": true,
+     "names": {
+      "en": "The Baddest Dog",
+      "it": "Cane caldo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_179809",
      "zone": "Z04"
     },
     {
@@ -10425,22 +14147,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-009",
      "group": "main:NV-NEWV-009",
      "main": true,
+     "names": {
+      "en": "Bad to the Marleybone",
+      "it": "Cattivissimo terrier"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17982F",
      "zone": "Z04"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-NEWV-MAIN-010",
      "group": "main:NV-NEWV-010",
      "main": true,
+     "names": {
+      "en": "Our Flag Means Stress",
+      "it": "La bandiera dello stress"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001911",
      "zone": "Z04"
     },
     {
@@ -10465,6 +14195,34 @@
      },
      "side": false,
      "title": "QuestTitle_179840",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "NV-NEWV-MAIN-013",
+     "group": "main:NV-NEWV-013",
+     "main": true,
+     "names": {
+      "en": "Vive La Several Revolutions",
+      "it": "Vive les révolutions"
+     },
+     "side": false,
+     "title": "QuestTitle_00001912",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "NV-NEWV-MAIN-014",
+     "group": "main:NV-NEWV-014",
+     "main": true,
+     "names": {
+      "en": "Raining Attacks and Dogs",
+      "it": "Piovono cani e attacchi"
+     },
+     "side": false,
+     "title": "QuestTitle_179845",
      "zone": "Z04"
     },
     {
@@ -10519,12 +14277,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-006",
      "group": "main:NV-PUERT-006",
      "main": true,
+     "names": {
+      "en": "Don't Drink the Water",
+      "it": "Non bere l'acqua"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D611",
      "zone": "Z03"
     },
     {
@@ -10539,12 +14301,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-008",
      "group": "main:NV-PUERT-008",
      "main": true,
+     "names": {
+      "en": "Who Let the Monkeys Out?",
+      "it": "Macachi è stato?"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D613",
      "zone": "Z03"
     },
     {
@@ -10573,12 +14339,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-011",
      "group": "main:NV-PUERT-011",
      "main": true,
+     "names": {
+      "en": "Something Smells Fishy",
+      "it": "Puzza di pesce"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D616",
      "zone": "Z03"
     },
     {
@@ -10593,42 +14363,58 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-013",
      "group": "main:NV-PUERT-013",
      "main": true,
+     "names": {
+      "en": "A Hairy Problem",
+      "it": "Follicolì, follicolà"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D618",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-014",
      "group": "main:NV-PUERT-014",
      "main": true,
+     "names": {
+      "en": "Setting Things Straight",
+      "it": "Lascia fare a me"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D619",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-015",
      "group": "main:NV-PUERT-015",
      "main": true,
+     "names": {
+      "en": "Thou Shalt Not Steel",
+      "it": "Nervi d'acciaio"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D61A",
      "zone": "Z03"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-PUERT-MAIN-016",
      "group": "main:NV-PUERT-016",
      "main": true,
+     "names": {
+      "en": "On the Brink!",
+      "it": "Sull'orlo del precipizio"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17D61B",
      "zone": "Z03"
     },
     {
@@ -10657,6 +14443,48 @@
     },
     {
      "alt": false,
+     "derived": false,
+     "entry": "NV-PUERT-MAIN-019",
+     "group": "main:NV-PUERT-019",
+     "main": true,
+     "names": {
+      "en": "The Aberrants Go Marching",
+      "it": "Gli aberranti erranti"
+     },
+     "side": false,
+     "title": "QuestTitle_17D61E",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "NV-PUERT-MAIN-020",
+     "group": "main:NV-PUERT-020",
+     "main": true,
+     "names": {
+      "en": "Bad Manzana",
+      "it": "Mela marcia"
+     },
+     "side": false,
+     "title": "QuestTitle_17D61F",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "NV-PUERT-MAIN-021",
+     "group": "main:NV-PUERT-021",
+     "main": true,
+     "names": {
+      "en": "The Leyline and the Unicorn",
+      "it": "La linea e l'Unicorno"
+     },
+     "side": false,
+     "title": "QuestTitle_17D620",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
      "derived": true,
      "entry": "NV-ROSE-MAIN-001",
      "group": "main:NV-ROSE-001",
@@ -10667,12 +14495,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-ROSE-MAIN-002",
      "group": "main:NV-ROSE-002",
      "main": true,
+     "names": {
+      "en": "Table Flip",
+      "it": "Tavola calda"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173359",
      "zone": "Z05"
     },
     {
@@ -10687,22 +14519,30 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-ROSE-MAIN-004",
      "group": "main:NV-ROSE-004",
      "main": true,
+     "names": {
+      "en": "Pingouin Some, Lose Some",
+      "it": "Pingui guadagni"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17335B",
      "zone": "Z05"
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-ROSE-MAIN-005",
      "group": "main:NV-ROSE-005",
      "main": true,
+     "names": {
+      "en": "The Quakespiracy",
+      "it": "Congiura sismica"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17335C",
      "zone": "Z05"
     },
     {
@@ -10717,12 +14557,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-ROSE-MAIN-007",
      "group": "main:NV-ROSE-007",
      "main": true,
+     "names": {
+      "en": "Thanks for All the Fish",
+      "it": "Grazie per tutto il pesce"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_17335F",
      "zone": "Z05"
     },
     {
@@ -10741,6 +14585,20 @@
     },
     {
      "alt": false,
+     "derived": false,
+     "entry": "NV-ROSE-MAIN-009",
+     "group": "main:NV-ROSE-009",
+     "main": true,
+     "names": {
+      "en": "Mad Maxine",
+      "it": "Mad Maxine"
+     },
+     "side": false,
+     "title": "QuestTitle_173391",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
      "derived": true,
      "entry": "NV-STONE-MAIN-001",
      "group": "main:NV-STONE-001",
@@ -10751,12 +14609,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-STONE-MAIN-002",
      "group": "main:NV-STONE-002",
      "main": true,
+     "names": {
+      "en": "Step By Step",
+      "it": "Passo dopo passo"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001902",
      "zone": "Z02"
     },
     {
@@ -10771,12 +14633,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "NV-STONE-MAIN-004",
      "group": "main:NV-STONE-004",
      "main": true,
+     "names": {
+      "en": "The Equine Climb",
+      "it": "La scalata equina"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001905",
      "zone": "Z02"
     },
     {
@@ -10795,7 +14661,7 @@
     }
    ],
    "side": 14,
-   "total": 62,
+   "total": 68,
    "unmapped": {},
    "world_dir": "Novus",
    "zones": {
@@ -10831,39 +14697,39 @@
       "PUERT"
      ],
      "dir": "NV_Z03_PuertoNuovo_MQ",
-     "main": 18,
+     "main": 21,
      "names": {
       "en": "Puerto Nuovo",
       "it": "Puerto Nuovo"
      },
      "side": 2,
-     "total": 20
+     "total": 23
     },
     "Z04": {
      "codes": [
       "NEWV"
      ],
      "dir": "NV_Z04_NewVicorgia",
-     "main": 12,
+     "main": 14,
      "names": {
       "en": "New Vicorgia",
       "it": "Nuova Vicoria"
      },
      "side": 1,
-     "total": 13
+     "total": 15
     },
     "Z05": {
      "codes": [
       "ROSE"
      ],
      "dir": "NV_Z05_LaVilleRose",
-     "main": 8,
+     "main": 9,
      "names": {
       "en": "La Ville Rose",
       "it": "La Ville Rose"
      },
      "side": 3,
-     "total": 11
+     "total": 12
     },
     "Z06": {
      "codes": [],
@@ -10905,6 +14771,8 @@
    "badges": [
     "FinishAllWysteriaSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {
@@ -11161,7 +15029,65 @@
    "badges": [
     "FinishAllPolarisSideQuests"
    ],
-   "main": 42,
+   "chain": [
+    [
+     "main:PL-WALR-001",
+     "main:PL-WALR-002",
+     "main:PL-WALR-003",
+     "main:PL-WALR-004",
+     "main:PL-WALR-005",
+     "main:PL-WALR-006",
+     "main:PL-WALR-007",
+     "main:PL-WALR-008",
+     "main:PL-WALR-009",
+     "main:PL-WALR-010",
+     "main:PL-WALR-011",
+     "main:PL-WALR-012",
+     "main:PL-WALR-013",
+     "main:PL-WALR-014",
+     "main:PL-WALR-015",
+     "main:PL-FORL-001",
+     "main:PL-FORL-002",
+     "main:PL-FORL-003",
+     "main:PL-FORL-004",
+     "main:PL-FORL-005",
+     "main:PL-FORL-006",
+     "main:PL-FORL-007",
+     "main:PL-FORL-008",
+     "main:PL-FORL-009",
+     "main:PL-FORL-010",
+     "main:PL-FORL-011",
+     "main:PL-FRIG-001",
+     "main:PL-FRIG-002",
+     "main:PL-FRIG-003",
+     "main:PL-FRIG-004",
+     "main:PL-FRIG-005",
+     "main:PL-FRIG-006",
+     "main:PL-KATA-001",
+     "main:PL-KATA-002",
+     "main:PL-KATA-003",
+     "main:PL-KATA-004",
+     "main:PL-KATA-005",
+     "main:PL-KATA-006",
+     "main:PL-BORE-001",
+     "main:PL-BORE-002"
+    ],
+    [
+     "main:PL-FROZ-001",
+     "main:PL-FROZ-002",
+     "main:PL-FROZ-003",
+     "main:PL-FROZ-004",
+     "main:PL-FROZ-005",
+     "main:PL-FROZ-006",
+     "main:PL-FROZ-007",
+     "main:PL-FROZ-008",
+     "main:PL-FROZ-009",
+     "main:PL-FROZ-010",
+     "main:PL-FROZ-011"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 51,
    "main_known": true,
    "names": {
     "en": "Polaris",
@@ -11495,6 +15421,16 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "PL-FORL-MAIN-011",
+     "group": "main:PL-FORL-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "PL-FRIG-MAIN-001",
      "group": "main:PL-FRIG-001",
      "main": true,
@@ -11544,6 +15480,16 @@
      },
      "side": false,
      "title": "QuestTitle_129592",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FRIG-MAIN-006",
+     "group": "main:PL-FRIG-006",
+     "main": true,
+     "side": false,
+     "title": "",
      "zone": "Z05"
     },
     {
@@ -11603,6 +15549,66 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "PL-FROZ-MAIN-006",
+     "group": "main:PL-FROZ-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FROZ-MAIN-007",
+     "group": "main:PL-FROZ-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FROZ-MAIN-008",
+     "group": "main:PL-FROZ-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FROZ-MAIN-009",
+     "group": "main:PL-FROZ-009",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FROZ-MAIN-010",
+     "group": "main:PL-FROZ-010",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-FROZ-MAIN-011",
+     "group": "main:PL-FROZ-011",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "PL-KATA-MAIN-001",
      "group": "main:PL-KATA-001",
      "main": true,
@@ -11656,6 +15662,16 @@
      },
      "side": false,
      "title": "QuestTitle_14E7D4",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "PL-KATA-MAIN-006",
+     "group": "main:PL-KATA-006",
+     "main": true,
+     "side": false,
+     "title": "",
      "zone": "Z06"
     },
     {
@@ -11814,10 +15830,10 @@
     }
    ],
    "side": 14,
-   "total": 56,
+   "total": 65,
    "unmapped": {
     "EXPLORER": 2,
-    "FROZ": 5
+    "FROZ": 11
    },
    "world_dir": "Polaris",
    "zones": {
@@ -11850,13 +15866,13 @@
       "FORL"
      ],
      "dir": "PL_Z02_ForlornTaig",
-     "main": 10,
+     "main": 11,
      "names": {
       "en": "Forlorn Tayg",
       "it": "Taiga Solitaria"
      },
      "side": 6,
-     "total": 16
+     "total": 17
     },
     "Z03": {
      "codes": [],
@@ -11887,26 +15903,26 @@
       "FRIG"
      ],
      "dir": "PL_Z05_FrigidMine",
-     "main": 5,
+     "main": 6,
      "names": {
       "en": "Frigid Maw",
       "it": "Abisso Ghiacciato"
      },
      "side": 0,
-     "total": 5
+     "total": 6
     },
     "Z06": {
      "codes": [
       "KATA"
      ],
      "dir": "PL_Z06_KatabaIceblock",
-     "main": 5,
+     "main": 6,
      "names": {
       "en": "Kataba IceBlock",
       "it": "Cubo di Ghiaccio di Kataba"
      },
      "side": 0,
-     "total": 5
+     "total": 6
     },
     "Z07": {
      "codes": [
@@ -11929,7 +15945,77 @@
     "FinishAllCatacombsSideQuests",
     "FinishAllWizardCitySideQuests"
    ],
-   "main": 47,
+   "chain": [
+    [
+     "main:WC-CATA-001",
+     "main:WC-CATA-002",
+     "main:WC-CATA-003",
+     "main:WC-CATA-004",
+     "main:WC-CATA-005",
+     "main:WC-CATA-006",
+     "main:WC-CATA-007",
+     "main:WC-CATA-008",
+     "main:WC-CATA-009",
+     "main:WC-CATA-010",
+     "main:WC-CATA-011",
+     "main:WC-CATA-012"
+    ],
+    [
+     "main:WC-COMMONS-001",
+     "main:WC-COMMONS-002",
+     "main:WC-COMMONS-003",
+     "main:WC-COMMONS-004"
+    ],
+    [
+     "main:WC-CYCLOPS-001",
+     "main:WC-CYCLOPS-002",
+     "main:WC-CYCLOPS-003",
+     "main:WC-CYCLOPS-004",
+     "main:WC-CYCLOPS-005"
+    ],
+    [
+     "main:WC-DRAINS-001"
+    ],
+    [
+     "main:WC-FIRECAT-001",
+     "main:WC-FIRECAT-002",
+     "main:WC-FIRECAT-003",
+     "main:WC-FIRECAT-004",
+     "main:WC-FIRECAT-005",
+     "main:WC-FIRECAT-006",
+     "main:WC-FIRECAT-007"
+    ],
+    [
+     "main:WC-MidEM-001",
+     "main:WC-MidEM-002"
+    ],
+    [
+     "main:WC-PrePL-001"
+    ],
+    [
+     "main:WC-TRITON-001",
+     "main:WC-TRITON-002",
+     "main:WC-TRITON-003",
+     "main:WC-TRITON-004",
+     "main:WC-TRITON-005",
+     "main:WC-TRITON-006",
+     "main:WC-TRITON-007",
+     "main:WC-TRITON-008",
+     "main:WC-TRITON-009"
+    ],
+    [
+     "main:WC-UNICORN-001",
+     "main:WC-UNICORN-002",
+     "main:WC-UNICORN-003",
+     "main:WC-UNICORN-004",
+     "main:WC-UNICORN-005",
+     "main:WC-UNICORN-006",
+     "main:WC-UNICORN-007",
+     "main:WC-UNICORN-008"
+    ]
+   ],
+   "chain_source": "chapter",
+   "main": 51,
    "main_known": true,
    "names": {
     "en": "Wizard City",
@@ -12609,6 +16695,46 @@
     {
      "alt": false,
      "derived": true,
+     "entry": "WC-COMMONS-MAIN-001",
+     "group": "main:WC-COMMONS-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WC-COMMONS-MAIN-002",
+     "group": "main:WC-COMMONS-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WC-COMMONS-MAIN-003",
+     "group": "main:WC-COMMONS-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WC-COMMONS-MAIN-004",
+     "group": "main:WC-COMMONS-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
      "entry": "WC-CYCLOPS-MAIN-001",
      "group": "main:WC-CYCLOPS-001",
      "main": true,
@@ -12692,12 +16818,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "WC-FIRECAT-MAIN-004",
      "group": "main:WC-FIRECAT-004",
      "main": true,
+     "names": {
+      "en": "100% Not That Witch",
+      "it": "Al 100% non quella strega"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_173599",
      "zone": "WC_Streets/WC_Firecat"
     },
     {
@@ -12712,12 +16842,16 @@
     },
     {
      "alt": false,
-     "derived": true,
+     "derived": false,
      "entry": "WC-FIRECAT-MAIN-006",
      "group": "main:WC-FIRECAT-006",
      "main": true,
+     "names": {
+      "en": "The Cure",
+      "it": "La Cura"
+     },
      "side": false,
-     "title": "",
+     "title": "QuestTitle_00001813",
      "zone": "WC_Streets/WC_Firecat"
     },
     {
@@ -13014,11 +17148,11 @@
     }
    ],
    "side": 37,
-   "total": 84,
+   "total": 88,
    "unmapped": {
     "ACAD1": 1,
     "COMMON": 2,
-    "COMMONS": 1,
+    "COMMONS": 5,
     "EXPLORER": 1,
     "GRAV": 1,
     "MAIN": 1,
@@ -13143,8 +17277,70 @@
    "badges": [
     "FinishAllWallaruSideQuests"
    ],
-   "main": 0,
-   "main_known": false,
+   "chain": [
+    [
+     "main:WL-OUT-001",
+     "main:WL-OUT-002",
+     "main:WL-OUT-003",
+     "main:WL-OUT-004",
+     "main:WL-OUT-005",
+     "main:WL-OUT-006",
+     "main:WL-OUT-007",
+     "main:WL-OUT-008",
+     "main:WL-KING-001",
+     "main:WL-KING-002",
+     "main:WL-KING-003",
+     "main:WL-DREAM-001",
+     "main:WL-DREAM-002",
+     "main:WL-DREAM-003",
+     "main:WL-DREAM-004",
+     "main:WL-DREAM-005",
+     "main:WL-DREAM-006",
+     "main:WL-WOBB-001",
+     "main:WL-WOBB-002",
+     "main:WL-WOBB-003",
+     "main:WL-WOBB-004",
+     "main:WL-WOBB-005",
+     "main:WL-WOBB-006",
+     "main:WL-WOBB-007",
+     "main:WL-WOBB-008",
+     "main:WL-WOBB-009",
+     "main:WL-RANCH-001",
+     "main:WL-RANCH-002",
+     "main:WL-RANCH-003",
+     "main:WL-RANCH-004",
+     "main:WL-RANCH-005",
+     "main:WL-RANCH-006",
+     "main:WL-RANCH-007",
+     "main:WL-RANCH-008",
+     "main:WL-RANCH-009",
+     "main:WL-EUC-001",
+     "main:WL-EUC-002",
+     "main:WL-EUC-003",
+     "main:WL-EUC-004",
+     "main:WL-EUC-005",
+     "main:WL-EUC-006",
+     "main:WL-BILLA-001",
+     "main:WL-BILLA-002",
+     "main:WL-BILLA-003",
+     "main:WL-BILLA-004",
+     "main:WL-BILLA-005",
+     "main:WL-BILLA-006"
+    ],
+    [
+     "main:WL-HOPE-001",
+     "main:WL-HOPE-002",
+     "main:WL-HOPE-003",
+     "main:WL-HOPE-004",
+     "main:WL-HOPE-005",
+     "main:WL-HOPE-006",
+     "main:WL-HOPE-007",
+     "main:WL-HOPE-008"
+    ]
+   ],
+   "chain_source": "zone-order",
+   "main": 55,
+   "main_known": true,
    "names": {
     "en": "Wallaru",
     "it": "Wallaru"
@@ -13387,12 +17583,698 @@
      "side": true,
      "title": "QuestTitle_00001994",
      "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-BILLA-MAIN-001",
+     "group": "main:WL-BILLA-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-BILLA-MAIN-002",
+     "group": "main:WL-BILLA-002",
+     "main": true,
+     "names": {
+      "en": "Not-So-Jolly Rozzer",
+      "it": "Rozzer non Troppo Contento"
+     },
+     "side": false,
+     "title": "QuestTitle_1889F2",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-BILLA-MAIN-003",
+     "group": "main:WL-BILLA-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-BILLA-MAIN-004",
+     "group": "main:WL-BILLA-004",
+     "main": true,
+     "names": {
+      "en": "The Great Explo-Dition",
+      "it": "La Grande Esplosione"
+     },
+     "side": false,
+     "title": "QuestTitle_1889FA",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-BILLA-MAIN-005",
+     "group": "main:WL-BILLA-005",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-BILLA-MAIN-006",
+     "group": "main:WL-BILLA-006",
+     "main": true,
+     "names": {
+      "en": "Cane-Do Attitude",
+      "it": "Nuovo di Stecca"
+     },
+     "side": false,
+     "title": "QuestTitle_1889FE",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-DREAM-MAIN-001",
+     "group": "main:WL-DREAM-001",
+     "main": true,
+     "names": {
+      "en": "The Dream Master",
+      "it": "Il Signore Onirico"
+     },
+     "side": false,
+     "title": "QuestTitle_00002000",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-DREAM-MAIN-002",
+     "group": "main:WL-DREAM-002",
+     "main": true,
+     "names": {
+      "en": "Nightmare on Memory Lane",
+      "it": "Incubo Sulla Via Dei Ricordi"
+     },
+     "side": false,
+     "title": "QuestTitle_00002001",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-DREAM-MAIN-003",
+     "group": "main:WL-DREAM-003",
+     "main": true,
+     "names": {
+      "en": "Veggie's Revenge",
+      "it": "Vendetta Vegetariana"
+     },
+     "side": false,
+     "title": "QuestTitle_00002003",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-DREAM-MAIN-004",
+     "group": "main:WL-DREAM-004",
+     "main": true,
+     "names": {
+      "en": "The Dream Child",
+      "it": "La Figlia dei Sogni"
+     },
+     "side": false,
+     "title": "QuestTitle_00002004",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-DREAM-MAIN-005",
+     "group": "main:WL-DREAM-005",
+     "main": true,
+     "names": {
+      "en": "Freddie's Dread",
+      "it": "Il Terrore Di Freddy"
+     },
+     "side": false,
+     "title": "QuestTitle_00002006",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-DREAM-MAIN-006",
+     "group": "main:WL-DREAM-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-EUC-MAIN-001",
+     "group": "main:WL-EUC-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-EUC-MAIN-002",
+     "group": "main:WL-EUC-002",
+     "main": true,
+     "names": {
+      "en": "Mighty Drover Kanga-rangers",
+      "it": "Potente Rabdomante Cangu-ranger"
+     },
+     "side": false,
+     "title": "QuestTitle_00001973",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-EUC-MAIN-003",
+     "group": "main:WL-EUC-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-EUC-MAIN-004",
+     "group": "main:WL-EUC-004",
+     "main": true,
+     "names": {
+      "en": "Lake of Ire",
+      "it": "Lago dell'Ira"
+     },
+     "side": false,
+     "title": "QuestTitle_00001975",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-EUC-MAIN-005",
+     "group": "main:WL-EUC-005",
+     "main": true,
+     "names": {
+      "en": "Morp and Memories",
+      "it": "Blocco della Memoria"
+     },
+     "side": false,
+     "title": "QuestTitle_00001979",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-EUC-MAIN-006",
+     "group": "main:WL-EUC-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-HOPE-MAIN-001",
+     "group": "main:WL-HOPE-001",
+     "main": true,
+     "names": {
+      "en": "Gatekeepers Galore",
+      "it": "Quanti Guardiani"
+     },
+     "side": false,
+     "title": "QuestTitle_188973",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-HOPE-MAIN-002",
+     "group": "main:WL-HOPE-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-HOPE-MAIN-003",
+     "group": "main:WL-HOPE-003",
+     "main": true,
+     "names": {
+      "en": "Desperate Times, Desperate Dingoes",
+      "it": "Tempi Disperati, Dingo Disperati"
+     },
+     "side": false,
+     "title": "QuestTitle_00001955",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-HOPE-MAIN-004",
+     "group": "main:WL-HOPE-004",
+     "main": true,
+     "names": {
+      "en": "Another Day, Another Ambush",
+      "it": "Un Altro Giorno, Un Altro Agguato"
+     },
+     "side": false,
+     "title": "QuestTitle_00001956",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-HOPE-MAIN-005",
+     "group": "main:WL-HOPE-005",
+     "main": true,
+     "names": {
+      "en": "The Only Way Out is Under",
+      "it": "L'unica via d'uscita è sotto"
+     },
+     "side": false,
+     "title": "QuestTitle_00001957",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-HOPE-MAIN-006",
+     "group": "main:WL-HOPE-006",
+     "main": true,
+     "names": {
+      "en": "Up in the Sky, It's a Bird!",
+      "it": "Lassù nel cielo c'è un uccello!"
+     },
+     "side": false,
+     "title": "QuestTitle_00001960",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-HOPE-MAIN-007",
+     "group": "main:WL-HOPE-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-HOPE-MAIN-008",
+     "group": "main:WL-HOPE-008",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-KING-MAIN-001",
+     "group": "main:WL-KING-001",
+     "main": true,
+     "names": {
+      "en": "Wrong Place, Wrong Shrine",
+      "it": "Posto Sbagliato al Templio Sbagliato"
+     },
+     "side": false,
+     "title": "QuestTitle_1889D8",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-KING-MAIN-002",
+     "group": "main:WL-KING-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-KING-MAIN-003",
+     "group": "main:WL-KING-003",
+     "main": true,
+     "names": {
+      "en": "The Outback Steps In",
+      "it": "Ritorno all'Entroterra"
+     },
+     "side": false,
+     "title": "QuestTitle_1889DE",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-OUT-MAIN-001",
+     "group": "main:WL-OUT-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-OUT-MAIN-002",
+     "group": "main:WL-OUT-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-OUT-MAIN-003",
+     "group": "main:WL-OUT-003",
+     "main": true,
+     "names": {
+      "en": "Ride or Cry",
+      "it": "Cavalca O Piangi"
+     },
+     "side": false,
+     "title": "QuestTitle_17D896",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-OUT-MAIN-004",
+     "group": "main:WL-OUT-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-OUT-MAIN-005",
+     "group": "main:WL-OUT-005",
+     "main": true,
+     "names": {
+      "en": "The Great Emu Warrior",
+      "it": "Il Grande Guerriero Emu"
+     },
+     "side": false,
+     "title": "QuestTitle_17D898",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-OUT-MAIN-006",
+     "group": "main:WL-OUT-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-OUT-MAIN-007",
+     "group": "main:WL-OUT-007",
+     "main": true,
+     "names": {
+      "en": "There and Outback Again",
+      "it": "Di Nuovo Nell'Entroterra"
+     },
+     "side": false,
+     "title": "QuestTitle_17D8A0",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-OUT-MAIN-008",
+     "group": "main:WL-OUT-008",
+     "main": true,
+     "names": {
+      "en": "Hero of the Trails",
+      "it": "Eroe dei Sentieri"
+     },
+     "side": false,
+     "title": "QuestTitle_16FCAD",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-001",
+     "group": "main:WL-RANCH-001",
+     "main": true,
+     "names": {
+      "en": "Judicial Ranch",
+      "it": "Ranch Giudiziario"
+     },
+     "side": false,
+     "title": "QuestTitle_1852CB",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-RANCH-MAIN-002",
+     "group": "main:WL-RANCH-002",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-003",
+     "group": "main:WL-RANCH-003",
+     "main": true,
+     "names": {
+      "en": "Good Golly, Ned Collie!",
+      "it": "Accidenti, Ned Collie!"
+     },
+     "side": false,
+     "title": "QuestTitle_1852CD",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-RANCH-MAIN-004",
+     "group": "main:WL-RANCH-004",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-005",
+     "group": "main:WL-RANCH-005",
+     "main": true,
+     "names": {
+      "en": "Judging Judges",
+      "it": "Giudicando i Giudici"
+     },
+     "side": false,
+     "title": "QuestTitle_1852D8",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-006",
+     "group": "main:WL-RANCH-006",
+     "main": true,
+     "names": {
+      "en": "Bombshell Report",
+      "it": "Notizia Bomba"
+     },
+     "side": false,
+     "title": "QuestTitle_1852DD",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-RANCH-MAIN-007",
+     "group": "main:WL-RANCH-007",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-008",
+     "group": "main:WL-RANCH-008",
+     "main": true,
+     "names": {
+      "en": "Hems for All He's Worth",
+      "it": "Un Travestimento Peloso"
+     },
+     "side": false,
+     "title": "QuestTitle_1852DF",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-RANCH-MAIN-009",
+     "group": "main:WL-RANCH-009",
+     "main": true,
+     "names": {
+      "en": "Red Ned Redemption",
+      "it": "Redenzione di Ned il Rosso"
+     },
+     "side": false,
+     "title": "QuestTitle_1852E5",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-WOBB-MAIN-001",
+     "group": "main:WL-WOBB-001",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-002",
+     "group": "main:WL-WOBB-002",
+     "main": true,
+     "names": {
+      "en": "Drove Me Crazy",
+      "it": "Mi Ha Fatto Impazzire"
+     },
+     "side": false,
+     "title": "QuestTitle_1852CF",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-WOBB-MAIN-003",
+     "group": "main:WL-WOBB-003",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-004",
+     "group": "main:WL-WOBB-004",
+     "main": true,
+     "names": {
+      "en": "Smoothie Operator",
+      "it": "Fai un Frullato"
+     },
+     "side": false,
+     "title": "QuestTitle_1852D3",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-005",
+     "group": "main:WL-WOBB-005",
+     "main": true,
+     "names": {
+      "en": "Collie Collared",
+      "it": "Un Collare per Collie"
+     },
+     "side": false,
+     "title": "QuestTitle_1852D5",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": true,
+     "entry": "WL-WOBB-MAIN-006",
+     "group": "main:WL-WOBB-006",
+     "main": true,
+     "side": false,
+     "title": "",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-007",
+     "group": "main:WL-WOBB-007",
+     "main": true,
+     "names": {
+      "en": "The Little Prince",
+      "it": "Il Piccolo Principe"
+     },
+     "side": false,
+     "title": "QuestTitle_1852EA",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-008",
+     "group": "main:WL-WOBB-008",
+     "main": true,
+     "names": {
+      "en": "The Woe Warrior",
+      "it": "Il Guerriero della Sventura"
+     },
+     "side": false,
+     "title": "QuestTitle_1852F3",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "derived": false,
+     "entry": "WL-WOBB-MAIN-009",
+     "group": "main:WL-WOBB-009",
+     "main": true,
+     "names": {
+      "en": "Furryosa Woe",
+      "it": "Placa la Furryosa"
+     },
+     "side": false,
+     "title": "QuestTitle_1852F4",
+     "zone": "Z05"
     }
    ],
    "side": 11,
-   "total": 11,
+   "total": 66,
    "unmapped": {
-    "HOPE": 6,
+    "HOPE": 14,
     "SPELL": 1
    },
    "world_dir": "Wallaru",
@@ -13409,87 +18291,95 @@
      "total": 0
     },
     "Z02": {
-     "codes": [],
+     "codes": [
+      "OUT"
+     ],
      "dir": "WL_Z02_Outback",
-     "main": 0,
+     "main": 8,
      "names": {
       "en": "Outback",
       "it": "Entroterra"
      },
      "side": 0,
-     "total": 0
+     "total": 8
     },
     "Z03": {
-     "codes": [],
+     "codes": [
+      "KING"
+     ],
      "dir": "WL_Z03_Kingsland",
-     "main": 0,
+     "main": 3,
      "names": {
       "en": "Kingsland",
       "it": "Kingsland"
      },
      "side": 0,
-     "total": 0
+     "total": 3
     },
     "Z04": {
-     "codes": [],
+     "codes": [
+      "DREAM"
+     ],
      "dir": "WL_Z04_TheDreaming",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "The Dreaming",
       "it": "Il Sogno"
      },
      "side": 0,
-     "total": 0
+     "total": 6
     },
     "Z05": {
      "codes": [
       "WOBB"
      ],
      "dir": "WL_Z05_Wobbegong_JT",
-     "main": 0,
+     "main": 9,
      "names": {
       "en": "Wobbegong Territory",
       "it": "Territorio Wobbegong"
      },
      "side": 2,
-     "total": 2
+     "total": 11
     },
     "Z06": {
-     "codes": [],
+     "codes": [
+      "RANCH"
+     ],
      "dir": "WL_Z06_CollieRanch",
-     "main": 0,
+     "main": 9,
      "names": {
       "en": "Collie Ranch",
       "it": "Ranch dei Collie"
      },
      "side": 0,
-     "total": 0
+     "total": 9
     },
     "Z07": {
      "codes": [
       "EUC"
      ],
      "dir": "WL_Z07_EucalyptusForest",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Eucalyptus Forest",
       "it": "Foresta di Eucalipto"
      },
      "side": 1,
-     "total": 1
+     "total": 7
     },
     "Z08": {
      "codes": [
       "BILLA"
      ],
      "dir": "WL_Z08_BillabongResort",
-     "main": 0,
+     "main": 6,
      "names": {
       "en": "Billabong Resort",
       "it": "Resort Billabong"
      },
      "side": 1,
-     "total": 1
+     "total": 7
     }
    }
   },
@@ -13498,6 +18388,8 @@
    "badges": [
     "FinishAllZafariaSideQuests"
    ],
+   "chain": [],
+   "chain_source": "chapter",
    "main": 0,
    "main_known": false,
    "names": {

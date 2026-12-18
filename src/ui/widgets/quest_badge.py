@@ -150,6 +150,10 @@ class QuestProgressBadge(QFrame):
                 lines.append(str(t("qp.tip_zone_unknown")))
             if c.get("world_done") is None:
                 lines.append(str(t("qp.tip_done_unknown")))
+            elif c.get("source") == "storyline":                 # v1.2.3: where 'done' comes from
+                lines.append(str(t("qp.tip_source_story")))
+            elif c.get("source") == "tracked":
+                lines.append(str(t("qp.tip_source_tracked")))
             lines.append(str(t("qp.tip_scope_v2")))
         if self.result.get("status") == qp.MATCHED:
             lines.append(str(t("qp.tip_main", quest=self.result.get("quest") or "—")))

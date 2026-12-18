@@ -58,12 +58,36 @@ class QuestBook(QObject):
     def active_keys(self) -> list[str]:
         return [str(a.get("key")) for a in self.raw.get("active") or [] if isinstance(a, dict) and a.get("key")]
 
+    def active_items(self) -> list[dict]:
+        return [a for a in self.raw.get("active") or [] if isinstance(a, dict)]
+
+    def active_hits(self) -> list[tuple[dict, tuple]]:
+        """v1.2.3: [(active item, catalog hit)] matched by quest id, lang key, then IT / EN title."""
+        return QC.active_hits(self.catalog, self.active_items(), self.tracker.ids())
+
+    def main_quests(self, code: str) -> list[dict]:
+        """Active MAIN quests of a world in the catalog's storyline: [{entry, zone, title, item}] (shown at the top
+        of the Quests page)."""
+        out = []
+        for a, hit in self.active_hits():
+            if hit[0] == code and self.catalog.chain_pos(code, hit[2]) is not None:
+                out.append({"entry": hit[3], "zone": hit[1] or "", "item": a})
+        return out
+
     def view(self, key: str | None = None) -> QT.CharacterView | None:
         return self.tracker.view(key if key is not None else self.char_key)
 
     def counts(self, zone_path: str | None = None, scope: str = "all") -> dict:
         zp = self.zone() if zone_path is None else zone_path
-        return QC.counts(self.catalog, zp, self.active_keys(), self.view(), scope)
+        return QC.counts(self.catalog, zp, self.active_items(), self.view(), scope, ids=self.tracker.ids())
+
+    def recalc_story(self, key: str, code: str) -> list[str]:
+        """'Recalculate from the active quest' for the current character (the quest log read is the client's)."""
+        if not key or key != self.char_key:
+            return []
+        out = self.tracker.recalc_story(key, code, self.active_items())
+        self.changed.emit()
+        return out
 
     # ---- manual edits (always for one character) ----
     def set_done(self, key: str, code: str, entries: list[str], done: bool):

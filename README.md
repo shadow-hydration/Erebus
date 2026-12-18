@@ -5,7 +5,29 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.2**
+**Version 1.2.3**
+
+### New in 1.2.3
+- **Active quests recognised on every client language** (the Quests page said `0 active` on the Italian client): an
+  active quest is matched to the catalog by its quest id (remembered after the first match), then by its title key
+  (`QuestTitle_…`, identical on the IT and the US client), then by its shown title against both the Italian and the
+  English name. Most main-story quests had no title key in 1.2.2 (only the last quest of each chapter is named by a
+  game badge), so a main quest such as Akashic City's never matched: the catalog generator now also reads the zone
+  files of every world (`gamedata.bin` / `triggers.xml`), which pair each quest with its title key, and the chapters
+  no badge names (Ahmarra: Western Sea, Eastern Sea, Forbidden City, Dark Water Trench). The catalog now has 1183
+  quests (Ahmarra 109).
+- **Progress calculated from the main quest in the quest book**: when the character's quest book holds a main quest
+  of the storyline, every main quest before it is counted as completed, in the world and in each zone, with no ticking
+  by hand. The HUD (`Z d/t · W d/t`, IT `Z` / `M`) and the Quests page update at once and lose their `?`. Storyline
+  order: quest numbers inside a chapter (`AH-BLUE-MAIN-001..004`) and, for worlds with numbered zones (Ahmarra,
+  Wallaru, Mirage, Empyrea...), the zones in number order; older worlds (Wizard City, MooShu...) only inside each
+  chapter. The game files have no quest templates, so this order is derived, not read.
+- **Quests page**: the current main quest is named at the top, the active quests are highlighted (`active`) and the
+  zone holding them opens by itself; quests completed by the storyline show `done (story)`; a line says whether the
+  world's progress comes from the main quest in the quest book or from local ticks only, and a world without any main
+  quest in the quest book is never given invented numbers. Side-quest ticks are kept and merged; unticking a quest
+  the storyline completed is kept as a correction; `Recalculate from active quest` takes the storyline position
+  again from the quest book.
 
 ### New in 1.2.2
 - **No more Crown Shop clicks / frozen mouse after fleeing a dungeon**: fleeing and re-entering the same dungeon could

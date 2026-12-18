@@ -4,7 +4,10 @@ with the completed ones tracked locally per character (src.quest_tracker).
 World selector (default: the selected client's world, freely navigable), a summary (total / completed / active now,
 progress bar, filter All / Main / Side) and a tree: one row per zone (`done / total`, the wizard's zone highlighted),
 the quests as checkable children. 'Mark zone completed' / 'Reset zone' align quests finished before Erebus; quests
-leaving the in-game quest log are ticked automatically (QuestBook)."""
+leaving the in-game quest log are ticked automatically (QuestBook).
+v1.2.3: the current main quest is named at the top and the active quests are highlighted (matched by quest id, lang
+key or IT / EN title); every main quest before it in the storyline is ticked by itself ('story'), with a line saying
+whether the world's progress comes from the storyline or from local ticks only; 'Recalculate from active quest'."""
 from __future__ import annotations
 
 from PyQt6.QtCore import QTimer, Qt
@@ -47,9 +50,14 @@ class QuestsPage(Page):
         self.root.addWidget(top_w)
 
         sc, sl = card(t("quests.summary"))
+        self.main_label = QLabel(""); self.main_label.setWordWrap(True)          # v1.2.3: current main quest
+        self.main_label.setTextFormat(Qt.TextFormat.PlainText)
+        f = QFont(self.main_label.font()); f.setBold(True); self.main_label.setFont(f)
         self.summary = QLabel(""); self.summary.setObjectName("Muted"); self.summary.setWordWrap(True)
+        self.source_label = QLabel(""); self.source_label.setObjectName("Muted"); self.source_label.setWordWrap(True)
         self.bar = QProgressBar(); self.bar.setTextVisible(True); self.bar.setFixedHeight(14)
-        sl.addWidget(self.summary); sl.addWidget(self.bar)
+        sl.addWidget(self.main_label); sl.addWidget(self.summary); sl.addWidget(self.bar)
+        sl.addWidget(self.source_label)
         self.root.addWidget(sc)
 
         self.tree = QTreeWidget(); self.tree.setColumnCount(3)
@@ -71,7 +79,9 @@ class QuestsPage(Page):
         self.mark_btn.setToolTip(t("quests.mark_zone_tip"))
         self.reset_btn = button(t("quests.reset_zone"), "reset")
         self.reset_btn.setToolTip(t("quests.reset_zone_tip"))
-        acts.addWidget(self.mark_btn); acts.addWidget(self.reset_btn)
+        self.recalc_btn = button(t("quests.recalc"), "refresh")
+        self.recalc_btn.setToolTip(t("quests.recalc_tip"))
+        acts.addWidget(self.mark_btn); acts.addWidget(self.reset_btn); acts.addWidget(self.recalc_btn)
         self.root.addWidget(act_w)
         self.note = hint(t("quests.note")); self.root.addWidget(self.note)
 
@@ -81,6 +91,7 @@ class QuestsPage(Page):
         self.scope_seg.changed.connect(self.set_scope)
         self.mark_btn.clicked.connect(lambda _=False: self.mark_selected_zone(True))
         self.reset_btn.clicked.connect(lambda _=False: self.mark_selected_zone(False))
+        self.recalc_btn.clicked.connect(lambda _=False: self.recalc_story())
         self.tree.itemChanged.connect(self._on_item_changed)
         self.tree.itemExpanded.connect(lambda it: self._toggle_zone(it, True))
         self.tree.itemCollapsed.connect(lambda it: self._toggle_zone(it, False))
@@ -169,14 +180,21 @@ class QuestsPage(Page):
         code = self.world
         view = self.book.view(self.char) if self.char else None
         here = self.cat.zone_for(code, self.book.zone()) if code and code == self.client_world() else None
-        active = set(self.book.active_keys()) if self.char == self.book.char_key else set()
+        hits = self.book.active_hits() if self.char and self.char == self.book.char_key else []
+        active = {hit[3] for _a, hit in hits if hit[0] == code}          # v1.2.3: by id / lang key / IT-EN title
+        mains = self.book.main_quests(code) if hits else []
+        implied = view.implied_groups(self.cat, code) if view else set()
+        for m in mains:                                                  # the main quest's zone opens by itself
+            if m["zone"]:
+                self._expanded.add(m["zone"])
         scroll = self.tree.verticalScrollBar().value()
         self.tree.blockSignals(True)
         self.tree.clear()
         zones = self.cat.zone_order(code) + [""]
         if here and here not in self._expanded:
             self._expanded.add(here)
-        n_active = 0
+        hl = QBrush(QColor(theme.ACCENT))
+        hl_bg = QColor(theme.ACCENT); hl_bg.setAlpha(48)
         for zk in zones:
             rows = self._quest_rows(code, zk)
             learned = view.learned(code, zk, self.scope) if view else []
@@ -197,21 +215,33 @@ class QuestsPage(Page):
             for group, qs in rows:
                 label = " / ".join(QC.quest_label(q, lang, t("quests.main_n")) for q in qs)
                 is_done = bool(view) and any(view.is_done(q["entry"]) for q in qs)
-                is_active = any(q.get("title") in active for q in qs)
-                n_active += is_active
+                by_story = (not is_done and bool(view)
+                            and any(view.is_implied(self.cat, code, q["entry"], implied) for q in qs))
+                is_active = any(q["entry"] in active for q in qs)
                 kind = t("quests.kind_main") if qs[0].get("main") else t("quests.kind_side")
-                state = t("quests.state_active") if is_active else (t("quests.state_done") if is_done else "")
+                state = (t("quests.state_active") if is_active else t("quests.state_done") if is_done
+                         else t("quests.state_story") if by_story else "")
                 if qs[0].get("derived"):
                     kind += " *"
                 qi = QTreeWidgetItem([label, kind, state])
                 qi.setData(0, ROLE, ("quest", [q["entry"] for q in qs]))
-                qi.setToolTip(0, "\n".join(q["entry"] for q in qs) + (f"\n{t('quests.derived_tip')}"
-                                                                      if qs[0].get("derived") else ""))
+                tip = "\n".join(q["entry"] for q in qs) + (f"\n{t('quests.derived_tip')}"
+                                                           if qs[0].get("derived") else "")
+                if by_story:
+                    tip += f"\n{t('quests.story_tip')}"
+                qi.setToolTip(0, tip)
                 flags = qi.flags() | Qt.ItemFlag.ItemIsUserCheckable
                 if not self.char:
                     flags &= ~Qt.ItemFlag.ItemIsEnabled
                 qi.setFlags(flags)
-                qi.setCheckState(0, Qt.CheckState.Checked if is_done else Qt.CheckState.Unchecked)
+                qi.setCheckState(0, Qt.CheckState.Checked if is_done or by_story else Qt.CheckState.Unchecked)
+                if is_active:                                    # v1.2.3: the quests in progress stand out
+                    f = QFont(qi.font(0)); f.setBold(True)
+                    for col in range(3):
+                        qi.setFont(col, f)
+                        qi.setBackground(col, QBrush(hl_bg))
+                    qi.setForeground(2, hl)
+                    zi.setText(2, zi.text(2) or t("quests.zone_active"))
                 zi.addChild(qi)
             for lq in learned:
                 li = QTreeWidgetItem([lq.get("title") or lq["key"],
@@ -228,14 +258,56 @@ class QuestsPage(Page):
         wt = self.cat.totals(code, None, self.scope) or 0
         wd = view.done(self.cat, code, None, self.scope) if view else None
         self.summary.setText(t("quests.summary_line", world=QC.world_label(self.cat, code, lang) if code else "—",
-                               total=wt, done="?" if wd is None else wd, active=n_active,
+                               total=wt, done="?" if wd is None else wd, active=len(active),
                                main=self.cat.totals(code, None, "main") or 0,
                                side=self.cat.totals(code, None, "side") or 0))
         self.bar.setRange(0, max(1, wt))
         self.bar.setValue(int(wd or 0))
         self.bar.setFormat(f"{QC.fmt_pair(wd, wt)}")
+        self.main_label.setText(self.main_text(code, mains, lang))
+        self.source_label.setText(self.source_text(code, view, mains, lang))
         self.here_btn.setEnabled(bool(self.client_world()))
         self._update_buttons()
+
+    def _quest_name(self, code: str, entry: str, lang: str, item: dict | None = None) -> str:
+        q = next((x for x in self.cat.world_quests(code) if x.get("entry") == entry), {})
+        name = QC.quest_label(q, lang, t("quests.main_n")) if q else entry
+        if q and not (q.get("names") or {}) and item and item.get("title"):
+            name = str(item["title"])                       # the client's own title (UI language)
+        return name
+
+    def main_text(self, code: str, mains: list[dict], lang: str) -> str:
+        """'Current main quest: <title> — <zone>' (several: joined), or why there is none."""
+        if not code:
+            return ""
+        if not mains:
+            return str(t("quests.main_none"))
+        parts = []
+        for m in mains:
+            zone = QC.zone_label(self.cat, code, m["zone"], lang) if m["zone"] else t("quests.unassigned")
+            parts.append(f"{self._quest_name(code, m['entry'], lang, m.get('item'))} — {zone}")
+        return str(t("quests.main_now", quest="  ·  ".join(parts)))
+
+    def source_text(self, code: str, view, mains: list[dict], lang: str) -> str:
+        """Where the completed count of the world comes from (storyline / local ticks / nothing)."""
+        if not code:
+            return ""
+        src = view.source(code) if view else ""
+        chain = str((self.cat.worlds.get(code) or {}).get("chain_source") or "")
+        order = t("quests.order_zone") if chain == "zone-order" else t("quests.order_chapter")
+        if src == "storyline":
+            pos = view.story_entries(self.cat, code)
+            quest = self._quest_name(code, pos[0], lang) if pos else "—"
+            key = "quests.source_story_live" if mains else "quests.source_story_saved"
+            return str(t(key, quest=quest, order=order))
+        if src == "tracked":
+            return str(t("quests.source_tracked"))
+        return str(t("quests.source_none"))
+
+    def recalc_story(self):
+        """'Recalculate from the active quest' button."""
+        if self.char and self.world:
+            self.book.recalc_story(self.char, self.world)
 
     # ---- edits ----
     def selected_zone(self) -> str | None:
@@ -251,6 +323,7 @@ class QuestsPage(Page):
         ok = bool(self.char) and self.selected_zone() is not None
         self.mark_btn.setEnabled(ok)
         self.reset_btn.setEnabled(ok)
+        self.recalc_btn.setEnabled(bool(self.char) and self.char == self.book.char_key and bool(self.world))
 
     def mark_selected_zone(self, done: bool):
         zk = self.selected_zone()

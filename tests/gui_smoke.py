@@ -140,6 +140,33 @@ def check_v121_quests():
     assert world == "AH" and n_zones >= 11 and bold and z07 == f"?/{c['zone_total']}", (world, n_zones, bold, z07)
 
 
+def check_v123_storyline():
+    """v1.2.3: the bundled catalog's Akashic City main quest (title key from the zone files) in the quest log: active
+    > 0, named at the top of the Quests page, every earlier Ahmarra main quest completed, HUD without '?'."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui.pages.quests import QuestsPage
+    from src.ui.widgets.quest_badge import QuestProgressBadge
+    zone = "Ahmarra/Interiors/AH_Z07I07_ZandersAkasha"
+    main = {"id": 990123, "key": "QuestTitle_00002291", "title": "", "mainline": True}
+    to_gui.put(GUICommand(T.QuestProgress, {"ok": True, "zone": zone, "tracked": main, "active": [main],
+                                            "character_id": 990001, "character": "Smoke Wizard",
+                                            "names": {"world": "Ahmarra", "zone": None}}))
+    time.sleep(0.6)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        badge = next(w for w in ws if isinstance(w, QuestProgressBadge))
+        page = next(w for w in ws if isinstance(w, QuestsPage))
+        page.follow_client()
+        return badge.counts, badge.overlay_text(), page.main_label.text(), page.summary.text(), page.bar.format()
+    c, text, main_text, summary, bar = on_gui(probe)
+    assert c["main_active"] == ["AH-BLUE-MAIN-003"] and c["world_active"] == 1, c
+    assert c["source"] == "storyline" and c["world_done"] and c["world_done"] > 20 and c["zone_done"] == 2, c
+    assert "?" not in text and "?" not in bar, (text, bar)
+    assert main_text and "—" in main_text and summary.rstrip().endswith(" 1"), (main_text, summary)
+
+
 def check_v112():
     """v1.1.2: theme from settings, Deck page fed through the real pump, Radar 2D / 3D switch with an Other player,
     transparent HUD by default."""
@@ -447,6 +474,7 @@ def driver():
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
         check_v111_overlays()
         check_v121_quests()
+        check_v123_storyline()
         check_v112()
         check_v113()
         check_v120()
@@ -458,7 +486,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.2", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.3", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")
