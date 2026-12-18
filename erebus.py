@@ -59,9 +59,11 @@ from src.sprinty_client import SprintyClient
 
 # from src.combat_new import Fighter
 from src.stat_viewer import total_stats
+from src import stat_viewer as _stat_viewer
 from src import hotkey_bindings
 from src import follow as _follow
 from src.freecam_ctl import FreecamController
+from src import combat_orbit as _orbit
 from src import freecam_speed as _fcs
 from src.combat_supervisor import supervise_combat
 from src.speed_state import SpeedState as _SpeedState, speed_targets as _speed_targets
@@ -902,6 +904,21 @@ async def main():
     async def toggle_freecam_hotkey(debug: bool = True, source: str = "hotkey"):
         await freecam_ctl.toggle(source)
 
+    # ---- Combat Orbit Cam (arena view): rides on the freecam, restores the elastic camera on stop ----
+    def _orbit_notify(on: bool):
+        gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.OrbitStatus, bool(on)))
+        gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.UpdateWindow, ("CombatOrbitStatus", "Enabled" if on else "Disabled")))
+
+    async def _orbit_camera(client):
+        return await client.game_client.free_camera_controller()
+
+    combat_orbit = _orbit.CombatOrbit(
+        freecam=freecam_ctl, get_camera=_orbit_camera, get_center=_orbit.read_circle_center,
+        in_battle=lambda c: c.in_battle(), notify=_orbit_notify)
+
+    async def toggle_orbit_hotkey(source: str = "gui"):
+        await combat_orbit.toggle(source)
+
     async def tp_to_freecam_hotkey():
         target = freecam_ctl.client or freecam_ctl.resolve_target()
         if not target:
@@ -1176,6 +1193,10 @@ async def main():
             else:
                 base_damage = int(base_damage)
             view_target = view_side == "enemy"
+            try:
+                _local_ids = await _stat_viewer.local_owner_ids(list(walker.clients))
+            except Exception:
+                _local_ids = set()
             result = await total_stats(
                 client,
                 ally_index,
@@ -1186,7 +1207,11 @@ async def main():
                 force_school_status,
                 swapped=swapped,
                 view_target=view_target,
+                local_ids=_local_ids,
             )
+            _roster = _stat_viewer.pop_roster()
+            if _roster is not None:
+                gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.DuelRoster, _roster))
             if result is None:
                 logger.warning(f"[stats] {client.title}: duel detected but no participants could be read")
                 return
@@ -1245,6 +1270,7 @@ async def main():
                 )
             )
         else:
+            gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.DuelRoster, {"allies": [], "enemies": []}))
             gui_send_queue.put(
                 shadowgui.GUICommand(
                     shadowgui.GUICommandType.UpdateWindowValues,
@@ -3443,6 +3469,14 @@ async def main():
                             asyncio.create_task(services.teleport_waypoint(str(com.data)))
                         case shadowgui.GUICommandType.TeleportTo:
                             asyncio.create_task(services.teleport_to(dict(com.data)))
+                        case shadowgui.GUICommandType.OrbitToggle:
+                            _t = asyncio.create_task(toggle_orbit_hotkey("gui"))
+                            _bg_tasks.add(_t)
+                            _t.add_done_callback(_bg_tasks.discard)
+                        case shadowgui.GUICommandType.OrbitConfig:
+                            combat_orbit.configure(dict(com.data or {}))
+                        case shadowgui.GUICommandType.GetWorlds:
+                            asyncio.create_task(services.worlds(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetZonePOIs:
                             asyncio.create_task(services.zone_pois(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetQuestProgress:

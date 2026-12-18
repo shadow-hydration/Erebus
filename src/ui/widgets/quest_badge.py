@@ -1,7 +1,7 @@
 """Compact storyline-progress badge shown at the top centre of the window (counts come from `src.quest_progress`)."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer, Qt
+from PyQt6.QtCore import QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QFontMetrics
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy
 
@@ -12,6 +12,8 @@ POLL_MS = 5000          # backend answers from cache unless the zone or tracked 
 
 
 class QuestProgressBadge(QFrame):
+    text_changed = pyqtSignal(str)        # text currently shown (the HUD repeats it while the window is hidden)
+
     def __init__(self, ctl, data: qp.ProgressData | None = None, poll_ms: int = POLL_MS):
         super().__init__()
         self.setObjectName("QuestBadge")
@@ -58,18 +60,26 @@ class QuestProgressBadge(QFrame):
             self._compact = f"{n('zone_quests_left')} · {n('world_quests_left')} · {n('world_zones_left')}"
             tip = str(t("qp.tip", world=r.get("world") or dash, zone=r.get("zone") or dash, quest=r.get("quest") or dash))
         else:
-            self._full = self._compact = dash
             kw = dict(world=r.get("world") or dash, zone=r.get("zone") or dash)
+            self._full = self._compact = self._where(r)
             st = r.get("status")
             tip = str(t("qp.tip_side", **kw) if st == qp.SIDE else t("qp.tip_nodata", **kw) if st == qp.NO_DATA
                       else t("qp.tip_none"))
         self.setToolTip(tip)
         self._fit()
 
+    @staticmethod
+    def _where(r: dict) -> str:
+        """`World · Zone` when no quest counts exist yet (side quest / no data); nothing when no client is hooked."""
+        world, zone = r.get("world") or "", (r.get("zone") or "").rsplit("/", 1)[-1]
+        return " · ".join(p for p in (world, zone) if p)
+
     def _fit(self):
         fm = QFontMetrics(self.label.font())
         w = self.label.width()
-        self.label.setText(self._full if fm.horizontalAdvance(self._full) <= w or w <= 1 else self._compact)
+        text = self._full if fm.horizontalAdvance(self._full) <= w or w <= 1 else self._compact
+        self.label.setText(text)
+        self.text_changed.emit(self._full)
 
     def resizeEvent(self, e):
         super().resizeEvent(e)

@@ -18,14 +18,15 @@ class CombatMember:
         """
         Get the underlying participant object
         """
-        part = await self._combatant_control.maybe_combat_participant()
+        from wizwalker.memory import resolve
 
-        if part is None:
+        ptr = await resolve.window_participant_ptr(self.combat_handler.client, self._combatant_control)
+        if not ptr:
             raise wizwalker.MemoryInvalidated(
                 "This combat member is no longer valid; you most likely need to reget members"
             )
 
-        return part
+        return wizwalker.memory.DynamicCombatParticipant(self.combat_handler.client.hook_handler, ptr)
 
     async def get_stats(self) -> "wizwalker.memory.game_stats.DynamicGameStats":
         """

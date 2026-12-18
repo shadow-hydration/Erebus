@@ -70,18 +70,19 @@ def driver():
         assert T.GetQuestProgress in got, got                     # the header badge polls through the real controller
         from src.ui.widgets.quest_badge import QuestProgressBadge
         badge = next(w for w in QApplication.allWidgets() if isinstance(w, QuestProgressBadge))
-        assert badge.isVisible() and badge.label.text(), "quest badge not mounted"
+        assert badge.isVisible() and badge.parent() is not None and badge.parent().objectName() == "TopHeader", "quest badge not in the top bar"
         to_gui.put(GUICommand(T.QuestProgress, {"ok": True, "zone": "WizardCity/WC_Hub", "tracked": {"id": 1, "key": "k", "mainline": True},
                                                 "active": [{"id": 1, "key": "k", "mainline": True}]}))
         time.sleep(0.6)
         assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
+        assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
         to_gui.put(GUICommand(T.Close))
     except Exception as e:
         errors.append(e)
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.0.1", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.0.2", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

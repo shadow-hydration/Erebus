@@ -111,6 +111,7 @@ class StatsPage(Page):
         self.ctl = ctl
         self.widget_tags = widget_tags if widget_tags is not None else {}
         tl = ctl.translate
+        self._wrap_in_scroll()
         self.root.insertLayout(2, advanced_header(ctl, "Stats"))
 
         self.swapped = [False]
@@ -118,6 +119,7 @@ class StatsPage(Page):
         self.pending_view_side = [None]
         self.last_calc_school = ['']
         self._popup: StatsPopup | None = None
+        self._sel_role = 'caster'                 # last picked slot: 'caster' (ally slot) | 'target' (enemy slot)
 
         self.duel_circle = DuelCircleWidget(stroke_color=theme.TEXT_MUTED, text_color=theme.TEXT, bg_color=theme.CARD,
                                             button_color=theme.ACCENT, tl=tl)
@@ -134,20 +136,38 @@ class StatsPage(Page):
         self.widget_tags['SchoolInput'] = self.school
         self.widget_tags['CritStatus'] = self.crit
 
+        from src.ui.widgets.roster_panel import DetailPanel, RosterPanel
         body = QHBoxLayout(); body.setSpacing(16)
         cc, cl = card(t("ui.duel"))
+        cc.setFixedWidth(270)
         cl.addWidget(self.duel_circle, 0, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         cl.addStretch(1)
-        body.addWidget(cc, 1)
+        body.addWidget(cc, 0, Qt.AlignmentFlag.AlignTop)
+        dc_, dl = card(t("roster.detail_title"))
+        dc_.setMinimumWidth(240)
+        self.detail = DetailPanel()
+        dl.addWidget(self.detail, 1)
+        body.addWidget(dc_, 1, Qt.AlignmentFlag.AlignTop)
         calc, kl = card(t("ui.damage_calculator"))
         calc.setFixedWidth(250)
         kl.addWidget(self.damage_input); kl.addWidget(self.school); kl.addWidget(self.crit); kl.addWidget(self.readout)
         kl.addStretch(1)
-        body.addWidget(calc)
-        self.root.addLayout(body, 1)
+        body.addWidget(calc, 0, Qt.AlignmentFlag.AlignTop)
+        self.root.addLayout(body)
 
-        self.duel_circle.casterSelected.connect(self._on_slot_changed)
-        self.duel_circle.targetSelected.connect(self._on_slot_changed)
+        rc, rl = card(t("roster.title"))
+        self.roster = RosterPanel()
+        rl.addWidget(self.roster)
+        self.root.addWidget(rc)
+        self.root.addStretch(1)
+        self.roster.memberClicked.connect(self._on_roster_click)
+        if hasattr(ctl, "roster_changed"):
+            ctl.roster_changed.connect(self._on_roster)
+        from src import i18n as _i18n
+        _i18n.on_change(lambda *_: (self.roster.retranslate(), self.detail.retranslate(), self._refresh_detail()))
+
+        self.duel_circle.casterSelected.connect(lambda i: self._on_slot_changed('caster', i))
+        self.duel_circle.targetSelected.connect(lambda i: self._on_slot_changed('target', i))
         self.duel_circle.viewEnemy.connect(lambda: self.view_side('enemy'))
         self.duel_circle.viewAlly.connect(lambda: self.view_side('ally'))
         self.duel_circle.swapClicked.connect(self._swap)
@@ -183,13 +203,62 @@ class StatsPage(Page):
             self._popup = StatsPopup(self.ctl, self.window())
         self._popup.show(); self._popup.raise_()
 
-    def _on_slot_changed(self, _idx):
+    def _wrap_in_scroll(self):
+        """Whole page body inside a vertical QScrollArea (no horizontal scroll); title/subtitle scroll with it."""
+        outer = self.root
+        items = [outer.takeAt(0) for _ in range(outer.count())]
+        inner = QWidget(); inner.setObjectName("Bare")
+        lay = QVBoxLayout(inner); lay.setContentsMargins(28, 22, 28, 22); lay.setSpacing(12)
+        for it in items:
+            w = it.widget()
+            lay.addWidget(w) if w is not None else lay.addItem(it)
+        outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+        self.scroll = QScrollArea(); self.scroll.setWidgetResizable(True); self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.scroll.setWidget(inner)
+        outer.addWidget(self.scroll)
+        self.root = lay
+
+    # ---- selected participant ----
+    def _role_side(self, role: str) -> str:
+        """Roster column of a circle role: caster = allies (enemies once swapped), target = the opposite."""
+        return 'allies' if (role == 'caster') != self.swapped[0] else 'enemies'
+
+    def _refresh_detail(self):
+        dc = self.duel_circle
+        idx = (dc.selected_caster() if self._sel_role == 'caster' else dc.selected_target()) - 1
+        side = self._role_side(self._sel_role)
+        self.roster.set_selected(side, idx)
+        self.detail.set_member(self.roster.member(side, idx), side)
+
+    def _on_roster(self, roster: dict):
+        self.roster.set_roster(roster)
+        self._refresh_detail()
+
+    def _on_roster_click(self, side: str, idx: int):
+        m = self.roster.member(side, idx)
+        if not m or m.get('dead'):
+            return
+        role = 'caster' if (side == 'allies') != self.swapped[0] else 'target'
+        if role == 'caster':
+            self.duel_circle._selected_caster = idx + 1
+        else:
+            self.duel_circle._selected_target = idx + 1
+        self.duel_circle.update()
+        self._on_slot_changed(role, idx + 1)
+
+    def _on_slot_changed(self, role, _idx):
+        self._sel_role = role
+        self._refresh_detail()
         if self.selection_valid():
             self.send_request()
 
     def _swap(self):
         self.swapped[0] = not self.swapped[0]
         self.duel_circle.swap_sides()
+        self._sel_role = 'target' if self._sel_role == 'caster' else 'caster'   # same participant stays selected
+        self._refresh_detail()
         if self.selection_valid():
             self.send_request()
 

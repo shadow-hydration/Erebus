@@ -131,7 +131,9 @@ class FreecamController:
         st = await self._guard(f"state check on {self.name(target)}", self._free_state(target), self.state_timeout, None)
         if st is not None:
             loading, combat, dialogue = st
-        if loading or combat or dialogue:
+        if combat:
+            logger.debug(f"[freecam] combat on {self.name(target)}: allowed (camera only, cards and targets stay clickable)")
+        if loading or dialogue:                          # combat no longer blocks: the arena view is meant for duels
             logger.info(f"[freecam] blocked on {target.title}: loading={loading} combat={combat} dialogue={dialogue}")
             self._notify(False)
             return False

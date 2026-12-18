@@ -60,6 +60,12 @@ def _update_tracking(tracked, alive_map, alive_order):
 
 	if not tracked_ids or not (alive_ids & tracked_ids):
 		# New combat — no overlap with previous tracking
+		_reset_logs()
+		try:
+			from src import duel_roster as _dr
+			_dr.HISTORY.reset()
+		except Exception:
+			pass
 		tracked.clear()
 		for oid in alive_order:
 			tracked.append((oid, alive_map[oid][1]))
@@ -113,6 +119,29 @@ def _find_alive_index(tracked, alive_map, preferred_idx):
 	return None, preferred_idx
 
 
+PTR_MIN, PTR_MAX = 0x10000, 0x7FFFFFFFFFFF
+_logged: set = set()
+
+
+def valid_ptr(p) -> bool:
+	"""Plausible user-space address (null, 0x1 and 0x200000000-style junk are rejected)."""
+	return isinstance(p, int) and PTR_MIN <= p <= PTR_MAX
+
+
+def _log_once(key, level: str, msg: str):
+	"""Log `msg` once per duel / state change (cleared by `_reset_logs`): the 3 s refresh must not spam the console."""
+	if key in _logged:
+		return
+	if len(_logged) > 256:
+		_logged.clear()
+	_logged.add(key)
+	getattr(logger, level)(msg)
+
+
+def _reset_logs():
+	_logged.clear()
+
+
 async def _safe(coro, default=None, what: str = ""):
 	"""Await `coro`; a failing secondary read (IT layout differences) yields `default` instead of failing the whole page."""
 	try:
@@ -121,7 +150,7 @@ async def _safe(coro, default=None, what: str = ""):
 		raise
 	except Exception as e:
 		if what:
-			logger.debug(f"[stats] {what} unreadable: {type(e).__name__}: {e}")
+			_log_once(("unreadable", what, type(e).__name__), "debug", f"[stats] {what} unreadable: {type(e).__name__}: {e}")
 		return default
 
 
@@ -148,9 +177,6 @@ def _mask(v) -> str:
 	return "****" if len(s) <= 4 else "*" * (len(s) - 4) + s[-4:]
 
 
-_warned_unmatched = False
-
-
 async def _client_ids(client) -> set:
 	"""Every id the local player may carry as a participant owner id (object global id, perm id, account player gid)."""
 	ids = set()
@@ -168,7 +194,6 @@ async def _client_ids(client) -> set:
 async def _find_client_member(client, members):
 	"""The local player's member. Evidence, strongest first: owner id == client global id; owner id == any other id of
 	the local player; the only player member; else the first player member (logged once, ids masked)."""
-	global _warned_unmatched
 	for m in members:
 		if await _safe(m.is_client(), False, "is_client"):
 			return m
@@ -188,10 +213,8 @@ async def _find_client_member(client, members):
 	if len(players) == 1:
 		return players[0][0]
 	if players:
-		if not _warned_unmatched:
-			_warned_unmatched = True
-			logger.warning("[stats] client member not matched by owner id; using the first player member")
-			logger.debug(f"[stats] ids: client={sorted(_mask(i) for i in ids)} players={[_mask(o) for o in owners.values()]}")
+		_log_once("unmatched", "warning", "[stats] client member not matched by owner id; using the first player member")
+		_log_once("unmatched-ids", "debug", f"[stats] ids: client={sorted(_mask(i) for i in ids)} players={[_mask(o) for o in owners.values()]}")
 		return players[0][0]
 	return members[0] if members else None
 
@@ -233,15 +256,18 @@ async def _entity_name(client, owner_id) -> str | None:
 	return _entity_names.get(owner_id)
 
 
-async def total_stats(client: Client, ally_index: int, enemy_index: int, base_damage: int = None, school_id: int = None, force_crit: bool = None, force_school: bool = False, swapped: bool = False, view_target: bool = False):
+async def total_stats(client: Client, ally_index: int, enemy_index: int, base_damage: int = None, school_id: int = None, force_crit: bool = None, force_school: bool = False, swapped: bool = False, view_target: bool = False, local_ids: set = None):
 	# Bounded retries (a combat member can be invalidated between reads); never recurse forever.
 	for attempt in range(3):
 		try:
-			return await _total_stats(client, ally_index, enemy_index, base_damage, school_id, force_crit, force_school, swapped, view_target)
+			res = await _total_stats(client, ally_index, enemy_index, base_damage, school_id, force_crit, force_school, swapped, view_target, local_ids)
+			if res is not None:
+				_logged.discard("members-unreadable")
+			return res
 		except (MemoryInvalidated, ValueError) as e:
-			logger.debug(f"[stats] attempt {attempt + 1} failed: {type(e).__name__}: {e}")
+			_log_once(("attempt", type(e).__name__), "debug", f"[stats] attempt {attempt + 1} failed: {type(e).__name__}: {e}")
 			await asyncio.sleep(0.3)
-	logger.warning("[stats] duel members unreadable after 3 attempts")
+	_log_once("members-unreadable", "warning", "[stats] duel members unreadable after 3 attempts")
 	return None
 
 
@@ -249,7 +275,7 @@ def _school(sid) -> str:
 	return school_to_str.get(sid, f"School {sid}")
 
 
-async def _total_stats(client: Client, ally_index: int, enemy_index: int, base_damage, school_id, force_crit, force_school, swapped, view_target):
+async def _total_stats(client: Client, ally_index: int, enemy_index: int, base_damage, school_id, force_crit, force_school, swapped, view_target, local_ids=None):
 	global _tracked_allies, _tracked_enemies
 	# Gets the readable relevant stats, splitting members by team
 	combat = CombatHandler(client)
@@ -380,11 +406,51 @@ async def _total_stats(client: Client, ally_index: int, enemy_index: int, base_d
 			except asyncio.CancelledError:
 				raise
 			except Exception as e:
-				logger.debug(f"[stats] damage estimate for slot {side}{i + 1} failed: {type(e).__name__}: {e}")
+				_log_once(("slot", side, i, type(e).__name__), "debug", f"[stats] damage estimate for slot {side}{i + 1} failed: {type(e).__name__}: {e}")
+
+	await _publish_roster(client, members, parts, alive_ally_map, alive_enemy_map, member, target, view_target, local_ids)
 
 	if not slot_info:
 		return None
 	return (stat_lines, ally_names, enemy_names, ally_index, enemy_index, school_name, slot_info)
+
+
+_last_roster: dict | None = None
+
+
+def pop_roster() -> dict | None:
+	"""Roster of the last `total_stats` call (consumed once by the backend, which forwards it to the Stats page)."""
+	global _last_roster
+	r, _last_roster = _last_roster, None
+	return r
+
+
+async def local_owner_ids(clients) -> set:
+	"""Owner ids of every locally hooked client (their hands are readable from local memory)."""
+	ids = set()
+	for c in clients or []:
+		ids |= await _client_ids(c)
+	return ids
+
+
+async def _publish_roster(client, members, parts, ally_map, enemy_map, member, target, view_target, local_ids):
+	global _last_roster
+	try:
+		from src import duel_roster as DR
+		picked = {id(x) for x in (member, target) if x is not None}
+		entries = []
+		for side, tracked, amap in (("ally", _tracked_allies, ally_map), ("enemy", _tracked_enemies, enemy_map)):
+			for oid, name in tracked:
+				ent = amap.get(oid)
+				m = ent[0] if ent else None
+				p = parts.get(id(m)) if m is not None else None
+				entries.append(await DR.build_member(client, side, name, m, p, oid, local=oid in (local_ids or ()), dead=ent is None,
+													  selected=m is not None and id(m) in picked))
+		_last_roster = DR.group_sides(entries)
+	except asyncio.CancelledError:
+		raise
+	except Exception as e:
+		_log_once(("roster", type(e).__name__), "debug", f"[stats] roster unavailable: {type(e).__name__}: {e}")
 
 
 async def _stat_lines(client, members, member, target, member_id, target_id, base_damage, school_id, force_crit, force_school, global_effect):

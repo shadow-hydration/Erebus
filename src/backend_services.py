@@ -214,6 +214,21 @@ class ShellServices:
         else:
             await c.teleport(xyz, yaw=yaw)
 
+    # -- live world list (OrderedWorlds) ----------------------------------------------
+    async def worlds(self, ctx: dict | None = None):
+        from src import worlds as W
+        c = self._get_target()
+        if c is None:
+            return
+        try:
+            names = await asyncio.wait_for(W.read_live_worlds(c), timeout=8)
+        except Exception as e:
+            self._log("warn", f"world list read failed: {type(e).__name__}: {e}")
+            return
+        if names:
+            W.set_live(names)
+            self._to_gui(GUICommandType.Worlds, names)
+
     # -- live points of the current zone ---------------------------------------------
     async def zone_pois(self, ctx: dict | None = None):
         from src.zone_poi import MapData, build_pois, read_live_pois

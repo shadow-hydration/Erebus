@@ -133,6 +133,12 @@ class GUICommandType(Enum):
     TravelToZone = auto()      # GUI -> Backend: data = dict(zone, mass?) cross-zone / cross-world navigation
     CancelTravel = auto()      # GUI -> Backend
     TravelStatus = auto()      # Backend -> GUI: data = dict(state: running|done|failed|cancelled|no_client, zone, current)
+    GetWorlds = auto()         # GUI -> Backend: read OrderedWorlds from the client
+    Worlds = auto()            # Backend -> GUI: data = list[str] worlds (live, newest first)
+    OrbitToggle = auto()       # GUI -> Backend: toggle the Combat Orbit Cam
+    OrbitConfig = auto()       # GUI -> Backend: data = dict(radius, height, angle, speed, auto_rotate, auto_off)
+    OrbitStatus = auto()       # Backend -> GUI: data = bool orbit camera running
+    DuelRoster = auto()        # Backend -> GUI: data = dict(allies=[member], enemies=[member]) (Stats page)
 
 
 

@@ -89,7 +89,7 @@ def test_badge_updates_text_tooltip_and_dedups(data):
     assert b.label.text() == "2 · 3 · 1"                                    # narrow window: compact form
     ctl.mock_quests = {"ok": True, "zone": "W/Z2", "tracked": q("x", mainline=False), "active": []}
     b.poll()
-    assert b.label.text() == "—" and "W/Z2" in b.toolTip()
+    assert b.label.text() == "W · Z2" and "W/Z2" in b.toolTip()          # no counts: compact World · Zone, not a bare dash
     ctl._status = {}
     b.poll()
-    assert b.result["status"] == "no_client" and b.label.text() == "—"
+    assert b.result["status"] == "no_client" and b.label.text() == ""

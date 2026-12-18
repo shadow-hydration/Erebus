@@ -85,6 +85,15 @@ def make_click_through(widget: QWidget):
     setw(wintypes.HWND(hwnd), _GWL_EXSTYLE, ex | _WS_EX_LAYERED | _WS_EX_TRANSPARENT | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE)
 
 
+def status_text(s: dict) -> str:
+    """`CLI n  BOT idle  SPD off` - shared by the HUD and the persistent top bar of the main window."""
+    b = s.get("bot", {})
+    st = b.get("state", "idle")
+    bot = "idle" if st in ("idle", "stopped") else f"{st} {b.get('name', '')}" + (f":{b['line']}" if b.get("line") else "")
+    spd = s.get("speed")
+    return f"CLI {s.get('clients', 0)}  BOT {bot}  SPD " + (f"x{spd:g}" if spd else "off")
+
+
 class Hud(QWidget):
     """Micro indicator shown while the overlay is hidden: clients, bot (+line), speedhack."""
 
@@ -106,11 +115,17 @@ class Hud(QWidget):
         self.update_snapshot({})
 
     def update_snapshot(self, s: dict):
-        b = s.get("bot", {})
-        st = b.get("state", "idle")
-        bot = "idle" if st in ("idle", "stopped") else f"{st} {b.get('name', '')}" + (f":{b['line']}" if b.get("line") else "")
-        spd = s.get("speed")
-        self.label.setText(f"CLI {s.get('clients', 0)}  BOT {bot}  SPD " + (f"x{spd:g}" if spd else "off"))
+        self._status = status_text(s)
+        self._render()
+
+    def set_extra(self, text: str):
+        """Quest-progress / world text shown after CLI / BOT / SPD (same content as the badge in the main window)."""
+        self._extra = (text or "").strip()
+        self._render()
+
+    def _render(self):
+        extra = getattr(self, "_extra", "")
+        self.label.setText(getattr(self, "_status", "") + (f"   |   {extra}" if extra else ""))
         self.adjustSize()
 
     def showEvent(self, e):  # apply native flags once the HWND exists

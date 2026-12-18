@@ -60,7 +60,7 @@ def test_hotkeys_page_bind_clear_reset_and_toggle_state():
     p = HotkeysPage(ctl, widget_tags=tags)
     assert p.key_labels["toggle_speed"].text() == "F5" and p.key_labels["quest_tp"].text() == "unbound"
     lbl = [v for k, v in tags.items() if k.endswith("Status")]
-    assert len(lbl) == 10 and all(isinstance(x, StateLabel) for x in lbl)
+    assert len(lbl) == 11 and all(isinstance(x, StateLabel) for x in lbl)
     lbl[0].setChecked(True); assert lbl[0].isChecked() and theme.OK in lbl[0].styleSheet()
     ctl.rebind("quest_tp", "F9", ["Ctrl"])
     assert p.key_labels["quest_tp"].text() == "Ctrl+F9"
@@ -165,3 +165,25 @@ def test_flythrough_page_toggle_and_files(tmp_path):
     p.editor.clear(); assert p.load_file(str(f)) and p.editor.toPlainText() == "cam 0 0 0"
     assert ctl.recent("flythrough") == [str(f)] and not p.load_file(str(tmp_path / "missing.txt"))
     assert ("bind", "toggle_flythrough") in ctl.log
+
+
+def test_stats_page_scroll_and_selected_participant_detail():
+    from PyQt6.QtCore import Qt
+    _app()
+    ctl = MockController()
+    p = StatsPage(ctl, {}, refresh_ms=10_000)
+    assert p.scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert p.scroll.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+    ro = {"allies": [{"side": "ally", "name": "Me", "hp": 5, "max_hp": 10, "cards": ["Fire Cat", "Imp"], "cards_kind": "hand", "local": True},
+                     {"side": "ally", "name": "Friend", "hp": 5, "max_hp": 10, "cards_kind": "history", "history": []}],
+          "enemies": [{"side": "enemy", "name": "Boss", "hp": 9, "max_hp": 9, "cards_kind": "history", "history": ["Meteor"]}]}
+    p.duel_circle.set_ally_count(2); p.duel_circle.set_enemy_count(1)
+    p._on_roster(ro)
+    txt = lambda: " | ".join(lb.text() for lb in p.detail.findChildren(__import__("PyQt6.QtWidgets", fromlist=["QLabel"]).QLabel))
+    assert "Me" in txt() and "(2)" in txt() and "Fire Cat" in txt()             # default selection: ally slot 1 = local hand
+    p._on_roster_click("allies", 1)
+    assert p.duel_circle.selected_caster() == 2 and "Friend" in txt() and "server" in txt()
+    p._on_roster_click("enemies", 0)
+    assert p.duel_circle.selected_target() == 1 and "Boss" in txt() and "Meteor" in txt()
+    p._swap()                                                                    # same participant stays selected
+    assert "Boss" in txt()

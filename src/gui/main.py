@@ -719,6 +719,7 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
         # ---- auto-update (GitHub Releases): badge + dialog; swap goes through the normal 2-phase close ----
         ui_ctl.attach_ctx(ctx)
         shell.attach_controller(ui_ctl)
+        shell.quest_badge.text_changed.connect(hud.set_extra)
         ui_ctl.close_requested.connect(window.close)
         ui_ctl.update_checked.connect(lambda rel, _e, _m: shell.sidebar.set_update(rel.version if rel else None))
         shell.sidebar.update_clicked.connect(settings_page.show_update)
@@ -978,13 +979,16 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
 
                     case (GUICommandType.ClientStatus | GUICommandType.FreecamSpeed | GUICommandType.CurrentPosReply
                           | GUICommandType.TeleportResult | GUICommandType.ZonePOIs | GUICommandType.TravelStatus
-                          | GUICommandType.QuestProgress):
+                          | GUICommandType.QuestProgress | GUICommandType.Worlds | GUICommandType.OrbitStatus
+                          | GUICommandType.DuelRoster):
                         if ui_ctl is not None:
                             ui_ctl.on_backend(com)
 
                     case GUICommandType.StatusSnapshot:
                         status_bar.update_snapshot(com.data)
                         hud.update_snapshot(com.data)
+                        if shell is not None:
+                            shell.update_snapshot(com.data)
 
                     case GUICommandType.WaypointList:
                         workspace_exports['set_waypoints'](com.data)

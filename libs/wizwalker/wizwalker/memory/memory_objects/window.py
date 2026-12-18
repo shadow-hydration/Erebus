@@ -171,22 +171,11 @@ class Window(PropertyClass):
         if await self.maybe_read_type_name() in ("ControlText", "ControlList"):
             offset = 712
 
-        base_address = await self.read_base_address() + offset
-        string_len = await self.read_typed(base_address + 16, Primitive.int32)
-        if string_len == 0:
-            return ""
+        # std::wstring field; on the IT client the text member sits 8 bytes later (name reads gave AddressOutOfRange):
+        # the offset is validated structurally (size <= capacity, pointer in user space, printable text), never trusted.
+        from wizwalker.memory import resolve
 
-        # wide chars take 2 bytes
-        string_len *= 2
-
-        # this is a guess, but it seems like its awlways a pointer regardless of length
-
-        string_address = await self.read_typed(base_address, Primitive.int64)
-
-        try:
-            return (await self.read_bytes(string_address, string_len)).decode("utf-16")
-        except UnicodeDecodeError:
-            return ""
+        return await resolve.read_window_text(self, offset)
         #return await self.read_wide_string_from_offset(584)
 
     async def write_maybe_text(self, text: str):

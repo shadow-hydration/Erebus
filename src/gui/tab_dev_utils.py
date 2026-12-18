@@ -30,7 +30,8 @@ def build_dev_utils_tab(ctx):
     dev_inputs = {}
     sc = ctx.stroke_color
 
-    worlds = ['WizardCity', 'Krokotopia', 'Marleybone', 'MooShu', 'DragonSpire', 'Grizzleheim', 'Celestia', 'Wysteria', 'Zafaria', 'Avalon', 'Azteca', 'Khrysalis', 'Polaris', 'Mirage', 'Empyrea', 'Karamelle', 'Lemuria']
+    from src import worlds as _worlds
+    worlds = _worlds.all_worlds()
     pet_worlds = ['WizardCity', 'Krokotopia', 'Marleybone', 'Mooshu', 'Dragonspyre']
 
     _dev_icons = {

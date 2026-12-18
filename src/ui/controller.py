@@ -52,6 +52,7 @@ def hotkey_catalog(tl) -> list:
             A("toggle_auto_potion", tl('auto_potion'), "flask", True, tl('auto_potion')),
             A("toggle_drops", tl('no_drops'), "scrolltext", True, 'No Drops'),
             A("toggle_freecam", tl('freecam'), "cctv", True, tl('freecam')),
+            A("toggle_combat_orbit", tl('combat_orbit'), "view", True, 'CombatOrbit'),
         ]),
         (tl('cat_teleports'), [
             A("quest_tp", tl('quest_tp'), "goal"),
@@ -90,6 +91,9 @@ class Controller(QObject):
     zone_pois_changed = pyqtSignal(dict)             # live POIs of the current zone: {ok, code, zone, pois, live}
     travel_status = pyqtSignal(dict)                 # cross-zone travel: {state, zone, current}
     client_status_changed = pyqtSignal()             # live per-client zone / Combat / Freecam / Speed (Controls strip)
+    worlds_changed = pyqtSignal(list)                # live OrderedWorlds of the client (newest first)
+    orbit_changed = pyqtSignal(bool)                 # Combat Orbit Cam running
+    roster_changed = pyqtSignal(dict)                # duel roster: {allies: [member], enemies: [member]}
 
     def __init__(self):
         super().__init__()
@@ -240,6 +244,9 @@ class Controller(QObject):
     def save_current_pos(self, world: str, zone: str, name: str): ...
     def request_quest_progress(self): ...                              # -> quest_progress_changed
     def request_zone_pois(self): ...                                   # -> zone_pois_changed
+    def request_worlds(self): ...                                      # -> worlds_changed
+    def toggle_orbit(self): ...                                        # Combat Orbit Cam on / off
+    def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
     def travel_to_zone(self, zone: str, mass: bool = False): ...       # -> travel_status
     def cancel_travel(self): ...
 
@@ -506,6 +513,9 @@ class MockController(Controller):
         self.log.append(("quest_progress",))
         self.quest_progress_changed.emit(dict(getattr(self, "mock_quests", {"ok": False, "code": "no_client"})))
 
+    def request_worlds(self): self.log.append(("worlds",))
+    def toggle_orbit(self): self.log.append(("orbit",))
+    def set_orbit_config(self, cfg): self.log.append(("orbit_cfg", dict(cfg)))
     def request_zone_pois(self):
         self.log.append(("zone_pois",))
         z = self.current_zone()
@@ -597,6 +607,17 @@ class QueueController(Controller):
         if com.com_type is GUICommandType.TravelStatus:
             self.travel_status.emit(dict(com.data or {}))
             return
+        if com.com_type is GUICommandType.Worlds:
+            from src import worlds as _w
+            _w.set_live(com.data or [])
+            self.worlds_changed.emit(list(com.data or []))
+            return
+        if com.com_type is GUICommandType.OrbitStatus:
+            self.orbit_changed.emit(bool(com.data))
+            return
+        if com.com_type is GUICommandType.DuelRoster:
+            self.roster_changed.emit(dict(com.data or {}))
+            return
         if com.com_type is GUICommandType.FreecamSpeed:
             self.freecam_speed_changed.emit(float(com.data or 0.0))
             return
@@ -623,6 +644,10 @@ class QueueController(Controller):
             out.append(ClientInfo(0, 0, e.get("nick") or "Launching", "", "", "launching", "", e.get("nick") or ""))
         self._clients = out
         self.clients_changed.emit(out)
+        ok = frozenset(c.hwnd for c in out if c.hook_state == "ok")
+        if ok and ok != getattr(self, "_worlds_for", frozenset()):
+            self._worlds_for = ok
+            self.request_worlds()                       # a newly hooked client: read its live OrderedWorlds once
 
     def clients(self): return list(self._clients)
     def setting(self, key, default=None):
@@ -724,7 +749,8 @@ class QueueController(Controller):
                "mass_tp": GUIKeys.mass_hotkey_mass_tp}
         plain = {"xyz_sync": GUICommandType.XYZSync, "x_press": GUICommandType.XPress,
                  "friend_tp": GUICommandType.FriendTeleport,
-                 "toggle_dialogue_side_quests": GUICommandType.ToggleDialogueSideQuests}
+                 "toggle_dialogue_side_quests": GUICommandType.ToggleDialogueSideQuests,
+                 "toggle_combat_orbit": GUICommandType.OrbitToggle}
         if aid in toggles:
             return lambda: q.put(GUICommand(GUICommandType.ToggleOption, toggles[aid]))
         if aid in tps:
@@ -814,6 +840,18 @@ class QueueController(Controller):
     def request_zone_pois(self):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.GetZonePOIs, {})
+
+    def request_worlds(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetWorlds, {})
+
+    def toggle_orbit(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.OrbitToggle, None)
+
+    def set_orbit_config(self, cfg):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.OrbitConfig, dict(cfg))
 
     def travel_to_zone(self, zone, mass=False):
         from src.gui.commands import GUICommandType

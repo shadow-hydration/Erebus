@@ -102,8 +102,10 @@ def test_no_clients_is_logged_not_silent(log):
 
 def test_blocked_and_failed_enable_resync_the_switch(log):
     async def go():
-        ctl, calls, gui, _ = make([FC("a")], state=(False, True, False))
+        ctl, calls, gui, _ = make([FC("a")], state=(True, False, False))
         assert await ctl.toggle() is False and gui == [False] and calls == []
+        ctl, calls, gui, _ = make([FC("a")], state=(False, False, True))
+        assert await ctl.toggle() is False and calls == []
         ctl, calls, gui, _ = make([FC("a")], enable_ok=False)
         assert await ctl.toggle() is False and gui == [False] and calls == [("on", "a"), ("off", "a")]
         ctl, calls, gui, _ = make([FC("a")], state=RuntimeError("boom"))     # failed state read counts as free
@@ -111,7 +113,7 @@ def test_blocked_and_failed_enable_resync_the_switch(log):
         ctl._follow_task.cancel()
     run(go())
     text = "\n".join(log)
-    assert "[freecam] blocked on a: loading=False combat=True dialogue=False" in text
+    assert "[freecam] blocked on a: loading=True combat=False dialogue=False" in text
     assert "could not enable on a" in text and "state check on a failed" in text
 
 
@@ -362,3 +364,12 @@ def test_combat_starts_immediately_when_already_in_battle(log):
     run(go())
     assert started == [1]
     assert any("[combat] Player2: battle started (duel=0x1234, phase=planning)" in l for l in log)
+
+
+def test_freecam_allowed_during_combat_on_and_off(log):
+    async def go():
+        ctl, calls, gui, _ = make([FC("a")], state=(False, True, False))
+        assert await ctl.toggle("gui") is True and ctl.on and gui[-1] is True and calls == [("on", "a")]
+        assert await ctl.toggle("hotkey") is False and not ctl.on and ("off", "a") in calls
+    run(go())
+    assert not any("blocked" in l for l in log)

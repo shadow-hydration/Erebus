@@ -15,7 +15,7 @@ from src import zone_poi as zp
 from src.client_status import ClientStatus
 from src.ui import theme
 from src.ui.controller import MockController
-from src.ui.pages.teleports import TeleportsPage
+from src.ui.pages.teleports import DynamicPopupCombo, TeleportsPage
 
 _KEEP = []
 HUB = "WizardCity/WC_Hub"
@@ -284,9 +284,36 @@ def test_combo_popups_are_anchored_below_and_scrollable(tmp_path):
     ctl, pg = _page(tmp_path)
     assert "combobox-popup: 0" in theme.build_qss()
     for cb in (pg.world, pg.zone, pg.cat, pg.search):
-        assert cb.maxVisibleItems() == 10
+        assert isinstance(cb, DynamicPopupCombo)
         assert cb.view().verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert pg.world.style().styleHint(pg.world.style().StyleHint.SH_ComboBox_Popup, None, pg.world) == 0
+
+
+def test_combo_popup_height_follows_window_size(tmp_path):
+    ctl, pg = _page(tmp_path)
+    for i in range(120):
+        pg.world.addItem(f"World {i}", f"w{i}")
+    res = {}
+    for label, h in (("small", 520), ("large", 1000)):
+        pg.resize(900, h); pg.show(); QApplication.processEvents()
+        avail, rows = pg.world.popup_metrics()
+        assert 0 < avail < h
+        pg.world.showPopup(); QApplication.processEvents()
+        assert pg.world.maxVisibleItems() == rows
+        assert pg.world.view().maximumHeight() == avail
+        pg.world.hidePopup()
+        res[label] = (avail, rows)
+    assert res["large"][0] > res["small"][0] and res["large"][1] > res["small"][1]
+    assert res["small"][1] >= 4
+    pg.close()
+
+
+def test_combo_popup_never_fewer_than_four_rows_nor_more_than_items(tmp_path):
+    ctl, pg = _page(tmp_path)
+    pg.resize(900, 300); pg.show(); QApplication.processEvents()
+    rows = pg.cat.popup_metrics()[1]
+    assert 4 <= rows <= max(4, pg.cat.count())
+    pg.close()
 
 
 def test_shipped_catalog_has_worlds_after_lemuria_from_game_files():

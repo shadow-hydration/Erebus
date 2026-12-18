@@ -606,6 +606,13 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
                 note = "default offset" if po == 80 else f"SHIFTED from default 0x50"
                 rows.append(_row("CombatParticipant list", "OK" if po == 80 else "WARN", dd["base"] + po,
                                  f"+0x{po:X} x{len(dd['participants'])} {','.join(kinds)}", note, base))
+                # in combat only: RTTI of the pointers inside the first participant + layout verdict (read-only)
+                pd, perr = await _try(R.diagnose_participant(client.hook_handler, dd["participants"][0][0]), 15.0)
+                pd = pd or {}
+                ptrs = ", ".join(f"+0x{o:X}={n}" for o, _p, n in pd.get("pointers", [])[:12])
+                rows.append(_row("CombatParticipant[0] layout", "OK" if pd.get("layout") == "it" or (pd.get("layout") == "legacy" and ptrs) else "WARN",
+                                 dd["participants"][0][0], f"{pd.get('layout') or '?'}; {ptrs or 'no RTTI pointers'}",
+                                 pd.get("error") or perr or "GameStats @+0x148 = IT, @+0x140 = legacy", base))
         else:
             ui = await R.combat_ui_visible(client)
             rows.append(_row("Duel", "OK" if ui else "WARN", 0, "combat UI visible" if ui else "not in combat",

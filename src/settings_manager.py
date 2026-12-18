@@ -114,6 +114,7 @@ DEFAULT_HOTKEYS = {
     "toggle_questing": {"key": "F3", "modifiers": []},
     "toggle_freecam": {"key": "F1", "modifiers": []},
     "freecam_tp": {"key": "F1", "modifiers": ["SHIFT"]},
+    "toggle_combat_orbit": {"key": "F11", "modifiers": []},
     "quest_tp": {"key": "F7", "modifiers": []},
     "mass_tp": {"key": "F6", "modifiers": []},
     "xyz_sync": {"key": "F8", "modifiers": []},

@@ -151,6 +151,14 @@ class TeleportBook:
     def _save(self):
         atomic_write_text(self.user_path, json.dumps([p.to_dict() for p in self._user_pts], indent=2))
 
+    def add_world(self, wid: str) -> bool:
+        """Register a world read live from the client (OrderedWorlds) that the catalogue does not list. True if new."""
+        wid = str(wid or "").strip()
+        if not wid or any(w["id"].lower() == wid.lower() for w in self._worlds):
+            return False
+        self._worlds.append({"id": wid, "name": wid, "zones": []})
+        return True
+
     # ---- hierarchy ----
     def worlds(self) -> list[tuple[str, str]]:
         """[(world id, display name)] defaults first, then worlds that only exist through user points."""

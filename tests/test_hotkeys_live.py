@@ -94,6 +94,23 @@ def test_real_listener_fires_callbacks_through_enable_disable_cycles():
            "toggle_combat": {"key": "F15", "modifiers": []}, "toggle_questing": {"key": "F16", "modifiers": []}}
     vk = {"toggle_freecam": 0x7C, "toggle_speed": 0x7D, "toggle_combat": 0x7E, "toggle_questing": 0x7F}
     hits = []
+    per_cycle = []
+
+    def _press(code):
+        ctypes.windll.user32.keybd_event(code, 0, 0, 0); ctypes.windll.user32.keybd_event(code, 0, 2, 0)
+
+    async def _press_until_hit(aid, code, attempts=5, wait=1.0):
+        # Synthetic input can be dropped by Windows (e.g. UIPI while an elevated window briefly takes the
+        # foreground), so a lost press is retried; what is under test is RegisterHotKey -> callback dispatch.
+        for _ in range(attempts):
+            before = hits.count(aid)
+            _press(code)
+            end = time.monotonic() + wait
+            while time.monotonic() < end:
+                await asyncio.sleep(0.05)
+                if hits.count(aid) > before:
+                    return True
+        return False
 
     async def main():
         lst = HotkeyListener(); lst.start()
@@ -103,14 +120,18 @@ def test_real_listener_fires_callbacks_through_enable_disable_cycles():
         active = {}
         for cycle in range(2):                                         # focus flips: off, on, off, on
             active.update(await hb.register_all(lst, hot, make))
+            assert sorted(active) == sorted(vk)
             await asyncio.sleep(0.2)
-            for aid, code in vk.items():
-                ctypes.windll.user32.keybd_event(code, 0, 0, 0); ctypes.windll.user32.keybd_event(code, 0, 2, 0)
-                await asyncio.sleep(0.35)
+            per_cycle.append({aid: await _press_until_hit(aid, code) for aid, code in vk.items()})
             await hb.unregister_all(lst, active)
+            assert active == {}
+        n = len(hits)
+        _press(vk["toggle_freecam"]); await asyncio.sleep(0.5)          # unregistered -> no callback
+        assert len(hits) == n
         await lst.stop()
     run(main())
-    assert sorted(hits) == sorted(list(vk) * 2)
+    assert per_cycle == [dict.fromkeys(vk, True)] * 2
+    assert set(hits) == set(vk)
 
 
 # ---------------------------------------------------------------- UI

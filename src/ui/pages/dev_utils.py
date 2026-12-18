@@ -14,8 +14,9 @@ from src.ui.pages.base import Page
 from src.ui.widgets.common import advanced_header, button, card, icon_label
 from src.i18n import t
 
-WORLDS = ['WizardCity', 'Krokotopia', 'Marleybone', 'MooShu', 'DragonSpire', 'Grizzleheim', 'Celestia', 'Wysteria',
-          'Zafaria', 'Avalon', 'Azteca', 'Khrysalis', 'Polaris', 'Mirage', 'Empyrea', 'Karamelle', 'Lemuria']
+from src import worlds as _worlds
+
+WORLDS = list(_worlds.STATIC_WORLDS)        # static catalogue up to Ahmarra; live worlds are merged in at runtime
 ACTION_W = 150          # action buttons share one width so they form a column right of their inputs
 PET_WORLDS = ['WizardCity', 'Krokotopia', 'Marleybone', 'Mooshu', 'Dragonspyre']
 
@@ -44,7 +45,9 @@ class DevUtilsPage(Page):
         self.zone_btn = self._action(tl('go_to_zone'), "goal", self.go_zone)
         self.world_btn = self._action(tl('go_to_world'), "globe", self.go_world)
         nl.addLayout(self._line(tl('zone_name'), "ZoneInput", "map", self.zone_btn))
-        nl.addLayout(self._combo(tl('world_name'), "WorldInput", "globe", WORLDS, self.world_btn))
+        nl.addLayout(self._combo(tl('world_name'), "WorldInput", "globe", _worlds.all_worlds(), self.world_btn))
+        if hasattr(ctl, "worlds_changed"):
+            ctl.worlds_changed.connect(self._refresh_worlds)
         self.bazaar_btn = self._action(tl('go_to_bazaar'), "locate", lambda: ctl.go_to_bazaar(False))
         nl.addWidget(self.bazaar_btn)
 
@@ -125,6 +128,11 @@ class DevUtilsPage(Page):
         row.addWidget(icon_label(ico)); row.addWidget(c, 1)
         self._tail(row, action)
         return row
+
+    def _refresh_worlds(self, names=None):
+        c = self.inputs["WorldInput"]
+        cur = c.currentText()
+        c.blockSignals(True); c.clear(); c.addItems(_worlds.all_worlds()); c.setCurrentText(cur or 'WizardCity'); c.blockSignals(False)
 
     def _action(self, text: str, icon_name: str, cb, primary: bool = False):
         b = button(text, icon_name, primary=primary)

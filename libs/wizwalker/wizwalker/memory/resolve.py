@@ -96,8 +96,8 @@ async def rtti_name(hook_handler, addr: int) -> str:
 # GameStats / CoreObject layouts are IDENTICAL to the legacy table. A block of CombatParticipant fields sits 8 bytes
 # later on IT (and boss_mob / minion_level 8 bytes earlier). Only these fields are overridden, and only when a runtime
 # probe proves the layout (the GameStats pointer lives at the IT offset and not at the legacy one).
-IT_PARTICIPANT = {"player_health": 252, "max_player_health": 256, "game_stats": 328, "is_minion": 416,
-                  "boss_mob": 683, "minion_level": 900}
+IT_PARTICIPANT = {"player_health": 252, "max_player_health": 256, "hand": 272, "game_stats": 328, "is_minion": 416,
+                  "boss_mob": 683, "minion_level": 900}   # hand +0x110 confirmed live on IT (legacy 264)
 GAME_STATS_LEGACY, GAME_STATS_IT = 320, IT_PARTICIPANT["game_stats"]
 _layout_cache: dict[int, str] = {}
 
@@ -193,6 +193,83 @@ async def participant_offset(duel, default: int = 80) -> int:
         return default
     found = await find_participant_vector(duel.hook_handler, base, default)
     return found[0] if found else default
+
+
+# ------------------------------------------------------------------ CombatantControl window -> participant
+# The legacy CombatantControl keeps its CombatParticipant pointer at window+1888. On a shifted build that slot can hold
+# a small integer / foreign pointer (reads then fail at 0x1+off, 0x200000000+off). A window pointer is only accepted when
+# it is user-space AND its RTTI is a Participant; otherwise the slot is found structurally: the qword inside the window
+# that equals one of the Duel's own participant pointers (vector validated by RTTI in find_participant_vector).
+WINDOW_PARTICIPANT_LEGACY = 1888
+WINDOW_SCAN_SPAN = 0x1000
+_window_off: dict[int, int] = {}
+_ptr_ok: dict[tuple[int, int], bool] = {}
+
+
+async def _is_participant_ptr(hook_handler, ptr: int) -> bool:
+    if not valid_ptr(ptr):
+        return False
+    key = (_pid(hook_handler), ptr)
+    if key not in _ptr_ok:
+        if len(_ptr_ok) > 512:
+            _ptr_ok.clear()
+        _ptr_ok[key] = is_participant_name(await rtti_name(hook_handler, ptr))
+    return _ptr_ok[key]
+
+
+async def window_participant_ptr(client, window) -> int:
+    """Address of the CombatParticipant behind a CombatantControl window, 0 when it cannot be proven."""
+    from wizwalker.memory.memory_object import Primitive
+    hh = client.hook_handler
+    pid = _pid(hh)
+    for off in dict.fromkeys(o for o in (_window_off.get(pid), WINDOW_PARTICIPANT_LEGACY) if o is not None):
+        try:
+            ptr = await window.read_value_from_offset(off, Primitive.int64)
+        except Exception:
+            continue
+        if await _is_participant_ptr(hh, ptr):
+            _window_off[pid] = off
+            return ptr
+    try:
+        duel_base = await client.duel.read_base_address()
+        found = await find_participant_vector(hh, duel_base) if valid_ptr(duel_base) else None
+        if not found:
+            return 0
+        known = set(found[1])
+        base = await window.read_base_address()
+        blob = bytes(await window.read_bytes(base, WINDOW_SCAN_SPAN))
+    except Exception:
+        return 0
+    for off in range(0, len(blob) - 7, 8):
+        q = struct.unpack_from("<Q", blob, off)[0]
+        if q in known:
+            _window_off[pid] = off
+            return q
+    return 0
+
+
+async def diagnose_participant(hook_handler, ptr: int, span: int = 0x400) -> dict:
+    """Read-only layout evidence of one CombatParticipant: {'layout', 'pointers': [(off, ptr, rtti)], 'error'}.
+    Used by the RE Studio offset report while a duel is active."""
+    d = {"layout": "", "pointers": [], "error": ""}
+    try:
+        from wizwalker.memory.memory_object import DynamicMemoryObject
+
+        class _R(DynamicMemoryObject):
+            pass
+        r = _R(hook_handler, ptr)
+        blob = bytes(await r.read_bytes(ptr, span))
+        for off in range(0, len(blob) - 7, 8):
+            q = struct.unpack_from("<Q", blob, off)[0]
+            if valid_ptr(q):
+                name = await rtti_name(hook_handler, q)
+                if name:
+                    d["pointers"].append((off, q, name))
+        from wizwalker.memory.memory_objects.combat_participant import DynamicCombatParticipant
+        d["layout"] = await participant_layout(DynamicCombatParticipant(hook_handler, ptr))
+    except Exception as e:
+        d["error"] = f"{type(e).__name__}: {e}"
+    return d
 
 
 # ------------------------------------------------------------------ diagnostics (RE Studio)
@@ -847,3 +924,33 @@ async def freecam_preflight(client, force: bool = False) -> tuple[bool, str]:
         ok, reason = False, f"preflight error {type(e).__name__}: {e}"
     _freecam_cache[pid] = (now, ok, reason)
     return ok, reason
+
+
+# ------------------------------------------------------------------ window text (std::wstring member of ControlText & co)
+WINDOW_TEXT_DELTAS = (0, 8, -8)              # legacy offset, IT (+0x8, like the GameStats block), defensive -0x8
+_text_delta: dict[int, int] = {}
+
+
+async def read_window_text(window, offset: int) -> str:
+    """Text of a window at `offset` (+ a validated shift on shifted builds). '' when nothing credible; never raises."""
+    pid = _pid(window.hook_handler)
+    deltas = [d for d in dict.fromkeys([_text_delta.get(pid), *WINDOW_TEXT_DELTAS]) if d is not None]
+    try:
+        base = await window.read_base_address()
+    except Exception:
+        return ""
+    for d in deltas:
+        try:
+            raw = bytes(await window.read_bytes(base + offset + d, 32))
+            size, cap = struct.unpack_from("<QQ", raw, 16)
+            ptr = struct.unpack_from("<Q", raw, 0)[0]
+            if size == 0 or size > 512 or cap < size or cap > 0x100000 or (cap >= 8 and not valid_ptr(ptr)):
+                continue
+            body = raw[:size * 2] if cap < 8 else bytes(await window.read_bytes(ptr, size * 2))
+            s = body.decode("utf-16-le")
+        except Exception:
+            continue
+        if s and s.isprintable():
+            _text_delta[pid] = d
+            return s
+    return ""

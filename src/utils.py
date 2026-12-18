@@ -504,8 +504,14 @@ async def to_world(clients, destinationWorld):
     world_hub_zones = ['WizardCity/WC_Hub', 'Krokotopia/KT_Hub', 'Marleybone/MB_Hub', 'MooShu/MS_Hub', 'DragonSpire/DS_Hub_Cathedral', 'Grizzleheim/GH_MainHub', 'Celestia/CL_Hub', 'Wysteria/PA_Hub', 'Zafaria/ZF_Z00_Hub', 'Avalon/AV_Z00_Hub', 'Azteca/AZ_Z00_Zocalo', 'Khrysalis/KR_Z00_Hub', 'Polaris/PL_Z00_Walruskberg', 'Mirage/MR_Z00_Hub', 'Empyrea/EM_Z00_Aeriel_HUB', 'Karamelle/KM_Z00_HUB', 'Lemuria/LM_Z00_Hub']
     world_list = ["WizardCity", "Krokotopia", "Marleybone", "MooShu", "DragonSpire", "Grizzleheim", "Celestia", "Wysteria", "Zafaria", "Avalon", "Azteca", "Khrysalis", "Polaris", "Mirage", "Empyrea", "Karamelle", "Lemuria"]
 
-    world_index = world_list.index(destinationWorld)
-    destinationZone = world_hub_zones[world_index]
+    if destinationWorld in world_list:
+        destinationZone = world_hub_zones[world_list.index(destinationWorld)]
+    else:                                             # worlds after Lemuria: first zone of the shipped catalogue
+        from src import worlds as _worlds
+        destinationZone = _worlds.hub_zone(destinationWorld)
+        if not destinationZone:
+            logger.error(f'Unknown world: {destinationWorld}')
+            return
 
     zoneChanged = await toZone(clients, destinationZone)
 

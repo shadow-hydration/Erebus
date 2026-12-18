@@ -1,5 +1,7 @@
 from typing import List, Optional
 
+from wizwalker.errors import MemoryInvalidated
+
 from wizwalker.memory.memory_object import Primitive, DynamicMemoryObject, PropertyClass
 
 from .enums import PipAquiredByEnum
@@ -10,6 +12,15 @@ from .spell import DynamicHand
 from .spell_effect import DynamicSpellEffect
 from .behavior_template import NPCBehaviorTemplate, NpcBehaviorTemplateTitleType
 from .client_object import DynamicClientObject
+
+
+def _checked_ptr(addr: int):
+    """None for a null pointer; MemoryInvalidated for anything that is not a plausible user-space address."""
+    if addr == 0:
+        return None
+    if not (0x10000 <= addr <= 0x7FFFFFFFFFFF):
+        raise MemoryInvalidated(f"implausible pointer 0x{addr:X}")
+    return addr
 
 
 class CombatParticipant(PropertyClass):
@@ -135,7 +146,10 @@ class CombatParticipant(PropertyClass):
     async def pip_count(self) -> Optional[DynamicPipCount]:
         addr = await self.read_value_from_offset(152, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicPipCount(self.hook_handler, addr)
@@ -291,9 +305,12 @@ class CombatParticipant(PropertyClass):
         await self.write_value_to_offset(256, max_hand_size, Primitive.int32)
 
     async def hand(self) -> Optional[DynamicHand]:
-        addr = await self.read_value_from_offset(264, Primitive.int64)
+        addr = await self.read_value_from_offset(await self._off("hand", 264), Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicHand(self.hook_handler, addr)
@@ -301,7 +318,10 @@ class CombatParticipant(PropertyClass):
     async def saved_hand(self) -> Optional[DynamicHand]:
         addr = await self.read_value_from_offset(272, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicHand(self.hook_handler, addr)
@@ -309,7 +329,10 @@ class CombatParticipant(PropertyClass):
     async def play_deck(self) -> Optional[DynamicPlayDeck]:
         addr = await self.read_value_from_offset(280, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicPlayDeck(self.hook_handler, addr)
@@ -317,7 +340,10 @@ class CombatParticipant(PropertyClass):
     async def saved_play_deck(self) -> Optional[DynamicPlayDeck]:
         addr = await self.read_value_from_offset(288, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicPlayDeck(self.hook_handler, addr)
@@ -325,7 +351,10 @@ class CombatParticipant(PropertyClass):
     async def saved_game_stats(self) -> Optional[DynamicGameStats]:
         addr = await self.read_value_from_offset(296, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicGameStats(self.hook_handler, addr)
@@ -339,7 +368,10 @@ class CombatParticipant(PropertyClass):
     async def game_stats(self) -> Optional[DynamicGameStats]:
         addr = await self.read_value_from_offset(await self._off("game_stats", 320), Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicGameStats(self.hook_handler, addr)
@@ -545,7 +577,10 @@ class CombatParticipant(PropertyClass):
     async def intercept_effect(self) -> Optional[DynamicSpellEffect]:
         addr = await self.read_value_from_offset(784, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicSpellEffect(self.hook_handler, addr)
@@ -559,7 +594,10 @@ class CombatParticipant(PropertyClass):
     async def polymorph_effect(self) -> Optional[DynamicSpellEffect]:
         addr = await self.read_value_from_offset(840, Primitive.int64)
 
-        if addr == 0:
+        addr = _checked_ptr(addr)
+
+        if addr is None:
+
             return None
 
         return DynamicSpellEffect(self.hook_handler, addr)

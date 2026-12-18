@@ -7,7 +7,7 @@ Data and rules live in `src.teleports` / `src.zone_poi`; the actual teleport run
 (`Controller.teleport_to`), which refuses to teleport when the client is in another zone than the target."""
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QPoint, Qt
 
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                              QCompleter, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QWidget)
@@ -21,7 +21,32 @@ from src.i18n import t
 
 
 _CAT_LABEL = {}
-POPUP_ITEMS = 10
+POPUP_MIN_ROWS = 4
+POPUP_MARGIN = 14          # px left between the popup and the bottom edge of the window
+POPUP_ROW_FALLBACK = 26    # px, when the view cannot report a row height
+
+
+class DynamicPopupCombo(QComboBox):
+    """QComboBox whose popup fills the room below it up to the bottom of the main window (scrollable, never flipped up)."""
+
+    def popup_metrics(self) -> tuple[int, int]:
+        """(available_height_px, max_rows) from the combo's current position and the window size."""
+        win = self.window()
+        bottom = win.mapToGlobal(QPoint(0, win.height())).y() - POPUP_MARGIN
+        top = self.mapToGlobal(QPoint(0, self.height())).y()
+        avail = max(0, bottom - top)
+        row_h = self.view().sizeHintForRow(0)
+        if row_h <= 0:
+            row_h = POPUP_ROW_FALLBACK
+        rows = max(POPUP_MIN_ROWS, min(self.count(), avail // row_h))
+        return avail, rows
+
+    def showPopup(self):
+        avail, rows = self.popup_metrics()
+        self.setMaxVisibleItems(rows)
+        if avail > 0:
+            self.view().setMaximumHeight(avail)
+        super().showPopup()
 
 
 class PointDialog(QDialog):
@@ -85,16 +110,16 @@ class TeleportsPage(Page):
 
         fc, fl = card(t("tp.filters"))
         row = QHBoxLayout(); row.setSpacing(8)
-        self.world = QComboBox(); self.zone = QComboBox()
+        self.world = DynamicPopupCombo(); self.zone = DynamicPopupCombo()
         self.world.setMinimumWidth(170); self.zone.setMinimumWidth(190)
         self.current_btn = button(t("tp.current_zone"), "locate")
         self.refresh_btn = button(t("tp.refresh"), "refresh")
         _CAT_LABEL.update(door=t("tp.cat_door"), teleporter=t("tp.cat_teleporter"), npc=t("tp.cat_npc"))
-        self.cat = QComboBox()
+        self.cat = DynamicPopupCombo()
         for key, label in (("", "tp.cat_all"), ("door", "tp.cat_door"), ("teleporter", "tp.cat_teleporter"),
                            ("npc", "tp.cat_npc"), ("saved", "tp.cat_saved")):
             self.cat.addItem(t(label), key)
-        self.search = QComboBox(); self.search.setEditable(True)
+        self.search = DynamicPopupCombo(); self.search.setEditable(True)
         self.search.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.search.setMinimumWidth(260)
         self.search.lineEdit().setPlaceholderText(t("tp.search_ph")); self.search.lineEdit().setClearButtonEnabled(True)
@@ -147,8 +172,7 @@ class TeleportsPage(Page):
         ll.addLayout(bar)
         self.root.addWidget(lc, 1)
 
-        for cb in (self.world, self.zone, self.cat, self.search):     # popup anchored below the box, fixed height, scrollable
-            cb.setMaxVisibleItems(POPUP_ITEMS)
+        for cb in (self.world, self.zone, self.cat, self.search):     # popup anchored below the box, height follows the window, scrollable
             cb.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._fill_worlds()
         self.world.currentIndexChanged.connect(lambda _=0: (self._fill_zones(), self.refresh()))
@@ -162,6 +186,8 @@ class TeleportsPage(Page):
         self.travel_btn.clicked.connect(lambda _=False: self.travel())
         self.cancel_btn.clicked.connect(lambda _=False: self.ctl.cancel_travel())
         ctl.zone_pois_changed.connect(self.on_pois)
+        if hasattr(ctl, "worlds_changed"):
+            ctl.worlds_changed.connect(self.on_worlds)
         ctl.travel_status.connect(self.on_travel)
         ctl.client_status_changed.connect(self.sync_client)
         self.save_btn.clicked.connect(lambda _=False: self.save_dialog())
@@ -171,6 +197,16 @@ class TeleportsPage(Page):
         self.sync_client()
 
     # ---- filters ----
+    def on_worlds(self, names=None):
+        """Live OrderedWorlds: worlds the catalogue lacks are added (nothing else changes)."""
+        new = [n for n in (names or []) if self.book.add_world(n)]
+        if new:
+            cur = self.world.currentData()
+            self._fill_worlds()
+            i = self.world.findData(cur)
+            if i >= 0:
+                self.world.setCurrentIndex(i)
+
     def _fill_worlds(self):
         self.world.blockSignals(True)
         self.world.clear()

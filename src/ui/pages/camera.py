@@ -4,7 +4,10 @@ Inputs are registered in `widget_tags` under the legacy tags (CamXInput ...): th
 through UpdateWindow, the entity popup reads/writes them."""
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSlider, QVBoxLayout, QWidget
+
+from src import combat_orbit as orb
 
 from src.ui.controller import Controller
 from src.ui.pages.base import Page
@@ -75,6 +78,35 @@ class CameraPage(Page):
             rl.addWidget(b)
         rl.addStretch(1)
         body.addWidget(right)
+
+        # ---- Combat Orbit Cam (arena view) ----
+        oc, ol = card(t("orbit.title"))
+        oc.setFixedWidth(320)
+        self.orbit_btn = button(t("orbit.toggle"), "view", primary=True)
+        self.orbit_btn.setCheckable(True)
+        self.orbit_btn.clicked.connect(lambda _=False: ctl.toggle_orbit())
+        ol.addWidget(self.orbit_btn)
+        self.orbit_sliders: dict[str, QSlider] = {}
+        self.orbit_labels: dict[str, QLabel] = {}
+        for key, lo, hi, val in (("radius", int(orb.MIN_RADIUS), int(orb.MAX_RADIUS), int(orb.DEFAULT_RADIUS)),
+                                 ("height", int(orb.MIN_HEIGHT), int(orb.MAX_HEIGHT), int(orb.DEFAULT_HEIGHT)),
+                                 ("angle", 0, 359, 0)):
+            lbl = QLabel(); lbl.setObjectName("Muted")
+            s = QSlider(Qt.Orientation.Horizontal); s.setRange(lo, hi); s.setValue(val)
+            s.valueChanged.connect(lambda v, k=key: self._orbit_changed(k, v))
+            self.orbit_sliders[key] = s; self.orbit_labels[key] = lbl
+            ol.addWidget(lbl); ol.addWidget(s)
+            self._orbit_label(key, val)
+        self.orbit_auto = QCheckBox(t("orbit.auto_rotate")); self.orbit_auto.setChecked(True)
+        self.orbit_auto.toggled.connect(lambda v: ctl.set_orbit_config({"auto_rotate": bool(v)}))
+        self.orbit_off = QCheckBox(t("orbit.auto_off")); self.orbit_off.setChecked(False)
+        self.orbit_off.toggled.connect(lambda v: ctl.set_orbit_config({"auto_off": bool(v)}))
+        ol.addWidget(self.orbit_auto); ol.addWidget(self.orbit_off)
+        hl_ = QLabel(t("orbit.hint")); hl_.setObjectName("Muted"); hl_.setWordWrap(True)
+        ol.addWidget(hl_); ol.addStretch(1)
+        body.addWidget(oc)
+        if hasattr(ctl, "orbit_changed"):
+            ctl.orbit_changed.connect(self.on_orbit_status)
         body.addStretch(1)
 
         area = QScrollArea(); area.setWidgetResizable(True)
@@ -83,6 +115,17 @@ class CameraPage(Page):
         hl.addLayout(body); hl.addStretch(1)
         area.setWidget(holder)
         self.root.addWidget(area, 1)
+
+    def _orbit_label(self, key: str, v: int):
+        unit = "°" if key == "angle" else ""
+        self.orbit_labels[key].setText(f"{t('orbit.' + key)}: {v}{unit}")
+
+    def _orbit_changed(self, key: str, v: int):
+        self._orbit_label(key, v)
+        self.ctl.set_orbit_config({key: v})
+
+    def on_orbit_status(self, on: bool):
+        self.orbit_btn.blockSignals(True); self.orbit_btn.setChecked(bool(on)); self.orbit_btn.blockSignals(False)
 
     def values(self) -> dict:
         return {k: e.text() for k, e in self.inputs.items()}
