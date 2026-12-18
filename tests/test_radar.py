@@ -376,7 +376,7 @@ def test_page_lists_filters_and_routes_actions():
     assert page.canvas.rotate
     page.canvas.grab()
     page.hide()
-    assert not page._poll.isActive() and not page._paint.isActive()
+    assert not page.feed.active() and not page._paint.isActive()           # v1.1.1: polling lives in the shared feed
 
 
 def test_page_blocks_stale_zone_teleport_locally():

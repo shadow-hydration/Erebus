@@ -5,7 +5,7 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.1.0**
+**Version 1.1.1**
 
 ## Features
 - **Launcher / clients**: attach to running `WizardGraphicalClient.exe` instances, tile windows, hook/unhook/kill/relaunch, optional auto-attach.
@@ -23,6 +23,16 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   the quest goal. The entity scanner filters by type and name, sorted by distance; double click or right click to
   teleport there (refused in combat, while loading, in another zone or too far away) or to aim the freecam at it.
   Extra name rules can be added in `%APPDATA%\Erebus\radar_rules.json` (`{"reagent": ["..."], "chest": [...]}`).
+  Since 1.1.1 the map pans freely: drag with the left button (a "free pan" badge shows that it no longer follows you),
+  zoom on the cursor with the wheel, `Recenter` / double click on an empty spot / `Home` to follow your wizard again.
+- **Mini-Map overlay** (new in 1.1.1, off by default): a small always-on-top radar of the selected client over the game
+  (windowed or borderless). Toggle it on the Radar page, in `Settings -> Overlays` or with the global key `Alt+M`
+  (remappable). Locked it lets every click through to Wizard101; unlock it to move / resize it. Opacity and zoom are saved.
+- **HUD bar** (1.1.1): `CLI / BOT / SPD | World d/t · Zone d/t` at the top-left of the game window (it used to cover the
+  window buttons), draggable when unlocked, with a reset in `Settings -> Overlays`. The counters are the side quests of
+  the world / zone from the game's own badge files (`data/quest_catalog.json`, rebuilt with
+  `tools/build_quest_catalog.py` after a game patch). Main-story quests are not listed in the client files and the client
+  keeps no list of completed quests, so "done" shows `?` and a total that cannot be attributed honestly shows `?` too.
 - **Kill calculator** (Stats page, new in 1.1.0): damage estimate of every damage spell in the hand of your hooked
   clients against the chosen enemy (school damage, pierce vs resist, critical vs block, blades, traps, shields,
   auras, random ranges) with a `LETHAL` badge, plus the live round counter and the spells seen per participant.

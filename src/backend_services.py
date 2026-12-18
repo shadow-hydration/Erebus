@@ -546,6 +546,38 @@ class ShellServices:
         return {"ok": True, "tiles": tiles, "overall": EH.overall(tiles), "report": EH.report_text(tiles, rows, label)}
 
     # -- storyline progress: raw quest identifiers only; counting happens in the GUI (src.quest_progress) ------
+    QP_CACHE_S = 30.0               # re-read the active quest list at most every 30 s while zone / tracked quest hold
+    QP_NAMES_S = 5.0                # budget for resolving the game's display names (zone wad + lang file, cached)
+
+    async def _qp_names(self, zone: str) -> dict:
+        """Game display names (UI language) for the HUD counters: the world and the zone the side-quest count refers
+        to (an interior counts with its parent zone). {'world': str|None, 'zone': str|None}; cached per zone."""
+        from src import i18n, quest_counts as QC
+        lang = i18n.get_language() or "en"
+        locale = "en-US" if lang.startswith("en") else lang
+        cache = self.__dict__.setdefault("_qp_names_cache", {})
+        ck = (zone, locale)
+        if ck in cache:
+            return cache[ck]
+        cat = self.__dict__.get("_qp_catalog")
+        if cat is None:
+            cat = self._qp_catalog = QC.Catalog.load()
+        c = QC.counts(cat, zone)
+        world_seg = QC.world_dir(zone)
+        zone_path = f"{world_seg}/{c['zone_dir']}" if c.get("zone_dir") else zone
+
+        def _resolve():
+            from src import entity_collision as EC
+            return {"world": EC.get_world_display_name(world_seg, locale) if world_seg else None,
+                    "zone": EC.get_zone_display_name(zone_path, locale) if zone_path else None}
+        try:
+            names = await asyncio.wait_for(asyncio.to_thread(_resolve), self.QP_NAMES_S)
+        except Exception as e:
+            logger.debug(f"quest progress: display names unavailable: {type(e).__name__}: {e}")
+            return {"world": None, "zone": None}                  # not cached: retried with the next poll
+        cache[ck] = names
+        return names
+
     async def quest_progress(self, ctx: dict | None = None):
         c = self._get_target()
         if c is None:
@@ -554,7 +586,9 @@ class ShellServices:
         try:
             zone = await when_hooked(c.zone_name) or ""
             qid = await when_hooked(c.quest_id)
-            if getattr(self, "_qp_last", None) == (id(c), zone, qid) and getattr(self, "_qp_cache", None):
+            key = (id(c), zone, qid)
+            fresh = time.monotonic() - getattr(self, "_qp_at", 0.0) < self.QP_CACHE_S
+            if getattr(self, "_qp_last", None) == key and getattr(self, "_qp_cache", None) and fresh:
                 self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
                 return
             active, tracked = [], None
@@ -563,8 +597,9 @@ class ShellServices:
                 active.append(item)
                 if int(k) == qid:
                     tracked = item
-            self._qp_last = (id(c), zone, qid)
-            self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active}
+            names = await self._qp_names(zone)
+            self._qp_last, self._qp_at = key, time.monotonic()
+            self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active, "names": names}
             self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
         except Exception as e:
             if hook_not_ready(e):                    # still hooking: the badge polls again in 5 s

@@ -11,8 +11,9 @@ import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                             QMenu, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
+                             QLineEdit, QMenu, QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                             QWidget)
 
 from src import radar as R
 from src.i18n import t
@@ -38,24 +39,55 @@ def category_label(cat: str) -> str:
 
 
 class RadarCanvas(QWidget):
+    """The 2D map. Interactive (Radar page): left-drag pans freely (the view stops following the player), wheel zooms
+    (on the cursor while panned), double click on empty map / Home / C recenters. `compact` (Mini-Map overlay): no
+    legend, no ring labels, no interaction - always follows the player - and a translucent high-contrast background."""
     entity_clicked = pyqtSignal(str)
     entity_activated = pyqtSignal(str)
     context_requested = pyqtSignal(str, object)          # entity id, global QPoint
+    pan_changed = pyqtSignal(bool)                       # True = free pan (no longer following the player)
 
-    def __init__(self):
+    def __init__(self, compact: bool = False):
         super().__init__()
-        self.setMinimumSize(280, 280)
+        self.compact = compact
+        self.setMinimumSize(*((100, 100) if compact else (280, 280)))
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setMouseTracking(True)
+        self.setMouseTracking(not compact)
+        if not compact:
+            self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)   # Home / C recenter while the map has focus
         self.zoom = R.DEFAULT_ZOOM
         self.rotate = False
         self.highlight = ""
         self.player: R.RadarEntity | None = None
         self.entities: list[R.RadarEntity] = []          # allies + quest + zone entities
         self.visible_cats: set[str] = set(R.CATEGORIES)
+        self.pan = R.PanState()
+        self._press = None                               # (press pos, entity id under it, view at press)
+        self._dragging = False
         self._from = self._to = None                     # (x, y, yaw) interpolation endpoints
         self._t0, self._dt = 0.0, POLL_MS / 1000
         self._hover = ""
+
+    # ---- pan ----
+    @property
+    def panned(self) -> bool:
+        return not self.pan.follow
+
+    def recenter(self):
+        """Back to following the player (drops the free-pan offset)."""
+        was = self.panned
+        self.pan.recenter()
+        if was:
+            self.pan_changed.emit(False)
+        self.update()
+
+    def pan_by(self, dx: float, dy: float, base: R.RadarView | None = None):
+        """Move the map by (dx, dy) pixels relative to `base` (the view when the drag started)."""
+        self.pan.center = R.drag_center(base or self.view(), dx, dy)
+        if self.pan.follow:
+            self.pan.follow = False
+            self.pan_changed.emit(True)
+        self.update()
 
     # ---- data ----
     def set_snapshot(self, player: R.RadarEntity | None, entities: list[R.RadarEntity]):
@@ -82,16 +114,26 @@ class RadarCanvas(QWidget):
                 self._from[2] + dyaw * k)
 
     def view(self) -> R.RadarView:
-        cur = self._current() or (0.0, 0.0, 0.0)
-        return R.RadarView(self.width() / 2, self.height() / 2, R.ZOOM_LEVELS[self.zoom], (cur[0], cur[1]), cur[2],
-                           self.rotate)
+        return R.pan_view(self.width() / 2, self.height() / 2, self.zoom, self.pan, self._current(), self.rotate)
+
+    def player_screen(self, v: R.RadarView | None = None) -> tuple[float, float]:
+        v = v or self.view()
+        cur = self._current()
+        return v.to_screen(cur[0], cur[1]) if cur else (v.cx, v.cy)
 
     def shown(self) -> list[R.RadarEntity]:
         return [e for e in self.entities if e.category in self.visible_cats or e.id == self.highlight]
 
     # ---- input ----
     def wheelEvent(self, e):
-        self.zoom = R.zoom_step(self.zoom, e.angleDelta().y())
+        if self.compact:
+            e.ignore()
+            return
+        new = R.zoom_step(self.zoom, e.angleDelta().y())
+        if new != self.zoom and self.panned:               # keep the world point under the cursor in place
+            pos = e.position()
+            self.pan.center = R.zoom_center(self.view(), R.ZOOM_LEVELS[new], pos.x(), pos.y())
+        self.zoom = new                                    # following: zoom stays centred on the player
         self.update()
 
     def _hit(self, pos) -> str:
@@ -99,18 +141,61 @@ class RadarCanvas(QWidget):
         return e.id if e else ""
 
     def mousePressEvent(self, e):
+        if self.compact:
+            e.ignore()
+            return
         eid = self._hit(e.position())
         if e.button() == Qt.MouseButton.RightButton and eid:
             self.context_requested.emit(eid, e.globalPosition().toPoint())
-        elif e.button() == Qt.MouseButton.LeftButton and eid:
+        elif e.button() == Qt.MouseButton.LeftButton:
+            self._press = (e.position(), eid, self.view())  # click (select) or drag (pan): decided on move/release
+            self._dragging = False
+
+    def mouseReleaseEvent(self, e):
+        if self.compact:
+            e.ignore()                                     # the overlay window handles its own drag
+            return
+        if e.button() != Qt.MouseButton.LeftButton or self._press is None:
+            return
+        _p0, eid, _v0 = self._press
+        self._press = None
+        if self._dragging:
+            self._dragging = False
+            self.unsetCursor()
+        elif eid:
             self.entity_clicked.emit(eid)
 
     def mouseDoubleClickEvent(self, e):
+        if self.compact:
+            e.ignore()
+            return
+        if e.button() != Qt.MouseButton.LeftButton:
+            return
         eid = self._hit(e.position())
-        if eid and e.button() == Qt.MouseButton.LeftButton:
+        if eid:
             self.entity_activated.emit(eid)
+        else:
+            self.recenter()
+
+    def keyPressEvent(self, e):
+        if not self.compact and e.key() in (Qt.Key.Key_Home, Qt.Key.Key_C):
+            self.recenter()
+            return
+        super().keyPressEvent(e)
 
     def mouseMoveEvent(self, e):
+        if self.compact:
+            e.ignore()
+            return
+        if self._press is not None and e.buttons() & Qt.MouseButton.LeftButton:
+            p0, _eid, v0 = self._press
+            d = e.position() - p0
+            if not self._dragging and math.hypot(d.x(), d.y()) >= R.DRAG_THRESHOLD_PX:
+                self._dragging = True
+                self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            if self._dragging:
+                self.pan_by(d.x(), d.y(), v0)
+                return
         eid = self._hit(e.position())
         if eid != self._hover:
             self._hover = eid
@@ -122,12 +207,17 @@ class RadarCanvas(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        p.fillRect(self.rect(), QColor(theme.INPUT_BG))
+        if self.compact:
+            p.setPen(QPen(QColor(255, 255, 255, 70), 1)); p.setBrush(QColor(8, 10, 14, 215))
+            p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
+        else:
+            p.fillRect(self.rect(), QColor(theme.INPUT_BG))
         v = self.view()
         self._grid(p, v, w, h)
         if self.player is None:
-            p.setPen(QColor(theme.TEXT_MUTED))
-            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(t("radar.waiting")))
+            if not self.compact:
+                p.setPen(QColor(theme.TEXT_MUTED))
+                p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(t("radar.waiting")))
             p.end()
             return
         for e in sorted(self.shown(), key=lambda x: x.id == self.highlight):
@@ -138,26 +228,50 @@ class RadarCanvas(QWidget):
                 continue
             self._marker(p, e, sx, sy, v)
         self._player(p, v)
-        self._legend(p, h)
+        if not self.compact:
+            self._legend(p, h)
+            if self.panned:
+                self._pan_badge(p, w)
         p.end()
 
+    def _pan_badge(self, p: QPainter, w: int):
+        """Discreet 'free pan' pill top-left: the map is no longer following the wizard."""
+        font = QFont(self.font()); font.setPointSizeF(max(7.0, font.pointSizeF() - 1.0)); p.setFont(font)
+        text = str(t("radar.pan_free"))
+        fm = p.fontMetrics()
+        tw = min(fm.horizontalAdvance(text), w - 40)
+        rect = QRectF(8, 8, tw + 18, fm.height() + 8)
+        p.setPen(QPen(QColor(theme.ACCENT), 1)); p.setBrush(QColor(0, 0, 0, 150))
+        p.drawRoundedRect(rect, 6, 6)
+        p.setPen(QColor(theme.TEXT))
+        p.drawText(rect.adjusted(9, 0, -9, 0), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
+                   fm.elidedText(text, Qt.TextElideMode.ElideRight, int(tw)))
+
     def _grid(self, p: QPainter, v: R.RadarView, w: int, h: int):
-        p.setPen(QPen(QColor(theme.CARD_BORDER), 1))
+        """Distance rings and cross-hair around the PLAYER (wherever the pan put it on screen)."""
+        border = QColor(255, 255, 255, 45) if self.compact else QColor(theme.CARD_BORDER)
+        p.setPen(QPen(border, 1))
         step = self._ring_step(v.scale)
         r_px = step * v.scale
+        px, py = self.player_screen(v)
         font = QFont(self.font()); font.setPointSizeF(max(7.0, font.pointSizeF() - 1.5)); p.setFont(font)
-        for i in range(1, 1 + int(math.hypot(w, h) / 2 / max(r_px, 1)) + 1):
+        far = max(math.hypot(px - cx, py - cy) for cx, cy in ((0, 0), (w, 0), (0, h), (w, h)))
+        near = math.hypot(px - min(max(px, 0), w), py - min(max(py, 0), h))     # 0 while the player is on screen
+        first = max(1, int(near / max(r_px, 1)))
+        for i in range(first, min(first + 60, int(far / max(r_px, 1)) + 2)):  # only rings that can cross the view
             rr = r_px * i
-            p.drawEllipse(QPointF(v.cx, v.cy), rr, rr)
-            if i <= 3:
+            p.drawEllipse(QPointF(px, py), rr, rr)
+            if i <= 3 and not self.compact:
                 p.setPen(QColor(theme.TEXT_FAINT))
-                p.drawText(QPointF(v.cx + 4, v.cy - rr - 2), f"{int(step * i)}")
-                p.setPen(QPen(QColor(theme.CARD_BORDER), 1))
-        p.drawLine(QPointF(v.cx, 0), QPointF(v.cx, h))
-        p.drawLine(QPointF(0, v.cy), QPointF(w, v.cy))
+                p.drawText(QPointF(px + 4, py - rr - 2), f"{int(step * i)}")
+                p.setPen(QPen(border, 1))
+        if 0 <= px <= w:
+            p.drawLine(QPointF(px, 0), QPointF(px, h))
+        if 0 <= py <= h:
+            p.drawLine(QPointF(0, py), QPointF(w, py))
         if not self.rotate:                                          # north marker
-            p.setPen(QColor(theme.TEXT_MUTED))
-            p.drawText(QRectF(v.cx - 10, 2, 20, 14), Qt.AlignmentFlag.AlignCenter, "N")
+            p.setPen(QColor(theme.TEXT_MUTED) if not self.compact else QColor(255, 255, 255, 160))
+            p.drawText(QRectF(w / 2 - 10, 2, 20, 14), Qt.AlignmentFlag.AlignCenter, "N")
 
     @staticmethod
     def _ring_step(scale: float) -> float:
@@ -198,7 +312,11 @@ class RadarCanvas(QWidget):
 
     def _player(self, p: QPainter, v: R.RadarView):
         cur = self._current() or (0, 0, 0)
-        self._arrow(p, v.cx, v.cy, v.screen_heading(cur[2]), 11, QColor(COLORS[R.PLAYER]))
+        px, py = self.player_screen(v)
+        if -11 <= px <= self.width() + 11 and -11 <= py <= self.height() + 11:
+            self._arrow(p, px, py, v.screen_heading(cur[2]), 11, QColor(COLORS[R.PLAYER]))
+        else:                                                    # panned away: point back towards the wizard
+            self._edge_arrow(p, v, px, py, COLORS[R.PLAYER])
 
     @staticmethod
     def _arrow(p: QPainter, x: float, y: float, ang: float, s: float, col: QColor):
@@ -240,6 +358,20 @@ class RadarCanvas(QWidget):
             p.drawEllipse(QPointF(18, y), 4, 4)
             p.setPen(QColor(theme.TEXT_MUTED))
             p.drawText(QPointF(28, y + fm.ascent() / 2 - 1), category_label(c))
+
+
+class _SideScroll(QScrollArea):
+    MIN_W = 300
+    """Vertical-only scroll area of the scanner column: it asks for its content's minimum width plus the vertical
+    scroll bar, so the bar appearing on a short window never pushes the content 1 px into a horizontal scroll."""
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        w = self.widget()
+        if w is not None:
+            need = w.minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width() + 2 * self.frameWidth()
+            hint.setWidth(max(hint.width(), need, self.MIN_W))
+        return hint
 
 
 class RadarPage(Page):
@@ -289,21 +421,35 @@ class RadarPage(Page):
         self.cam_btn = button(t("radar.freecam"), "camera")
         acts.addWidget(self.tp_btn); acts.addWidget(self.cam_btn)
         fl.addWidget(acts_w)
-        opts = QHBoxLayout(); opts.setSpacing(10)
+        opts_w = QWidget(); opts_w.setObjectName("Bare")
+        opts = FlowLayout(opts_w, hspacing=10, vspacing=6); opts.setContentsMargins(0, 0, 0, 0)
         self.rotate = QCheckBox(str(t("radar.rotate")))
+        self.recenter_btn = button(t("radar.recenter"), "locate")
+        self.recenter_btn.setToolTip(str(t("radar.recenter_tip")))
         self.zoom_label = QLabel(); self.zoom_label.setObjectName("PageSub")
-        opts.addWidget(self.rotate); opts.addStretch(1); opts.addWidget(self.zoom_label)
-        fl.addLayout(opts)
+        opts.addWidget(self.rotate); opts.addWidget(self.recenter_btn); opts.addWidget(self.zoom_label)
+        fl.addWidget(opts_w)
         self.status = QLabel(); self.status.setObjectName("PageSub"); self.status.setWordWrap(True)
         fl.addWidget(self.status)
         side.addWidget(fc, 1)
-        holder = QWidget(); holder.setLayout(side); holder.setMinimumWidth(300); holder.setMaximumWidth(460)
+        mc, ml = card(t("minimap.title"))
+        from src.ui.widgets.minimap_controls import MinimapControls
+        self.minimap = MinimapControls(ctl)
+        ml.addWidget(self.minimap)
+        self.minimap_card = mc
+        side.addWidget(mc)
+        inner = QWidget(); inner.setObjectName("Bare"); inner.setLayout(side)
+        side.setContentsMargins(0, 0, 4, 0)
+        holder = _SideScroll(); holder.setWidget(inner); holder.setWidgetResizable(True)   # short windows: scroll, never clip
+        holder.setFrameShape(QFrame.Shape.NoFrame)
+        holder.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        holder.setMaximumWidth(460)                                   # minimum: _SideScroll.minimumSizeHint
         self.scanner_panel = holder
         body.addWidget(holder, 2)
         self.root.addLayout(body, 1)
 
         self._paint = QTimer(self); self._paint.setInterval(PAINT_MS); self._paint.timeout.connect(self._tick_paint)
-        self._poll = QTimer(self); self._poll.setInterval(POLL_MS); self._poll.timeout.connect(self._tick_poll)
+        self.feed = ctl.radar_feed()                     # shared with the Mini-Map overlay
         self._sticky = QTimer(self); self._sticky.setSingleShot(True); self._sticky.setInterval(4000)
         self._sticky.timeout.connect(lambda: self.status.setProperty("sticky", False))   # owned: dies with the page
 
@@ -320,19 +466,21 @@ class RadarPage(Page):
         self.canvas.context_requested.connect(lambda eid, gp: self._menu(self._by_id(eid), gp))
         self.tp_btn.clicked.connect(lambda: self._teleport(self._by_id(self._selected)))
         self.cam_btn.clicked.connect(lambda: self._freecam(self._by_id(self._selected)))
+        self.recenter_btn.clicked.connect(lambda _=False: self.canvas.recenter())
+        self.canvas.pan_changed.connect(self._on_pan)
         self._update_buttons()
         self._update_zoom_label()
+        self._on_pan(False)
 
-    # ---- lifecycle: only poll / paint while visible ----
+    # ---- lifecycle: only poll / paint while visible (the overlay keeps the shared feed alive on its own) ----
     def showEvent(self, e):
         super().showEvent(e)
-        self._polls = 0
-        self._pending_since = 0.0
-        self._tick_poll()
-        self._poll.start(); self._paint.start()
+        self.feed.acquire("radar_page")
+        self._paint.start()
 
     def hideEvent(self, e):
-        self._poll.stop(); self._paint.stop()
+        self.feed.release("radar_page")
+        self._paint.stop()
         super().hideEvent(e)
 
     def _tick_paint(self):
@@ -340,13 +488,10 @@ class RadarPage(Page):
         self._update_zoom_label()
 
     def _tick_poll(self):
-        now = time.monotonic()
-        if self._pending_since and now - self._pending_since < REPLY_TIMEOUT_S:
-            return
-        full = self._polls % FULL_SCAN_EVERY == 0
-        self._polls += 1
-        self._pending_since = now
-        self.ctl.request_radar(full)
+        self.feed.tick()
+
+    def _on_pan(self, panned: bool):
+        self.recenter_btn.setEnabled(bool(panned))
 
     # ---- data ----
     def _on_snapshot(self, snap: dict):
@@ -358,7 +503,6 @@ class RadarPage(Page):
             self._apply_snapshot({"ok": False, "code": "error"})
 
     def _apply_snapshot(self, snap: dict):
-        self._pending_since = 0.0
         self._snap = snap
         if not snap.get("ok"):
             self._player = None
@@ -483,7 +627,8 @@ class RadarPage(Page):
         self._sticky.start()
 
     def layout_keys(self) -> dict:
-        return {"canvas": self.canvas, "entity_scanner": self.table, "teleport": self.tp_btn}
+        return {"canvas": self.canvas, "entity_scanner": self.table, "teleport": self.tp_btn,
+                "radar_recenter": self.recenter_btn, "minimap_controls": self.minimap}
 
     def exports(self) -> dict:
         return {"canvas": self.canvas, "table": self.table}

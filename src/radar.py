@@ -208,6 +208,45 @@ def zoom_step(index: int, wheel_delta: int) -> int:
     return max(0, min(len(ZOOM_LEVELS) - 1, index + (1 if wheel_delta > 0 else -1)))
 
 
+# ---------------------------------------------------------------- free pan (v1.1.1)
+DRAG_THRESHOLD_PX = 4.0                  # a press that moves less than this is a click (select), not a pan
+
+
+@dataclass
+class PanState:
+    """Where the map is centred. `follow` = centred on the player (the default); a drag detaches the view and keeps
+    it on a fixed world point (`center`) until `recenter()`."""
+    follow: bool = True
+    center: tuple[float, float] = (0.0, 0.0)
+
+    def origin(self, player_xy: tuple[float, float]) -> tuple[float, float]:
+        return player_xy if self.follow else self.center
+
+    def recenter(self):
+        self.follow = True
+
+
+def drag_center(view: RadarView, dx_px: float, dy_px: float) -> tuple[float, float]:
+    """New world centre after dragging the map by (dx, dy) widget pixels: the world point that was under the cursor
+    stays under it (so dragging right shows what lies to the left), in north-up and rotating views alike."""
+    return view.to_world(view.cx - dx_px, view.cy - dy_px)
+
+
+def zoom_center(view: RadarView, new_scale: float, sx: float, sy: float) -> tuple[float, float]:
+    """World centre for `new_scale` that keeps the world point under widget pixel (sx, sy) where it is."""
+    wx, wy = view.to_world(sx, sy)
+    at_new = RadarView(view.cx, view.cy, new_scale, (0.0, 0.0), view.yaw, view.rotate)
+    ox, oy = at_new.to_world(sx, sy)                  # offset of that pixel from the centre at the new scale
+    return wx - ox, wy - oy
+
+
+def pan_view(cx: float, cy: float, zoom_index: int, pan: PanState, player: tuple[float, float, float] | None,
+             rotate: bool) -> RadarView:
+    """The view the canvas draws: centred on the player while following, on `pan.center` after a drag."""
+    px, py, yaw = player if player is not None else (0.0, 0.0, 0.0)
+    return RadarView(cx, cy, ZOOM_LEVELS[zoom_index], pan.origin((px, py)), yaw, rotate)
+
+
 def pick(ents: Iterable[RadarEntity], view: RadarView, sx: float, sy: float, radius_px: float = 9.0):
     """Entity drawn closest to the widget point (within `radius_px`), else None."""
     best, best_d = None, radius_px

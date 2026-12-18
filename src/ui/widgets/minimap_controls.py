@@ -1,0 +1,61 @@
+"""Mini-Map overlay controls (v1.1.1): on/off, lock (click-through), opacity, zoom.
+
+The same widget sits on the Radar page and in Settings -> Overlays; both write the GUI-only settings through
+`Controller.save_local_setting` (applied live, never sent to the backend) and follow `settings_changed`, so the two
+copies and the overlay window always agree."""
+from __future__ import annotations
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout, QWidget
+
+from src import overlay_prefs as OP
+from src import radar as R
+from src.i18n import t
+
+KEYS = ("minimap_enabled", "minimap_locked", "minimap_opacity", "minimap_zoom", "minimap_hotkey")
+
+
+class MinimapControls(QWidget):
+    def __init__(self, ctl, parent=None):
+        super().__init__(parent)
+        self.setObjectName("Bare")
+        self.ctl = ctl
+        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
+        self.enabled = QCheckBox(); self.enabled.setToolTip(str(t("minimap.enabled_tip")))
+        self.locked = QCheckBox(str(t("minimap.locked"))); self.locked.setToolTip(str(t("minimap.locked_tip")))
+        lay.addWidget(self.enabled); lay.addWidget(self.locked)
+        self.opacity = QSlider(Qt.Orientation.Horizontal); self.opacity.setRange(25, 100)
+        self.opacity_lbl = QLabel(); self.opacity_lbl.setObjectName("Muted")
+        self.zoom = QSlider(Qt.Orientation.Horizontal); self.zoom.setRange(0, len(R.ZOOM_LEVELS) - 1)
+        self.zoom_lbl = QLabel(); self.zoom_lbl.setObjectName("Muted")
+        for lbl, sl in ((self.opacity_lbl, self.opacity), (self.zoom_lbl, self.zoom)):
+            row = QHBoxLayout(); row.setSpacing(8)
+            lbl.setMinimumWidth(90)
+            row.addWidget(lbl); row.addWidget(sl, 1)
+            lay.addLayout(row)
+        self.enabled.toggled.connect(lambda on: ctl.save_local_setting("minimap_enabled", bool(on)))
+        self.locked.toggled.connect(lambda on: ctl.save_local_setting("minimap_locked", bool(on)))
+        self.opacity.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_opacity", round(v / 100, 2)))
+        self.zoom.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_zoom", int(v)))
+        ctl.settings_changed.connect(lambda ch: self.load() if set(ch) & set(KEYS) else None)
+        self.load()
+
+    def load(self):
+        c = self.ctl
+        widgets = (self.enabled, self.locked, self.opacity, self.zoom)
+        for w in widgets:
+            w.blockSignals(True)
+        try:
+            self.enabled.setChecked(bool(c.setting("minimap_enabled", False)))
+            self.locked.setChecked(bool(c.setting("minimap_locked", True)))
+            op = OP.clamp_opacity(c.setting("minimap_opacity", 0.85))
+            zoom = OP.clamp_zoom(c.setting("minimap_zoom", 3), len(R.ZOOM_LEVELS))
+            self.opacity.setValue(int(round(op * 100)))
+            self.zoom.setValue(zoom)
+        finally:
+            for w in widgets:
+                w.blockSignals(False)
+        self.enabled.setText(str(t("minimap.enabled", hotkey=c.minimap_hotkey())))
+        self.opacity_lbl.setText(str(t("minimap.opacity", n=int(round(op * 100)))))
+        self.zoom_lbl.setText(str(t("minimap.zoom", n=zoom + 1, total=len(R.ZOOM_LEVELS))))
+        self.locked.setEnabled(self.enabled.isChecked())

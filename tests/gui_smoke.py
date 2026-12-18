@@ -77,6 +77,33 @@ def check_backend_events():
     assert bars == 1, f"Sync Bar mounted {bars} times"
 
 
+def check_v111_overlays():
+    """v1.1.1: the Mini-Map exists but stays hidden (default OFF, nothing polled for it); the HUD bar sits at the
+    top-left; the quest text carries the side-quest counters of a world in the bundled catalog."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui.minimap import MinimapOverlay
+    from src.ui.widgets.quest_badge import QuestProgressBadge
+    from src.gui.shell import Hud
+    from src import overlay_prefs as OP
+    to_gui.put(GUICommand(T.QuestProgress, {"ok": True, "zone": "Ahmarra/AH_Z06_ForbiddenCity", "tracked": None,
+                                            "active": [], "names": {"world": "Ahmarra", "zone": None}}))
+    time.sleep(0.6)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        mm = [w for w in ws if isinstance(w, MinimapOverlay)]
+        hud = next(w for w in ws if isinstance(w, Hud))
+        hud.anchor((200, 100, 1600, 900))
+        badge = next(w for w in ws if isinstance(w, QuestProgressBadge))
+        return (len(mm), mm[0].isVisible() if mm else None, "minimap" in mm[0].feed.users if mm else None,
+                (hud.x(), hud.y()), badge.overlay_text())
+    n, visible, polled, pos, text = on_gui(probe)
+    assert n == 1 and visible is False and polled is False, f"Mini-Map: {n} windows, visible={visible}, polled={polled}"
+    assert pos == (200 + OP.HUD_DEFAULT_OFFSET[0], 100 + OP.HUD_DEFAULT_OFFSET[1]), f"HUD not top-left: {pos}"
+    assert text == "Ahmarra ?/24  ·  Forbidden City ?/2", text
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -229,6 +256,7 @@ def driver():
         time.sleep(0.6)
         assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
+        check_v111_overlays()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -237,7 +265,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.0", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.1", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

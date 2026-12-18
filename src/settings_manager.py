@@ -65,6 +65,16 @@ DEFAULT_SETTINGS = {
     "show_keybinds": True,
     "presets_custom": {},            # Controls -> Presets: user presets {name: {"toggles": {...}, "targets": {...}}}
     "hud_enabled": True,
+    # v1.1.1 overlays (GUI-only: saved with save_local_setting, never sent to the backend)
+    "hud_show_quests": True,         # `<World> d/t · <Zone> d/t` side-quest counters in the HUD / top bar
+    "hud_locked": True,              # click-through; unlocked = draggable
+    "hud_offset": [12, 8],           # px from the game window's TOP-LEFT corner (left aligned, clear of the caption buttons)
+    "minimap_enabled": False,        # Mini-Map 2D overlay: off on first start
+    "minimap_locked": True,          # locked = click-through (clicks reach Wizard101)
+    "minimap_opacity": 0.85,
+    "minimap_zoom": 3,               # index into radar.ZOOM_LEVELS
+    "minimap_geometry": None,        # [x, y, w, h] once moved / resized; None = top-right of the game window
+    "minimap_hotkey": "Alt+M",
     "active_profile": "Questing",
     "extra_script_dirs": [],
     # Verify/patch game files (via the bundled wizpatch binary) before launching.

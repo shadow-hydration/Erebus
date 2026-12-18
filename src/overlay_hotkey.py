@@ -86,20 +86,27 @@ def _spec_sig(spec: str) -> tuple[frozenset, str]:
     return frozenset(mods), kc
 
 
-def find_conflict(spec: str, hotkeys: dict | None) -> str | None:
-    """Action id (or reserved label) already using this combination, else None."""
+def find_conflict(spec: str, hotkeys: dict | None, reserved: dict | None = None) -> str | None:
+    """Action id (or reserved label) already using this combination, else None. `reserved` = {spec: label} of the
+    other global keys (window key <-> Mini-Map key)."""
     sig = _spec_sig(spec)
     for aid, b in (hotkeys or {}).items():
         if b and _binding_sig(b) == sig:
             return aid
     canon = normalize(spec)
+    for other, label in (reserved or {}).items():
+        try:
+            if other and normalize(other) == canon:
+                return label
+        except HotkeyError:
+            continue
     return FIXED_RESERVED.get(canon)
 
 
-def validate(spec: str, hotkeys: dict | None) -> str:
+def validate(spec: str, hotkeys: dict | None, reserved: dict | None = None) -> str:
     """Canonical spec, or raises HotkeyError (empty / invalid / needs_modifier / conflict)."""
     canon = normalize(spec)
-    other = find_conflict(canon, hotkeys)
+    other = find_conflict(canon, hotkeys, reserved)
     if other:
         raise HotkeyError("conflict", other)
     return canon
@@ -116,18 +123,20 @@ def conflicts_with_action_binding(overlay_spec: str, key: str | None, mods: list
 
 
 SLOT = "overlay"
+MINIMAP_SLOT = "minimap"
+MINIMAP_DEFAULT = "Alt+M"        # free in the default action bindings, the window key and the Ctrl+Alt+1-3 profiles
 
 
-def apply(native, spec: str | None, cb, logger=None) -> bool:
-    """(Re)register the show/hide hotkey on a GlobalHotkeys-like `native`. The slot swap releases the previous
-    key first, so repeated calls never stack callbacks; on failure the previous key stays active."""
+def apply(native, spec: str | None, cb, logger=None, *, slot: str = SLOT, default: str = DEFAULT) -> bool:
+    """(Re)register a global hotkey slot (window key, Mini-Map key) on a GlobalHotkeys-like `native`. The slot swap
+    releases the previous key first, so repeated calls never stack callbacks; on failure the previous key stays."""
     try:
-        canon = normalize(spec or DEFAULT)
-        ok = bool(native.register(canon, cb, slot=SLOT))
+        canon = normalize(spec or default)
+        ok = bool(native.register(canon, cb, slot=slot))
         if not ok and logger:
-            logger.warning(f"overlay hotkey '{canon}' is already in use by another application")
+            logger.warning(f"{slot} hotkey '{canon}' is already in use by another application")
         return ok
     except ValueError as e:
         if logger:
-            logger.warning(f"overlay hotkey ignored: {e}")
+            logger.warning(f"{slot} hotkey ignored: {e}")
         return False

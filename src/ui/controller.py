@@ -172,7 +172,7 @@ class Controller(QObject):
         Returns (ok, error_code, detail); error_code in empty / invalid / needs_modifier / conflict."""
         from src import overlay_hotkey as ov
         try:
-            canon = ov.validate(spec, self.hotkey_bindings())
+            canon = ov.validate(spec, self.hotkey_bindings(), {self.minimap_hotkey(): "minimap"})
         except ov.HotkeyError as e:
             return False, e.code, e.detail
         if canon != self.overlay_hotkey():
@@ -186,8 +186,32 @@ class Controller(QObject):
         return ov.DEFAULT
 
     def overlay_conflict(self, key, mods) -> bool:
+        """True if binding an action to (key, mods) would collide with the window key or the Mini-Map key."""
         from src import overlay_hotkey as ov
-        return ov.conflicts_with_action_binding(self.overlay_hotkey(), key, mods)
+        return (ov.conflicts_with_action_binding(self.overlay_hotkey(), key, mods)
+                or ov.conflicts_with_action_binding(self.minimap_hotkey(), key, mods))
+
+    # ---- Mini-Map overlay key (v1.1.1): GUI-only setting `minimap_hotkey`, default Alt+M ----
+    def minimap_hotkey(self) -> str:
+        from src import overlay_hotkey as ov
+        try:
+            return ov.normalize(self.setting("minimap_hotkey", ov.MINIMAP_DEFAULT) or ov.MINIMAP_DEFAULT)
+        except ValueError:
+            return ov.MINIMAP_DEFAULT
+
+    def set_minimap_hotkey(self, spec: str) -> tuple[bool, str, str]:
+        from src import overlay_hotkey as ov
+        try:
+            canon = ov.validate(spec, self.hotkey_bindings(), {self.overlay_hotkey(): "overlay"})
+        except ov.HotkeyError as e:
+            return False, e.code, e.detail
+        if canon != self.minimap_hotkey() or self.setting("minimap_hotkey") != canon:
+            self.save_local_setting("minimap_hotkey", canon)
+        return True, "", canon
+
+    def reset_minimap_hotkey(self) -> str:
+        from src import overlay_hotkey as ov
+        return self.set_minimap_hotkey(ov.MINIMAP_DEFAULT)[2] or ov.MINIMAP_DEFAULT
 
     def trigger(self, action_id: str): ...
     def action_name(self, action_id: str) -> str: return action_id
@@ -249,6 +273,14 @@ class Controller(QObject):
     def request_quest_progress(self): ...                              # -> quest_progress_changed
     def request_zone_pois(self): ...                                   # -> zone_pois_changed
     def request_radar(self, full: bool = True): ...                    # -> radar_changed
+
+    def radar_feed(self):
+        """The shared radar poller (Radar page + Mini-Map overlay): created on first use, one per controller."""
+        if getattr(self, "_radar_feed", None) is None:
+            from src.ui.radar_feed import RadarFeed
+            self._radar_feed = RadarFeed(self)
+        return self._radar_feed
+
     def radar_teleport(self, entity: dict): ...                        # -> radar_action
     def radar_freecam(self, entity: dict): ...                         # -> radar_action
     def sync_action(self, action: str, **opts): ...                    # -> sync_status

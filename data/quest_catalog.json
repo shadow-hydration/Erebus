@@ -1,0 +1,4050 @@
+{
+ "client": "Wizard_1_620_0_Live",
+ "doc": "Side quests per world, from the game's 'Finish all <World> side quests' badge templates (Root.wad Badges/**). total = badge requirement slots (an OR group counts once). zones = slots whose quest zone code maps to exactly one zone folder. Main-story quests are not listed in the client files and are not included. Completed quests are not stored by the client, so the app shows them as '?'. Regenerate with tools/build_quest_catalog.py.",
+ "version": 1,
+ "worlds": {
+  "AH": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllAhmarraSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "AH-BALE-EXPLORE-001",
+     "title": "QuestTitle_1ABD35",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BALE-EXPLORE-002",
+     "title": "QuestTitle_1ABD36",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BALE-SIDE-001",
+     "title": "QuestTitle_1ABD37",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BALE-SIDE-002",
+     "title": "QuestTitle_1ABD38",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BALE-SIDE-003",
+     "title": "QuestTitle_1ABD39",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BALE-SIDE-004",
+     "title": "QuestTitle_1ABD3A",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AH-WEST-SIDE-001",
+     "title": "QuestTitle_1ABD3B",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AH-FLOOD-SIDE-001",
+     "title": "QuestTitle_1ABD3D",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "AH-FLOOD-SIDE-002",
+     "title": "QuestTitle_1ABD3E",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "AH-STORM-SIDE-001",
+     "title": "QuestTitle_1ABD3F",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AH-PRIM-SIDE-001",
+     "title": "QuestTitle_1ABD40",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AH-PRIM-SIDE-002",
+     "title": "QuestTitle_1ABD41",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AH-FORB-SIDE-001",
+     "title": "QuestTitle_1AC02E",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "AH-FORB-SIDE-002",
+     "title": "QuestTitle_1AC02F",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "AH-YELLOW-SIDE-001",
+     "title": "QuestTitle_1AC030",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "entry": "AH-YELLOW-SIDE-002",
+     "title": "QuestTitle_1AC031",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BLUE-SIDE-001",
+     "title": "QuestTitle_1AC033",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BLUE-SIDE-002",
+     "title": "QuestTitle_1AC034",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "AH-BLUE-SIDE-003",
+     "title": "QuestTitle_1AC035",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "AH-WHITE-SIDE-001",
+     "title": "QuestTitle_1AC036",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "AH-EAST-SIDE-001",
+     "title": "QuestTitle_1ABD42",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "AH-DARK-SIDE-001",
+     "title": "QuestTitle_1ABD43",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "AH-DARK-SIDE-002",
+     "title": "QuestTitle_1ABD44",
+     "zone": "Z10"
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-BALANCE-190",
+     "title": "QuestTitle_1ABD4C",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-DEATH-190",
+     "title": "QuestTitle_1ABD4B",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-FIRE-190",
+     "title": "QuestTitle_1ABD46",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-ICE-190",
+     "title": "QuestTitle_1ABD47",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-LIFE-190",
+     "title": "QuestTitle_1ABD49",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-MYTH-190",
+     "title": "QuestTitle_1ABD4A",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AH-SPELL-STORM-190",
+     "title": "QuestTitle_1ABD48",
+     "zone": null
+    }
+   ],
+   "total": 24,
+   "unmapped": {
+    "SPELL": 1
+   },
+   "world_dir": "Ahmarra",
+   "zones": {
+    "Z00": {
+     "codes": [
+      "BALE"
+     ],
+     "dir": "AH_Z00_BaleFlotilla",
+     "total": 6
+    },
+    "Z01": {
+     "codes": [
+      "WEST"
+     ],
+     "dir": "AH_Z01_WesternSea",
+     "total": 1
+    },
+    "Z02": {
+     "codes": [
+      "FLOOD"
+     ],
+     "dir": "AH_Z02_FloodedCity",
+     "total": 2
+    },
+    "Z03": {
+     "codes": [
+      "STORM"
+     ],
+     "dir": "AH_Z03_IslandOfTheStorm",
+     "total": 1
+    },
+    "Z04": {
+     "codes": [
+      "PRIM"
+     ],
+     "dir": "AH_Z04_PrimalArchipelago",
+     "total": 2
+    },
+    "Z05": {
+     "codes": [
+      "EAST"
+     ],
+     "dir": "AH_Z05_EasternSea",
+     "total": 1
+    },
+    "Z06": {
+     "codes": [
+      "FORB"
+     ],
+     "dir": "AH_Z06_ForbiddenCity",
+     "total": 2
+    },
+    "Z07": {
+     "codes": [
+      "BLUE"
+     ],
+     "dir": "AH_Z07_AkashicCityB",
+     "total": 3
+    },
+    "Z08": {
+     "codes": [
+      "YELLOW"
+     ],
+     "dir": "AH_Z08_AkashicCityY",
+     "total": 2
+    },
+    "Z09": {
+     "codes": [
+      "WHITE"
+     ],
+     "dir": "AH_Z09_AkashicCityW",
+     "total": 1
+    },
+    "Z10": {
+     "codes": [
+      "DARK"
+     ],
+     "dir": "AH_Z10_DarkWaterTrench",
+     "total": 2
+    }
+   }
+  },
+  "AV": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllAvalonSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "AV-TRAIN-C01-003",
+     "title": "QuestTitle_00000845",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AV-Explorer-C01-001",
+     "title": "QuestTitle_96AE9",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AV-ABBEY-C13-002",
+     "title": "QuestTitle_96B64",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AV-ABBEY-C08-001",
+     "title": "QuestTitle_96AED",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AV-SPELL-C02-001",
+     "title": "QuestTitle_00000821",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AV-ABBEY-C12-001",
+     "title": "QuestTitle_00000806",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AV-CAER-C10-001",
+     "title": "QuestTitle_83532",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AV-CAER-C11-003",
+     "title": "QuestTitle_00000824",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AV-WILD-C15-001",
+     "title": "QuestTitle_00000813",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AV-WILD-C16-001",
+     "title": "QuestTitle_72D42",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AV-ABBEY-C09-002",
+     "title": "QuestTitle_00000801",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AV-CAER-C12-003",
+     "title": "QuestTitle_8354A",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AV-WILD-C17-001",
+     "title": "QuestTitle_72D45",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AV-HIGH-C04-001",
+     "title": "QuestTitle_96B50",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "AV-DARA-C09-001",
+     "title": "QuestTitle_00000818",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "AV-CALI-C12-001",
+     "title": "QuestTitle_96B23",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AV-CALI-C11-002",
+     "title": "QuestTitle_00000808",
+     "zone": null
+    }
+   ],
+   "total": 17,
+   "unmapped": {
+    "CALI": 2,
+    "EXPLORER": 1,
+    "SPELL": 1,
+    "TRAIN": 1
+   },
+   "world_dir": "Avalon",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "ABBEY"
+     ],
+     "dir": "AV_Z01_AbbeyRoad",
+     "total": 4
+    },
+    "Z02": {
+     "codes": [
+      "HIGH"
+     ],
+     "dir": "AV_Z02_HighRoad",
+     "total": 1
+    },
+    "Z03": {
+     "codes": [
+      "CAER"
+     ],
+     "dir": "AV_Z03_CaerLyon",
+     "total": 3
+    },
+    "Z04": {
+     "codes": [
+      "WILD"
+     ],
+     "dir": "AV_Z04_TheWild",
+     "total": 3
+    },
+    "Z06": {
+     "codes": [
+      "DARA"
+     ],
+     "dir": "AV_Z06_DunDara",
+     "total": 1
+    }
+   }
+  },
+  "AZ": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllAztecaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "AZ-Explorer-C01-001",
+     "title": "QuestTitle_9D0DD",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AZ-CENO-C05-001",
+     "title": "QuestTitle_B0CE8",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C19-001",
+     "title": "QuestTitle_9D138",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C23-001",
+     "title": "QuestTitle_9D144",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-THREE-C15-001",
+     "title": "QuestTitle_00001049",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C17-002",
+     "title": "QuestTitle_9D148",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C26-002",
+     "title": "QuestTitle_00001058",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-SPELL-C02-001",
+     "title": "QuestTitle_00001047",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C18-001",
+     "title": "QuestTitle_9D133",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-SPELL-C03-001",
+     "title": "QuestTitle_00001048",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AZ-MANG-C06-001",
+     "title": "QuestTitle_00001041",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-MANG-C07-002",
+     "title": "QuestTitle_00001045",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-MANG-C08-002",
+     "title": "QuestTitle_00001027",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-MANG-C08-001",
+     "title": "QuestTitle_00001028",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-SWAMP-C14-001",
+     "title": "QuestTitle_00001026",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-SWAMP-C12-001",
+     "title": "QuestTitle_00001025",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C24-001",
+     "title": "QuestTitle_9D145",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZULT-C05-001",
+     "title": "QuestTitle_A8433",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-CLOUD-C12-001",
+     "title": "QuestTitle_B0CEA",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ALTO-C11-001",
+     "title": "QuestTitle_00000983",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C25-001",
+     "title": "QuestTitle_9D146",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-SPELL-C04-001",
+     "title": "QuestTitle_00001050",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C20-001",
+     "title": "QuestTitle_9D140",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-THREE-C13-001",
+     "title": "QuestTitle_9D127",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-PITCH-C08-001",
+     "title": "QuestTitle_72E85",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-ZOCA-C22-002",
+     "title": "QuestTitle_9D143",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "AZ-TWIN-C09-003",
+     "title": "QuestTitle_00001053",
+     "zone": "Z11"
+    }
+   ],
+   "total": 27,
+   "unmapped": {
+    "EXPLORER": 1,
+    "SPELL": 3
+   },
+   "world_dir": "Azteca",
+   "zones": {
+    "Z00": {
+     "codes": [
+      "ZOCA"
+     ],
+     "dir": "AZ_Z00_Zocalo",
+     "total": 9
+    },
+    "Z01": {
+     "codes": [
+      "THREE"
+     ],
+     "dir": "AZ_Z01_ThreePoints",
+     "total": 2
+    },
+    "Z02": {
+     "codes": [
+      "CENO"
+     ],
+     "dir": "AZ_Z02_Cenote",
+     "total": 1
+    },
+    "Z03": {
+     "codes": [
+      "MANG"
+     ],
+     "dir": "AZ_Z03_MangroveMarsh",
+     "total": 4
+    },
+    "Z04": {
+     "codes": [
+      "SWAMP"
+     ],
+     "dir": "AZ_Z04_SaltmeadowSwamp",
+     "total": 2
+    },
+    "Z05": {
+     "codes": [
+      "ZULT"
+     ],
+     "dir": "AZ_Z05_ZultunDock",
+     "total": 1
+    },
+    "Z06": {
+     "codes": [
+      "CLOUD"
+     ],
+     "dir": "AZ_Z06_CloudburstIsland",
+     "total": 1
+    },
+    "Z08": {
+     "codes": [
+      "PITCH"
+     ],
+     "dir": "AZ_Z08_PitchBlackLake",
+     "total": 1
+    },
+    "Z09": {
+     "codes": [
+      "ALTO"
+     ],
+     "dir": "AZ_Z09_AltoAlto",
+     "total": 1
+    },
+    "Z11": {
+     "codes": [
+      "TWIN"
+     ],
+     "dir": "AZ_Z11_TwinGiants",
+     "total": 1
+    }
+   }
+  },
+  "CL": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllCelestiaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "CL-Explorer-C01-001",
+     "title": "QuestTitle_3772E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-MAIN-C02-001",
+     "title": "QuestTitle_4BF30",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-INFO-C01-001",
+     "title": "QuestTitle_00000235",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-TRAIN-C01-001",
+     "title": "QuestTitle_00000221",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-TRAIN-C01-002",
+     "title": "QuestTitle_00000224",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-TRAIN-C01-003",
+     "title": "QuestTitle_00000225",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-CAMP-C03-001",
+     "title": "QuestTitle_371B3",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "CL-CAMP-C03-003",
+     "title": "QuestTitle_00000104",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "CL-CAMP-C02-001",
+     "title": "QuestTitle_00000096",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "CL-CAMP-C05-001",
+     "title": "QuestTitle_00000247",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "CL-REALM-C03-002",
+     "title": "QuestTitle_00000223",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "CL-DIST-C05-002",
+     "title": "QuestTitle_3D8D1",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "CL-DIST-C06-001",
+     "title": "QuestTitle_4C712",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "CL-DIST-C07-001",
+     "title": "QuestTitle_00000244",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "CL-DIST-C04-003",
+     "title": "QuestTitle_00000158",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "CL-DIST-C03-002",
+     "title": "QuestTitle_00000155",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "CL-LAND-C09-001",
+     "title": "QuestTitle_44E05",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "CL-LAND-C06-001",
+     "title": "QuestTitle_44DE5",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "CL-LAND-C04-004",
+     "title": "QuestTitle_00000065",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "CL-LAND-C08-001",
+     "title": "QuestTitle_44E04",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "CL-RIVEN-C04-001",
+     "title": "QuestTitle_00000168",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-RIVEN-C07-001",
+     "title": "QuestTitle_00000248",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-RIVEN-C05-002",
+     "title": "QuestTitle_371ED",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-RIVEN-C06-003",
+     "title": "QuestTitle_37232",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-STORM-C02-002",
+     "title": "QuestTitle_371EF",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-MOON-C02-001",
+     "title": "QuestTitle_3780E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-SCI-C03-004",
+     "title": "QuestTitle_00000124",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "CL-CRAB-C07-003",
+     "title": "QuestTitle_00000170",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-CRAB-C06-002",
+     "title": "QuestTitle_00000144",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "CL-SUN-C02-001",
+     "title": "QuestTitle_4EE33",
+     "zone": "Z11"
+    },
+    {
+     "alt": false,
+     "entry": "CL-SUN-C03-001",
+     "title": "QuestTitle_4EE34",
+     "zone": "Z11"
+    }
+   ],
+   "total": 31,
+   "unmapped": {
+    "CRAB": 2,
+    "EXPLORER": 1,
+    "INFO": 1,
+    "MAIN": 1,
+    "MOON": 1,
+    "RIVEN": 4,
+    "STORM": 1,
+    "TRAIN": 3
+   },
+   "world_dir": "Celestia",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "CAMP"
+     ],
+     "dir": "CL_Z01_Survey_Camp",
+     "total": 4
+    },
+    "Z02": {
+     "codes": [
+      "REALM"
+     ],
+     "dir": "CL_Z02_Crab_Realm",
+     "total": 1
+    },
+    "Z03": {
+     "codes": [
+      "DIST"
+     ],
+     "dir": "CL_Z03_District_Of_The_Stars",
+     "total": 5
+    },
+    "Z05": {
+     "codes": [
+      "LAND"
+     ],
+     "dir": "CL_Z05_The_Floating_Land",
+     "total": 4
+    },
+    "Z09": {
+     "codes": [
+      "SCI"
+     ],
+     "dir": "CL_Z09_Science_Center",
+     "total": 1
+    },
+    "Z11": {
+     "codes": [
+      "SUN"
+     ],
+     "dir": "CL_Z11_Temple_Of_The_Sun",
+     "total": 2
+    }
+   }
+  },
+  "DM": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllDarkmoorSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "DM-OUT-EXPLORE-001",
+     "title": "QuestTitle_00002217",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "DM-OUT-EXPLORE-002",
+     "title": "QuestTitle_00002206",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-003",
+     "title": "QuestTitle_00002184",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-004",
+     "title": "QuestTitle_00002188",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-009",
+     "title": "QuestTitle_00002209",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-MORT-SIDE-002",
+     "title": "QuestTitle_1A0104",
+     "zone": "Z02"
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-BALANCE-180",
+     "title": "QuestTitle_00002218",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-DEATH-180",
+     "title": "QuestTitle_00002215",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-FIRE-180",
+     "title": "QuestTitle_00002216",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-ICE-180",
+     "title": "QuestTitle_00002211",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-LIFE-180",
+     "title": "QuestTitle_00002189",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-MYTH-180",
+     "title": "QuestTitle_00002220",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "DM-SPELL-STORM-180",
+     "title": "QuestTitle_00002219",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-006",
+     "title": "QuestTitle_00002202",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-007",
+     "title": "QuestTitle_00002203",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-GRAVE-SIDE-008",
+     "title": "QuestTitle_00002204",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "DM-MORT-SIDE-003",
+     "title": "QuestTitle_00002194",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "DM-HOWL-SIDE-001",
+     "title": "QuestTitle_18C968",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "DM-HOWL-SIDE-003",
+     "title": "QuestTitle_00002186",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "DM-OUT-SIDE-001",
+     "title": "QuestTitle_00002151",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "DM-OUT-SIDE-002",
+     "title": "QuestTitle_00002212",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "DM-OUT-SIDE-003",
+     "title": "QuestTitle_00002213",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "DM-BLACK-SIDE-001",
+     "title": "QuestTitle_00002207",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "DM-CAST-SIDE-001",
+     "title": "QuestTitle_00002153",
+     "zone": null
+    }
+   ],
+   "total": 18,
+   "unmapped": {
+    "CAST": 1,
+    "SPELL": 1
+   },
+   "world_dir": "Darkmoor",
+   "zones": {
+    "Z00": {
+     "codes": [
+      "OUT"
+     ],
+     "dir": "DM_Z00_OutsidersCamp",
+     "total": 5
+    },
+    "Z01": {
+     "codes": [
+      "GRAVE"
+     ],
+     "dir": "DM_Z01_Graveholm",
+     "total": 6
+    },
+    "Z02": {
+     "codes": [
+      "MORT"
+     ],
+     "dir": "DM_Z02_MortalPlain",
+     "total": 2
+    },
+    "Z03": {
+     "codes": [
+      "HOWL"
+     ],
+     "dir": "DM_Z03_HowlingLands",
+     "total": 2
+    },
+    "Z04": {
+     "codes": [
+      "BLACK"
+     ],
+     "dir": "DM_Z04_BlackLagoon",
+     "total": 1
+    }
+   }
+  },
+  "DS": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllDragonspyreSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "Explorer-001-4",
+     "title": "QuestTitle_23BC5",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-LIB-C03-001",
+     "title": "QuestTitle_2ABEE",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-LORE-C01-001",
+     "title": "QuestTitle_C932A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-LIB1-C03-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-LIB2-C01-004",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-LIB3-C03-006",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-NEC1-C03-004",
+     "title": "QuestTitle_1ED51",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-NEC2-C02-002",
+     "title": "QuestTitle_1ED45",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-ACAD1-C03-004",
+     "title": "QuestTitle_FE94",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-ACAD1-C05-005",
+     "title": "QuestTitle_1ED9F",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-ACAD2-C02-004",
+     "title": "QuestTitle_1EDAF",
+     "zone": null
+    }
+   ],
+   "total": 11,
+   "unmapped": {
+    "001": 1,
+    "ACAD1": 2,
+    "ACAD2": 1,
+    "LIB": 1,
+    "LIB1": 1,
+    "LIB2": 1,
+    "LIB3": 1,
+    "LORE": 1,
+    "NEC1": 1,
+    "NEC2": 1
+   },
+   "world_dir": "DragonSpire",
+   "zones": {}
+  },
+  "EM": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllEmpyreaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "EM-AERI-J-SIDE-004",
+     "title": "QuestTitle_155388",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-J-SIDE-013",
+     "title": "QuestTitle_155391",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-J-SIDE-014",
+     "title": "QuestTitle_00001642",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-S-SIDE-002",
+     "title": "QuestTitle_155367",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-S-SIDE-007",
+     "title": "QuestTitle_15538B",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-S-SIDE-011",
+     "title": "QuestTitle_15538F",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-S-SIDE-012",
+     "title": "QuestTitle_155390",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-INNER-SIDE-002",
+     "title": "QuestTitle_15903B",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "EM-INNER-SIDE-003",
+     "title": "QuestTitle_159003",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "EM-OUTER-SIDE-001",
+     "title": "QuestTitle_153BA1",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "EM-OUTER-SIDE-003",
+     "title": "QuestTitle_153BA6",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "EM-OUTER-SIDE-005",
+     "title": "QuestTitle_153BAD",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-005",
+     "title": "QuestTitle_00001673",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-008",
+     "title": "QuestTitle_1323F8",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-010",
+     "title": "QuestTitle_1323FC",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-012",
+     "title": "QuestTitle_1323FF",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-EXPLORER-001",
+     "title": "QuestTitle_1553B1",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-EXPLORER-002",
+     "title": "QuestTitle_1553B4",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERI-S-SIDE-013",
+     "title": "QuestTitle_00001708",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-013",
+     "title": "QuestTitle_00001710",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-ZANA-SIDE-011",
+     "title": "QuestTitle_00001666",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-001",
+     "title": "QuestTitle_00001703",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-002",
+     "title": "QuestTitle_1615CC",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-006",
+     "title": "QuestTitle_1615DB",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-008",
+     "title": "QuestTitle_1615E5",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-009",
+     "title": "QuestTitle_1615EA",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-AERO-SIDE-011",
+     "title": "QuestTitle_1615EC",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "EM-SAMS-SIDE-001",
+     "title": "QuestTitle_1624E5",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "entry": "EM-SAMS-SIDE-002",
+     "title": "QuestTitle_00001713",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "entry": "EM-SAMS-SIDE-003",
+     "title": "QuestTitle_1624EA",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "entry": "EM-SAMS-SIDE-004",
+     "title": "QuestTitle_1624ED",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "entry": "EM-SAMS-SIDE-005",
+     "title": "QuestTitle_1624F3",
+     "zone": "Z13"
+    },
+    {
+     "alt": false,
+     "entry": "EM-NIMB-SIDE-002",
+     "title": "QuestTitle_1590F0",
+     "zone": null
+    }
+   ],
+   "total": 33,
+   "unmapped": {
+    "AERO": 6,
+    "EXPLORER": 2,
+    "NIMB": 1
+   },
+   "world_dir": "Empyrea",
+   "zones": {
+    "Z00": {
+     "codes": [
+      "AERI"
+     ],
+     "dir": "EM_Z00_Aeriel_HUB",
+     "total": 8
+    },
+    "Z02": {
+     "codes": [
+      "ZANA"
+     ],
+     "dir": "EM_Z02_Zanadu",
+     "total": 6
+    },
+    "Z03": {
+     "codes": [
+      "OUTER"
+     ],
+     "dir": "EM_Z03_OuterAthanor",
+     "total": 3
+    },
+    "Z04": {
+     "codes": [
+      "INNER"
+     ],
+     "dir": "EM_Z04_InnerAthanor",
+     "total": 2
+    },
+    "Z13": {
+     "codes": [
+      "SAMS"
+     ],
+     "dir": "EM_Z13_SamsaraDestroyed",
+     "total": 5
+    }
+   }
+  },
+  "GH": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllGH2SideQuests",
+    "FinishAllGHSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "GH-Explorer-C03-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-Explorer-C04-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-FJORD-C07-001",
+     "title": "QuestTitle_00000376",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-FJORD-C06-001",
+     "title": "QuestTitle_00000374",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-FJORD-C08-001",
+     "title": "QuestTitle_00000377",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-AUS-C06-001",
+     "title": "QuestTitle_63E48",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-AUS-C03-001",
+     "title": "QuestTitle_63E46",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-AUS-C05-003",
+     "title": "QuestTitle_63E4E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-AUS-C04-001",
+     "title": "QuestTitle_00000463",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-FJORD-C09-002",
+     "title": "QuestTitle_5772E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-VES-C06-001",
+     "title": "QuestTitle_00000383",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-VES-C05-001",
+     "title": "QuestTitle_00000382",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-VES-C07-001",
+     "title": "QuestTitle_538F4",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-VES-C04-005",
+     "title": "QuestTitle_00000381",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-SUD-C06-001",
+     "title": "QuestTitle_63E56",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-SUD-C05-001",
+     "title": "QuestTitle_63E55",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-SUD-C04-001",
+     "title": "QuestTitle_63E54",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-NOR-C06-001",
+     "title": "QuestTitle_57756",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-NOR-C04-002",
+     "title": "QuestTitle_00000386",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-NOR-C05-003",
+     "title": "QuestTitle_57753",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-Explorer-C01-001",
+     "title": "QuestTitle_282B2",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-MAIN-C03-001",
+     "title": "QuestTitle_282AB",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "GH-HUB-C01-002",
+     "title": "QuestTitle_00000004",
+     "zone": "GH_MainHub"
+    },
+    {
+     "alt": false,
+     "entry": "GH-HERO-C04-004",
+     "title": "",
+     "zone": "GH_Hero"
+    },
+    {
+     "alt": false,
+     "entry": "GH-HERO-C02-001",
+     "title": "QuestTitle_2A426",
+     "zone": "GH_Hero"
+    },
+    {
+     "alt": false,
+     "entry": "GH-CLAW-C03-001",
+     "title": "QuestTitle_282F4",
+     "zone": "GH_RedClaw"
+    },
+    {
+     "alt": false,
+     "entry": "GH-WOLF-C03-001",
+     "title": "QuestTitle_14460",
+     "zone": "GH_Wolf"
+    }
+   ],
+   "total": 27,
+   "unmapped": {
+    "AUS": 4,
+    "EXPLORER": 3,
+    "FJORD": 4,
+    "MAIN": 1,
+    "NOR": 3,
+    "SUD": 3,
+    "VES": 4
+   },
+   "world_dir": "Grizzleheim",
+   "zones": {
+    "GH_Hero": {
+     "codes": [
+      "HERO"
+     ],
+     "dir": "GH_Hero",
+     "total": 2
+    },
+    "GH_MainHub": {
+     "codes": [
+      "HUB"
+     ],
+     "dir": "GH_MainHub",
+     "total": 1
+    },
+    "GH_RedClaw": {
+     "codes": [
+      "CLAW"
+     ],
+     "dir": "GH_RedClaw",
+     "total": 1
+    },
+    "GH_Wolf": {
+     "codes": [
+      "WOLF"
+     ],
+     "dir": "GH_Wolf",
+     "total": 1
+    }
+   }
+  },
+  "KM": {
+   "ambiguous": false,
+   "badges": [
+    "FinishKMSideline"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "KM-KCITY-SIDE-001",
+     "title": "QuestTitle_170A98",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KM-KCITY-SIDE-002",
+     "title": "QuestTitle_00001751",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KM-KCITY-SIDE-003",
+     "title": "QuestTitle_170A9B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KM-GUM-SIDE-001",
+     "title": "QuestTitle_00001763",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "KM-SWEET-SIDE-001",
+     "title": "QuestTitle_16B5A1",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KM-SWEET-SIDE-002",
+     "title": "QuestTitle_00001800",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KM-SWEET-SIDE-003",
+     "title": "QuestTitle_16B5AF",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KM-NIBB-SIDE-001",
+     "title": "QuestTitle_00001780",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KM-NIBB-SIDE-002",
+     "title": "QuestTitle_00001782",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KM-NIBB-SIDE-003",
+     "title": "QuestTitle_00001783",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KM-NIBB-SIDE-004",
+     "title": "QuestTitle_16FCD8",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KM-NIBB-SIDE-005",
+     "title": "QuestTitle_00001785",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KM-MINE-SIDE-001",
+     "title": "QuestTitle_00001808",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "KM-GUTEN-SIDE-001",
+     "title": "QuestTitle_16B5B5",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "KM-GUTEN-SIDE-002",
+     "title": "QuestTitle_00001802",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "KM-FARM-SIDE-001",
+     "title": "QuestTitle_1716EE",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "KM-FARM-SIDE-002",
+     "title": "QuestTitle_1716EF",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "KM-FARM-SIDE-003",
+     "title": "QuestTitle_00001809",
+     "zone": "Z09"
+    },
+    {
+     "alt": false,
+     "entry": "KM-KCITY-EXPLORE-001",
+     "title": "QuestTitle_170A94",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KM-KCITY-EXPLORE-002",
+     "title": "QuestTitle_170A97",
+     "zone": null
+    }
+   ],
+   "total": 20,
+   "unmapped": {
+    "KCITY": 5
+   },
+   "world_dir": "Karamelle",
+   "zones": {
+    "Z03": {
+     "codes": [
+      "GUM"
+     ],
+     "dir": "KM_Z03_GumdropForest",
+     "total": 1
+    },
+    "Z04": {
+     "codes": [
+      "SWEET"
+     ],
+     "dir": "KM_Z04_Sweetzburg",
+     "total": 3
+    },
+    "Z05": {
+     "codes": [
+      "NIBB"
+     ],
+     "dir": "KM_Z05_Nibbleheim",
+     "total": 5
+    },
+    "Z06": {
+     "codes": [
+      "MINE"
+     ],
+     "dir": "KM_Z06_Mines",
+     "total": 1
+    },
+    "Z07": {
+     "codes": [
+      "GUTEN"
+     ],
+     "dir": "KM_Z07_Gutenstadt",
+     "total": 2
+    },
+    "Z09": {
+     "codes": [
+      "FARM"
+     ],
+     "dir": "KM_Z09_CandyCornFarm",
+     "total": 3
+    }
+   }
+  },
+  "KR": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllKhrysalisSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "KR-BAST-C17-002",
+     "title": "QuestTitle_130F00",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-BAST-C15-002",
+     "title": "QuestTitle_130EFA",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-WISH-C01-001",
+     "title": "QuestTitle_12D177",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-BAST-C16-001",
+     "title": "QuestTitle_00001259",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-EXPLORER-C01-001",
+     "title": "QuestTitle_00001260",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-Explorer-C02-001",
+     "title": "QuestTitle_130F20",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-MARK-C04-001",
+     "title": "QuestTitle_130F09",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "KR-MARK-C05-001",
+     "title": "QuestTitle_130F0C",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "KR-MOON-C21-001",
+     "title": "QuestTitle_129296",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "KR-BAST-C18-001",
+     "title": "QuestTitle_130F05",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-MARK-C06-001",
+     "title": "QuestTitle_130F0F",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "KR-LAST-C18-001",
+     "title": "QuestTitle_12F3CB",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "KR-LAST-C16-001",
+     "title": "QuestTitle_12F3C7",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "KR-LAST-C17-001",
+     "title": "QuestTitle_12F3C8",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "KR-GORG-C19-001",
+     "title": "QuestTitle_00001270",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KR-GORG-C20-001",
+     "title": "QuestTitle_12D13F",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KR-MOON-C22-001",
+     "title": "QuestTitle_129299",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "KR-MARK-C07-001",
+     "title": "QuestTitle_130F11",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "KR-BAST-C19-002",
+     "title": "QuestTitle_13D680",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-CRES-C17-001",
+     "title": "QuestTitle_13D625",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "KR-GORG-C23-001",
+     "title": "QuestTitle_13D62D",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "KR-RACH-C13-001",
+     "title": "QuestTitle_13D62F",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KR-RACH-C15-001",
+     "title": "QuestTitle_13D632",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "KR-CRES-C16-001",
+     "title": "QuestTitle_13D623",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "KR-RUIN-C06-002",
+     "title": "QuestTitle_129341",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C18-001",
+     "title": "QuestTitle_00001384",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C15-001",
+     "title": "QuestTitle_00001379",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C14-001",
+     "title": "QuestTitle_00001378",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C16-002",
+     "title": "QuestTitle_00001381",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C21-001",
+     "title": "QuestTitle_00001387",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C20-001",
+     "title": "QuestTitle_00001386",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C19-001",
+     "title": "QuestTitle_00001385",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-SARD-C22-001",
+     "title": "QuestTitle_00001388",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C20-001",
+     "title": "QuestTitle_00001393",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C16-001",
+     "title": "QuestTitle_00001389",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C18-001",
+     "title": "QuestTitle_00001391",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C17-001",
+     "title": "QuestTitle_00001390",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C22-001",
+     "title": "QuestTitle_13D694",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C21-002",
+     "title": "QuestTitle_13D68E",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-KOND-C23-001",
+     "title": "QuestTitle_13D699",
+     "zone": "Z10"
+    },
+    {
+     "alt": false,
+     "entry": "KR-HIVE-C10-001",
+     "title": "QuestTitle_12D227",
+     "zone": "Z11"
+    },
+    {
+     "alt": false,
+     "entry": "KR-HIVE-C11-001",
+     "title": "QuestTitle_12D228",
+     "zone": "Z11"
+    },
+    {
+     "alt": false,
+     "entry": "KR-HIVE-C12-001",
+     "title": "QuestTitle_12D22C",
+     "zone": "Z11"
+    },
+    {
+     "alt": false,
+     "entry": "KR-HIVE-C13-001",
+     "title": "QuestTitle_00001374",
+     "zone": "Z11"
+    }
+   ],
+   "total": 44,
+   "unmapped": {
+    "BAST": 5,
+    "EXPLORER": 2,
+    "SARD": 8,
+    "WISH": 1
+   },
+   "world_dir": "Khrysalis",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "MARK"
+     ],
+     "dir": "KR_Z01_SilentMarket",
+     "total": 4
+    },
+    "Z02": {
+     "codes": [
+      "MOON"
+     ],
+     "dir": "KR_Z02_MoonCliffs",
+     "total": 2
+    },
+    "Z03": {
+     "codes": [
+      "LAST"
+     ],
+     "dir": "KR_Z03_LastWood",
+     "total": 3
+    },
+    "Z04": {
+     "codes": [
+      "GORG"
+     ],
+     "dir": "KR_Z04_TyrianGorge",
+     "total": 3
+    },
+    "Z05": {
+     "codes": [
+      "RACH"
+     ],
+     "dir": "KR_Z05_FortRachias",
+     "total": 2
+    },
+    "Z06": {
+     "codes": [
+      "CRES"
+     ],
+     "dir": "KR_Z06_CrescentBeach",
+     "total": 2
+    },
+    "Z07": {
+     "codes": [
+      "RUIN"
+     ],
+     "dir": "KR_Z07_RuinedAlcazar",
+     "total": 1
+    },
+    "Z10": {
+     "codes": [
+      "KOND"
+     ],
+     "dir": "KR_Z10_KondhaDesert",
+     "total": 7
+    },
+    "Z11": {
+     "codes": [
+      "HIVE"
+     ],
+     "dir": "KR_Z11_TheHive",
+     "total": 4
+    }
+   }
+  },
+  "KT": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllKrokotopiaSideQuests",
+    "FinishAllSelenopolisSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "Explore-001-1",
+     "title": "QuestTitle_9A95",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C02-005",
+     "title": "QuestTitle_13CCA",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C05-004",
+     "title": "QuestTitle_14137",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-PYM3-C04-001",
+     "title": "QuestTitle_13DA1",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-PYM3-C02-003",
+     "title": "QuestTitle_9934",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-PYM3-C03-001",
+     "title": "QuestTitle_13D9F",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-PYM1-C03-002",
+     "title": "QuestTitle_15803",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-PYM1-C01-003",
+     "title": "QuestTitle_9927",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C06-003",
+     "title": "QuestTitle_1413A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT_HUB-C17-002",
+     "title": "QuestTitle_13DAA",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C15-001",
+     "title": "QuestTitle_13DA5",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C18-001",
+     "title": "QuestTitle_13DAB",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C16-002",
+     "title": "QuestTitle_13DA7",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C14-001",
+     "title": "QuestTitle_13DA4",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C09-003",
+     "title": "QuestTitle_1413D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SPH4-C02-001",
+     "title": "QuestTitle_156F2",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C13-003",
+     "title": "QuestTitle_14140",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SPH3-C04-004",
+     "title": "QuestTitle_13DB1",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-HUB-C04-003",
+     "title": "QuestTitle_14133",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SPHub-C02-004",
+     "title": "QuestTitle_1EC8D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY1-C02-002",
+     "title": "QuestTitle_9998",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY1-C01-004",
+     "title": "QuestTitle_9992",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY2-C03-002",
+     "title": "QuestTitle_99A2",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY2-C01-004",
+     "title": "QuestTitle_999F",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY6-C01-004",
+     "title": "QuestTitle_140CB",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY7-C01-001",
+     "title": "QuestTitle_140D8",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-CRY3-C01-004",
+     "title": "QuestTitle_99A6",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-BALANCE-170",
+     "title": "QuestTitle_00002090",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-DEATH-170",
+     "title": "QuestTitle_00002078",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-FIRE-170",
+     "title": "QuestTitle_00002080",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-ICE-170",
+     "title": "QuestTitle_1854CB",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-LIFE-170",
+     "title": "QuestTitle_18549F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-MYTH-170",
+     "title": "QuestTitle_00002088",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-STORM-170",
+     "title": "QuestTitle_00002091",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SELE-SIDE-002",
+     "title": "QuestTitle_00002083",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-TOMB-SIDE-001",
+     "title": "QuestTitle_00002112",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-TAWA-SIDE-005",
+     "title": "QuestTitle_00002064",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SELE-SIDE-006",
+     "title": "QuestTitle_00002085",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SELE-SIDE-008",
+     "title": "QuestTitle_00002086",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SELE-SIDE-009",
+     "title": "QuestTitle_00002087",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-SELE-SIDE-010",
+     "title": "QuestTitle_00002089",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-MARK-SIDE-002",
+     "title": "QuestTitle_00002069",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "KT-MARK-SIDE-003",
+     "title": "QuestTitle_00002070",
+     "zone": null
+    }
+   ],
+   "total": 37,
+   "unmapped": {
+    "001": 1,
+    "C17": 1,
+    "CRY1": 2,
+    "CRY2": 2,
+    "CRY3": 1,
+    "CRY6": 1,
+    "CRY7": 1,
+    "HUB": 10,
+    "MARK": 2,
+    "PYM1": 2,
+    "PYM3": 3,
+    "SELE": 5,
+    "SPELL": 1,
+    "SPH3": 1,
+    "SPH4": 1,
+    "SPHUB": 1,
+    "TAWA": 1,
+    "TOMB": 1
+   },
+   "world_dir": "Krokotopia",
+   "zones": {}
+  },
+  "LM": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllLemuriaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "LM-TELOS-SIDE-001",
+     "title": "QuestTitle_1736D7",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "LM-TELOS-SIDE-002",
+     "title": "QuestTitle_1736D8",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "LM-TELOS-SIDE-003",
+     "title": "QuestTitle_1736DA",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "LM-WILD-SIDE-004",
+     "title": "QuestTitle_17327E",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "LM-URSAI-SIDE-001",
+     "title": "QuestTitle_1732B3",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "LM-NIGHT-SIDE-004",
+     "title": "QuestTitle_173287",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "LM-MAND-SIDE-004",
+     "title": "QuestTitle_00001849",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "LM-HEAP-SIDE-002",
+     "title": "QuestTitle_174441",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "LM-HEAP-SIDE-004",
+     "title": "QuestTitle_174444",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "LM-TELOS-EXPLORE-001",
+     "title": "QuestTitle_1736D3",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "LM-TELOS-EXPLORE-002",
+     "title": "QuestTitle_00001838",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "LM-SKY-SIDE-002",
+     "title": "QuestTitle_17443F",
+     "zone": "Z06"
+    }
+   ],
+   "total": 12,
+   "unmapped": {
+    "TELOS": 5
+   },
+   "world_dir": "Lemuria",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "WILD"
+     ],
+     "dir": "LM_Z01_WildLands",
+     "total": 1
+    },
+    "Z02": {
+     "codes": [
+      "URSAI"
+     ],
+     "dir": "LM_Z02_UrsaiVillage",
+     "total": 1
+    },
+    "Z03": {
+     "codes": [
+      "NIGHT"
+     ],
+     "dir": "LM_Z03_NightForest",
+     "total": 1
+    },
+    "Z05": {
+     "codes": [
+      "MAND"
+     ],
+     "dir": "LM_Z05_Mandoria",
+     "total": 1
+    },
+    "Z06": {
+     "codes": [
+      "SKY"
+     ],
+     "dir": "LM_Z06_SkyCity",
+     "total": 1
+    },
+    "Z07": {
+     "codes": [
+      "HEAP"
+     ],
+     "dir": "LM_Z07_Heap",
+     "total": 2
+    }
+   }
+  },
+  "MB": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllMarleyboneSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "Explore-001-2",
+     "title": "QuestTitle_9B39",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-HUB-C02-002",
+     "title": "QuestTitle_9B8F",
+     "zone": "MB_Hub"
+    },
+    {
+     "alt": false,
+     "entry": "MB-HUB-C03-001",
+     "title": "QuestTitle_9B90",
+     "zone": "MB_Hub"
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C11-004",
+     "title": "QuestTitle_14161",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C02-004",
+     "title": "QuestTitle_14145",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C06-003",
+     "title": "QuestTitle_1414C",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C01-003",
+     "title": "QuestTitle_13D08",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-AIR1-C02-002",
+     "title": "QuestTitle_9B4A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-AIR1-C03-003",
+     "title": "QuestTitle_9B4E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-AIR1-C05-002",
+     "title": "QuestTitle_9C02",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C07-003",
+     "title": "QuestTitle_13D14",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C09-003",
+     "title": "QuestTitle_13D1B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-AIR2-C04-002",
+     "title": "QuestTitle_9B58",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C04-004",
+     "title": "QuestTitle_14149",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C03-002",
+     "title": "QuestTitle_13D0B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-AIRHub-C07-001",
+     "title": "QuestTitle_14106",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C10-003",
+     "title": "QuestTitle_13D4A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-YARD1-C07-002",
+     "title": "QuestTitle_9B6A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-YARD1-C08-004",
+     "title": "QuestTitle_9B6E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C14-003",
+     "title": "QuestTitle_13D4D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-YARD2-C02-002",
+     "title": "QuestTitle_9BEC",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-YARD2-C04-004",
+     "title": "QuestTitle_9B7C",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-XTRA-C12-003",
+     "title": "QuestTitle_13D51",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MB-MUSE3-C01-001",
+     "title": "QuestTitle_9B8B",
+     "zone": null
+    }
+   ],
+   "total": 24,
+   "unmapped": {
+    "001": 1,
+    "AIR1": 3,
+    "AIR2": 1,
+    "AIRHUB": 1,
+    "MUSE3": 1,
+    "XTRA": 11,
+    "YARD1": 2,
+    "YARD2": 2
+   },
+   "world_dir": "Marleybone",
+   "zones": {
+    "MB_Hub": {
+     "codes": [
+      "HUB"
+     ],
+     "dir": "MB_Hub",
+     "total": 2
+    }
+   }
+  },
+  "MR": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllMirageSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "MR-EXPLORER-001",
+     "title": "QuestTitle_150736",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-EXPLORER-002",
+     "title": "QuestTitle_150739",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-CARA-SIDE-005",
+     "title": "QuestTitle_15074B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-CARA-SIDE-002",
+     "title": "QuestTitle_150741",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-CARA-SIDE-006",
+     "title": "QuestTitle_1539F0",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-ALKA-BONUS-001",
+     "title": "QuestTitle_1322B9",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "MR-CARA-FACT-001",
+     "title": "QuestTitle_1539EF",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MR-AGGR-SIDE-002",
+     "title": "QuestTitle_1539C8",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "MR-AGGR-FACT-001",
+     "title": "QuestTitle_1539EE",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "MR-AGGR-SIDE-003",
+     "title": "QuestTitle_1539CC",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "MR-CATE-BONUS-001",
+     "title": "QuestTitle_1322C4",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "MR-CATE-FACT-001",
+     "title": "QuestTitle_1539EA",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "MR-RUBA-BONUS-002",
+     "title": "QuestTitle_1322C2",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "MR-RUBA-FACT-001",
+     "title": "QuestTitle_1539EB",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "MR-ISTA-FACT-001",
+     "title": "QuestTitle_1539ED",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "MR-ISTA-SIDE-003",
+     "title": "QuestTitle_1539D1",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "MR-ISTA-SIDE-002",
+     "title": "QuestTitle_1539D0",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "MR-YAKH-BONUS-001",
+     "title": "QuestTitle_1322C3",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "MR-YAKH-FACT-001",
+     "title": "QuestTitle_1539EC",
+     "zone": "Z06"
+    },
+    {
+     "alt": false,
+     "entry": "MR-THIE-SIDE-003",
+     "title": "QuestTitle_1539E5",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "MR-THIE-SIDE-002",
+     "title": "QuestTitle_153A04",
+     "zone": "Z07"
+    }
+   ],
+   "total": 21,
+   "unmapped": {
+    "CARA": 4,
+    "EXPLORER": 2
+   },
+   "world_dir": "Mirage",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "ALKA"
+     ],
+     "dir": "MR_Z01_AlkaliBarrows",
+     "total": 1
+    },
+    "Z02": {
+     "codes": [
+      "AGGR"
+     ],
+     "dir": "MR_Z02_Aggrobah",
+     "total": 3
+    },
+    "Z03": {
+     "codes": [
+      "CATE"
+     ],
+     "dir": "MR_Z03_CaterwaulCanyon",
+     "total": 2
+    },
+    "Z04": {
+     "codes": [
+      "RUBA"
+     ],
+     "dir": "MR_Z04_RubalWastes",
+     "total": 2
+    },
+    "Z05": {
+     "codes": [
+      "ISTA"
+     ],
+     "dir": "MR_Z05_Istanboa",
+     "total": 3
+    },
+    "Z06": {
+     "codes": [
+      "YAKH"
+     ],
+     "dir": "MR_Z06_YakhalMountain",
+     "total": 2
+    },
+    "Z07": {
+     "codes": [
+      "THIE"
+     ],
+     "dir": "MR_Z07_ThievesDen",
+     "total": 2
+    }
+   }
+  },
+  "MS": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllMooShuSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "Explore-001-3",
+     "title": "QuestTitle_1573C",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-MISC-C02-001",
+     "title": "QuestTitle_9C2A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR1-C06-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR1-C02-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR1-C03-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR1-C05-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR2-C03-003",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-WAR2-C04-003",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-PLAG1-C01-005",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-PLAG1-C03-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-PLAG2-C05-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-PLAG2-C06-003",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-PLAG3-C02-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH1-C02-003",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH1-C03-001",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH1-C04-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH2-C03-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH2-C04-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH2-C05-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-DTH3-C01-002",
+     "title": "",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-MAIN-C07-001",
+     "title": "QuestTitle_14239",
+     "zone": null
+    }
+   ],
+   "total": 21,
+   "unmapped": {
+    "001": 1,
+    "DTH1": 3,
+    "DTH2": 3,
+    "DTH3": 1,
+    "MAIN": 1,
+    "MISC": 1,
+    "PLAG1": 2,
+    "PLAG2": 2,
+    "PLAG3": 1,
+    "WAR1": 4,
+    "WAR2": 2
+   },
+   "world_dir": "MooShu",
+   "zones": {}
+  },
+  "NV": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllNovusSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "MS-CAT-SIDE-001",
+     "title": "QuestTitle_1797ED",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "MS-CAT-SIDE-004",
+     "title": "QuestTitle_1797F9",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "NV-CONA-SIDE-004",
+     "title": "QuestTitle_00001943",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "NV-CONA-SIDE-005",
+     "title": "QuestTitle_00001944",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "NV-CONA-SIDE-006",
+     "title": "QuestTitle_00001945",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "NV-CONA-EXPLORE-001",
+     "title": "QuestTitle_00001938",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "NV-CONA-EXPLORE-002",
+     "title": "QuestTitle_00001939",
+     "zone": "Z01"
+    },
+    {
+     "alt": false,
+     "entry": "NV-ROSE-SIDE-003",
+     "title": "QuestTitle_17337E",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "NV-ROSE-SIDE-004",
+     "title": "QuestTitle_173384",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "NV-ROSE-SIDE-005",
+     "title": "QuestTitle_00001916",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "NV-NEWV-SIDE-003",
+     "title": "QuestTitle_00001924",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "NV-PUERT-SIDE-003",
+     "title": "QuestTitle_17D623",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "NV-PUERT-SIDE-004",
+     "title": "QuestTitle_00001935",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "NV-STONE-SIDE-001",
+     "title": "QuestTitle_00001946",
+     "zone": "Z02"
+    }
+   ],
+   "total": 14,
+   "unmapped": {
+    "CAT": 2,
+    "NEWV": 1
+   },
+   "world_dir": "Novus",
+   "zones": {
+    "Z01": {
+     "codes": [
+      "CONA"
+     ],
+     "dir": "NV_Z01_Conatus",
+     "total": 5
+    },
+    "Z02": {
+     "codes": [
+      "STONE"
+     ],
+     "dir": "NV_Z02_StoneOfHeaven",
+     "total": 1
+    },
+    "Z03": {
+     "codes": [
+      "PUERT"
+     ],
+     "dir": "NV_Z03_PuertoNuovo_MQ",
+     "total": 2
+    },
+    "Z05": {
+     "codes": [
+      "ROSE"
+     ],
+     "dir": "NV_Z05_LaVilleRose",
+     "total": 3
+    }
+   }
+  },
+  "PA": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllWysteriaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "PA-Explorer-C01-001",
+     "title": "QuestTitle_7191D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-Explorer-C02-001",
+     "title": "QuestTitle_7191F",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C09-001",
+     "title": "QuestTitle_73467",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C02-003",
+     "title": "QuestTitle_7345B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C10-003",
+     "title": "QuestTitle_7346B",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C12-004",
+     "title": "QuestTitle_73472",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C04-001",
+     "title": "QuestTitle_7345D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C05-001",
+     "title": "QuestTitle_73460",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C01-001",
+     "title": "QuestTitle_73453",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C08-002",
+     "title": "QuestTitle_73466",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C07-001",
+     "title": "QuestTitle_73463",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C11-001",
+     "title": "QuestTitle_7346D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C06-002",
+     "title": "QuestTitle_73489",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-SIDE-C13-001",
+     "title": "QuestTitle_73473",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PA-WYST-C13-001",
+     "title": "QuestTitle_71CDD",
+     "zone": null
+    }
+   ],
+   "total": 15,
+   "unmapped": {
+    "EXPLORER": 2,
+    "SIDE": 12,
+    "WYST": 1
+   },
+   "world_dir": "Wysteria",
+   "zones": {}
+  },
+  "PL": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllPolarisSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "PL-EXPLORER-001",
+     "title": "QuestTitle_00001518",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PL-EXPLORER-002",
+     "title": "QuestTitle_00001536",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "PL-WALR-SIDE-003",
+     "title": "QuestTitle_00001535",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "PL-WALR-SIDE-006",
+     "title": "QuestTitle_129564",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "PL-WALR-SIDE-007",
+     "title": "QuestTitle_12956E",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "PL-WALR-SIDE-008",
+     "title": "QuestTitle_14E7B5",
+     "zone": "Z00"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-MAW-001",
+     "title": "QuestTitle_00001583",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-SIDE-001",
+     "title": "QuestTitle_148AB8",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-SIDE-004",
+     "title": "QuestTitle_129578",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-SIDE-005",
+     "title": "QuestTitle_00001527",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-SIDE-002",
+     "title": "QuestTitle_148ABB",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-FORL-SIDE-006",
+     "title": "QuestTitle_00001538",
+     "zone": "Z02"
+    },
+    {
+     "alt": false,
+     "entry": "PL-URVI-SIDE-002",
+     "title": "QuestTitle_00001540",
+     "zone": "Z04"
+    },
+    {
+     "alt": false,
+     "entry": "PL-BORE-SIDE-001",
+     "title": "QuestTitle_12EF09",
+     "zone": "Z07"
+    }
+   ],
+   "total": 14,
+   "unmapped": {
+    "EXPLORER": 2
+   },
+   "world_dir": "Polaris",
+   "zones": {
+    "Z00": {
+     "codes": [
+      "WALR"
+     ],
+     "dir": "PL_Z00_Walruskberg",
+     "total": 4
+    },
+    "Z02": {
+     "codes": [
+      "FORL"
+     ],
+     "dir": "PL_Z02_ForlornTaig",
+     "total": 6
+    },
+    "Z04": {
+     "codes": [
+      "URVI"
+     ],
+     "dir": "PL_Z04_UrvilleStation",
+     "total": 1
+    },
+    "Z07": {
+     "codes": [
+      "BORE"
+     ],
+     "dir": "PL_Z07_BorealisPeaks",
+     "total": 1
+    }
+   }
+  },
+  "WC": {
+   "ambiguous": true,
+   "badges": [
+    "FinishAllCatacombsSideQuests",
+    "FinishAllWizardCitySideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "WC-CATA-SIDE-009",
+     "title": "QuestTitle_00001731",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WC-UNICORN-CATA-SIDE-001",
+     "title": "QuestTitle_16274E",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WC-CATA-SIDE-006",
+     "title": "QuestTitle_16276D",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WC-CATA-SIDE-007",
+     "title": "QuestTitle_162779",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "DS-ACAD1-CATA-SIDE-002",
+     "title": "QuestTitle_00001738",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MAIN-C01-003",
+     "title": "QuestTitle_955B",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "Opt-Explorer-001",
+     "title": "QuestTitle_AC5A",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MISC-C05-003",
+     "title": "QuestTitle_13D92",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MISC-C06-001",
+     "title": "QuestTitle_13D93",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-UNICORN-SIDE-002",
+     "title": "QuestTitle_1625DA",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-UNICORN-SIDE-001",
+     "title": "QuestTitle_1625C9",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-002",
+     "title": "QuestTitle_173198",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-003",
+     "title": "QuestTitle_17319D",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-004",
+     "title": "QuestTitle_17319F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-005",
+     "title": "QuestTitle_1731A3",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-007",
+     "title": "QuestTitle_1731BF",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-TRITON-SIDE-008",
+     "title": "QuestTitle_17366F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-TRITON-SIDE-004",
+     "title": "QuestTitle_1627A8",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-TRITON-SIDE-006",
+     "title": "QuestTitle_1627AB",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-FIRECAT-SIDE-005",
+     "title": "QuestTitle_173656",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-FIRECAT-SIDE-003",
+     "title": "QuestTitle_1735C2",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-FIRECAT-SIDE-004",
+     "title": "QuestTitle_1735C3",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-ST06-C01-007",
+     "title": "QuestTitle_952B",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-ST06-C03-003",
+     "title": "QuestTitle_952F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-ST07-C01-003",
+     "title": "QuestTitle_140BA",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-OLDE-SIDE-002",
+     "title": "QuestTitle_1627C5",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-COMMON-SIDE-010",
+     "title": "QuestTitle_00001741",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-ST01-C05-001",
+     "title": "QuestTitle_13D82",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-COMMONS-SIDE-003",
+     "title": "QuestTitle_162711",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-COMMON-SIDE-008",
+     "title": "QuestTitle_1627C9",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-TRITON-SIDE-007",
+     "title": "QuestTitle_16E76F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-CYCLOPS-SIDE-006",
+     "title": "QuestTitle_00001812",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-SKELKEY-TUT-001",
+     "title": "QuestTitle_00001682",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-GRAV-INTRO-001",
+     "title": "QuestTitle_00001563",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-UNDER-C10-002",
+     "title": "QuestTitle_6F596",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-DRAINS-MAIN-001",
+     "title": "QuestTitle_16B49F",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MISC-C01-002c",
+     "title": "QuestTitle_957E",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MISC-C01-002b",
+     "title": "QuestTitle_957D",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "WC-MISC-C01-002a",
+     "title": "QuestTitle_957C",
+     "zone": null
+    }
+   ],
+   "total": null,
+   "unmapped": {
+    "ACAD1": 1,
+    "CATA": 3,
+    "COMMON+COMMONS+CYCLOPS+DRAINS+EXPLORER+FIRECAT+GRAV+MAIN+MISC+OLDE+SKELKEY+ST01+ST06+ST07+TRITON+UNDER+UNICORN": 1,
+    "UNICORN": 1
+   },
+   "world_dir": "WizardCity",
+   "zones": {}
+  },
+  "WL": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllWallaruSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "WL-WOBB-SIDE-003",
+     "title": "QuestTitle_18534C",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-SIDE-003",
+     "title": "QuestTitle_1889B9",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-SIDE-007",
+     "title": "QuestTitle_1889D2",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-SIDE-008",
+     "title": "QuestTitle_00001966",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-SIDE-009",
+     "title": "QuestTitle_188A01",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WL-WOBB-SIDE-004",
+     "title": "QuestTitle_185350",
+     "zone": "Z05"
+    },
+    {
+     "alt": false,
+     "entry": "WL-EUC-SIDE-001",
+     "title": "QuestTitle_00002009",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "WL-BILLA-SIDE-001",
+     "title": "QuestTitle_1889FF",
+     "zone": "Z08"
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-EXPLORER-001",
+     "title": "QuestTitle_1889B0",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "WL-HOPE-EXPLORER-002",
+     "title": "QuestTitle_1889B3",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-BALANCE-160",
+     "title": "QuestTitle_00001999",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-DEATH-160",
+     "title": "QuestTitle_00001998",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-FIRE-160",
+     "title": "QuestTitle_00001991",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-ICE-160",
+     "title": "QuestTitle_00001993",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-LIFE-160",
+     "title": "QuestTitle_00001995",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-MYTH-160",
+     "title": "QuestTitle_00001997",
+     "zone": null
+    },
+    {
+     "alt": true,
+     "entry": "AR-SPELL-STORM-160",
+     "title": "QuestTitle_00001994",
+     "zone": null
+    }
+   ],
+   "total": 11,
+   "unmapped": {
+    "HOPE": 6,
+    "SPELL": 1
+   },
+   "world_dir": "Wallaru",
+   "zones": {
+    "Z05": {
+     "codes": [
+      "WOBB"
+     ],
+     "dir": "WL_Z05_Wobbegong_JT",
+     "total": 2
+    },
+    "Z07": {
+     "codes": [
+      "EUC"
+     ],
+     "dir": "WL_Z07_EucalyptusForest",
+     "total": 1
+    },
+    "Z08": {
+     "codes": [
+      "BILLA"
+     ],
+     "dir": "WL_Z08_BillabongResort",
+     "total": 1
+    }
+   }
+  },
+  "ZF": {
+   "ambiguous": false,
+   "badges": [
+    "FinishAllZafariaSideQuests"
+   ],
+   "quests": [
+    {
+     "alt": false,
+     "entry": "ZF-ZAMD-C17-002",
+     "title": "QuestTitle_71A69",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-Explorer-C01-001",
+     "title": "QuestTitle_71A31",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-Explorer-C02-001",
+     "title": "QuestTitle_71A41",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-SAVA-C18-002",
+     "title": "QuestTitle_00000556",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-SAVA-C17-001",
+     "title": "QuestTitle_82A45",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-BAOB-C20-001",
+     "title": "QuestTitle_71A3A",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-SAVA-C19-001",
+     "title": "QuestTitle_82A4B",
+     "zone": "Z03"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-TRAIN-C01-002",
+     "title": "QuestTitle_71A55",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-SPELL-C02-001",
+     "title": "QuestTitle_00000576",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-ZAMD-C14-003",
+     "title": "QuestTitle_719F9",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-ZAMD-C16-004",
+     "title": "QuestTitle_71A67",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-ZAMD-C15-003",
+     "title": "QuestTitle_71A62",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-BAOB-C22-004",
+     "title": "QuestTitle_71A40",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C20-003",
+     "title": "QuestTitle_82A64",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C24-002",
+     "title": "QuestTitle_82A6E",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C21-001",
+     "title": "QuestTitle_82A65",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C22-003",
+     "title": "QuestTitle_82A68",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C23-004",
+     "title": "QuestTitle_82A6C",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-STONE-C19-001",
+     "title": "QuestTitle_80B61",
+     "zone": "Z07"
+    },
+    {
+     "alt": false,
+     "entry": "ZF-Explorer-C03-001",
+     "title": "QuestTitle_71A42",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-TRAIN-C02-002",
+     "title": "QuestTitle_71A59",
+     "zone": null
+    },
+    {
+     "alt": false,
+     "entry": "ZF-SPELL-C04-001",
+     "title": "QuestTitle_00000578",
+     "zone": null
+    }
+   ],
+   "total": 22,
+   "unmapped": {
+    "BAOB": 2,
+    "EXPLORER": 3,
+    "SPELL": 2,
+    "TRAIN": 2,
+    "ZAMD": 4
+   },
+   "world_dir": "Zafaria",
+   "zones": {
+    "Z03": {
+     "codes": [
+      "SAVA"
+     ],
+     "dir": "ZF_Z03_Savannah",
+     "total": 3
+    },
+    "Z07": {
+     "codes": [
+      "STONE"
+     ],
+     "dir": "ZF_Z07_Stone_Town",
+     "total": 6
+    }
+   }
+  }
+ }
+}

@@ -325,7 +325,7 @@ def test_quest_badge_lives_in_the_persistent_top_bar_without_extra_strip():
     badge.text_changed.connect(hud.set_extra)
     hud.update_snapshot({"clients": 1})
     badge.on_raw({"ok": True, "zone": "WizardCity/WC_Hub", "tracked": None, "active": []})
-    assert "WizardCity" in hud.label.text() and hud.label.text().startswith("CLI 1")
+    assert "Wizard City" in hud.label.text() and hud.label.text().startswith("CLI 1")   # v1.1.1: readable names
 
 
 # ------------------------------------------------------------------ worlds

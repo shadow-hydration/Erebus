@@ -78,6 +78,8 @@ class SettingsPage(Page):
         l.addLayout(kb)
         body.addWidget(c)
 
+        body.addWidget(self._overlays_card())
+
         c, l = self._card(tl('settings_appearance'))
         self.font_edit = QLineEdit(); self.w['font'] = self.font_edit
         self.font_edit.setFixedWidth(COMBO_W)
@@ -201,6 +203,91 @@ class SettingsPage(Page):
         cb.setFixedWidth(COMBO_W)
         layout.addLayout(self._labeled(text, cb))
 
+    def _overlays_card(self):
+        """v1.1.1 overlays: HUD bar (quest counters, lock / drag, position reset) and the Mini-Map (same controls as
+        the Radar page) + its global key. Everything here applies live (GUI-only settings, no Save needed)."""
+        from src.ui.widgets.minimap_controls import MinimapControls
+        ctl = self.ctl
+        c, l = self._card(t("settings.overlays"))
+        hud_title = QLabel(t("settings.hud_title")); hud_title.setObjectName("Muted")
+        l.addWidget(hud_title)
+        self.hud_quests = QCheckBox(t("settings.hud_show_quests")); self.hud_quests.setToolTip(t("settings.hud_show_quests_tip"))
+        self.hud_lock = QCheckBox(t("settings.hud_locked")); self.hud_lock.setToolTip(t("settings.hud_locked_tip"))
+        l.addWidget(self.hud_quests); l.addWidget(self.hud_lock)
+        row = QHBoxLayout(); row.setSpacing(8)
+        self.hud_reset_btn = button(t("settings.hud_reset"), "reset")
+        self.hud_reset_btn.setToolTip(t("settings.hud_reset_tip"))
+        row.addWidget(self.hud_reset_btn); row.addStretch(1)
+        l.addLayout(row)
+        l.addWidget(hairline())
+        mm_title = QLabel(t("minimap.title")); mm_title.setObjectName("Muted")
+        l.addWidget(mm_title)
+        self.minimap_controls = MinimapControls(ctl)
+        l.addWidget(self.minimap_controls)
+        mk = QHBoxLayout(); mk.setSpacing(8)
+        self.minimap_key_btn = button("", "key"); self.minimap_key_btn.setMinimumWidth(150)
+        self.minimap_key_btn.setToolTip(t("settings.minimap_key_tip"))
+        self.minimap_key_reset_btn = button(t("settings.minimap_key_reset"), "retry")
+        mk.addWidget(self.minimap_key_btn); mk.addWidget(self.minimap_key_reset_btn)
+        l.addLayout(self._labeled(t("settings.minimap_key"), mk))
+        self.minimap_key_status = QLabel(""); self.minimap_key_status.setObjectName("Hint")
+        self.minimap_key_status.setWordWrap(True)
+        l.addWidget(self.minimap_key_status)
+        self.hud_quests.toggled.connect(lambda on: ctl.save_local_setting("hud_show_quests", bool(on)))
+        self.hud_lock.toggled.connect(lambda on: ctl.save_local_setting("hud_locked", bool(on)))
+        self.hud_reset_btn.clicked.connect(lambda _=False: self.reset_hud_position())
+        self.minimap_key_btn.clicked.connect(lambda _=False: self.capture_minimap_key())
+        self.minimap_key_reset_btn.clicked.connect(lambda _=False: self.reset_minimap_key())
+        ctl.settings_changed.connect(lambda ch: self._load_overlays() if set(ch) & {
+            "hud_show_quests", "hud_locked", "minimap_hotkey", "overlay_hotkey"} else None)
+        self._load_overlays()
+        return c
+
+    def _load_overlays(self, error: str = ""):
+        for w in (self.hud_quests, self.hud_lock):
+            w.blockSignals(True)
+        self.hud_quests.setChecked(self.ctl.setting("hud_show_quests", True) is not False)
+        self.hud_lock.setChecked(self.ctl.setting("hud_locked", True) is not False)
+        for w in (self.hud_quests, self.hud_lock):
+            w.blockSignals(False)
+        cur = self.ctl.minimap_hotkey()
+        self.minimap_key_btn.setText(cur)
+        self.minimap_key_status.setText(error or t("settings.minimap_key_active", shortcut=cur))
+        self.minimap_key_status.setStyleSheet(f"color: {theme.WARN};" if error else "")
+
+    def reset_hud_position(self):
+        from src import overlay_prefs as OP
+        self.ctl.save_local_setting("hud_offset", list(OP.HUD_DEFAULT_OFFSET))
+
+    def _conflict_name(self, detail: str) -> str:
+        return {"overlay": t("settings.overlay_key"), "minimap": t("settings.minimap_key")}.get(
+            detail) or self.ctl.action_name(detail)
+
+    def set_minimap_key(self, spec: str) -> bool:
+        ok, code, detail = self.ctl.set_minimap_hotkey(spec)
+        if ok:
+            self._load_overlays()
+        else:
+            name = self._conflict_name(detail) if code == "conflict" else detail
+            self._load_overlays(t(f"settings.overlay_err_{code}", name=name))
+        return ok
+
+    def capture_minimap_key(self):
+        from src.gui.widgets import HotkeyCapture
+        from src import overlay_hotkey as ov
+        dlg = HotkeyCapture(t("settings.minimap_key"), {}, "__minimap__", tl=self.ctl.translate, parent=self.window())
+        def done(key, mods):
+            try:
+                self.set_minimap_key(ov.from_capture(key, mods))
+            except ov.HotkeyError as e:
+                self._load_overlays(t(f"settings.overlay_err_{e.code}", name=e.detail))
+        dlg.captured.connect(done)
+        dlg.exec()
+
+    def reset_minimap_key(self):
+        from src import overlay_hotkey as ov
+        self.set_minimap_key(ov.MINIMAP_DEFAULT)
+
     def _updates_card(self):
         ctl = self.ctl
         c, l = self._card(t("ui.updates_github"))
@@ -319,7 +406,7 @@ class SettingsPage(Page):
         if ok:
             self._refresh_overlay_key()
         else:
-            self._refresh_overlay_key(t(f"settings.overlay_err_{code}", name=self.ctl.action_name(detail) if code == "conflict" else detail))
+            self._refresh_overlay_key(t(f"settings.overlay_err_{code}", name=self._conflict_name(detail) if code == "conflict" else detail))
         return ok
 
     def capture_overlay_key(self):
@@ -382,6 +469,9 @@ class SettingsPage(Page):
         if rel is not None:
             from src.ui.update_dialog import UpdateDialog
             UpdateDialog(self.ctl, rel, self.window()).exec()
+
+    def layout_keys(self) -> dict:
+        return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock}
 
     def exports(self) -> dict:
         return {"save": self.save, "load": self.load}

@@ -630,6 +630,13 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
 
     # ==================== Overlay / HUD / hotkeys / palette ====================
     hud = Hud()
+    if settings is not None:
+        hud.configure(offset=settings.get_setting('hud_offset'), locked=settings.get_setting('hud_locked') is not False)
+    if ui_ctl is not None:
+        hud.moved.connect(lambda off: ui_ctl.save_local_setting('hud_offset', [int(off[0]), int(off[1])]))
+        ui_ctl.settings_changed.connect(
+            lambda ch: hud.configure(offset=ch.get('hud_offset'), locked=ch.get('hud_locked'))
+            if {'hud_offset', 'hud_locked'} & set(ch) else None)
     scripts_exports = ctx.exports.get('scripts', {})
     workspace_exports = ctx.exports.get('workspace', {})
 
@@ -673,6 +680,19 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     if ui_ctl is not None:                       # live remap from Settings -> Keybinds
         ui_ctl.settings_changed.connect(
             lambda ch: _ovhk.apply(hotkeys_native, ch['overlay_hotkey'], _toggle_overlay, logger) if 'overlay_hotkey' in ch else None)
+        # ---- Mini-Map 2D overlay (v1.1.1): off by default, Alt+M (remappable) toggles it even in game ----
+        from src.ui.minimap import MinimapOverlay
+        minimap = MinimapOverlay(ui_ctl, game_window_rect)
+        ctx.exports['minimap'] = minimap
+
+        def _toggle_minimap():
+            ui_ctl.save_local_setting('minimap_enabled', not bool(ui_ctl.setting('minimap_enabled', False)))
+        _ovhk.apply(hotkeys_native, ui_ctl.minimap_hotkey(), _toggle_minimap, logger,
+                    slot=_ovhk.MINIMAP_SLOT, default=_ovhk.MINIMAP_DEFAULT)
+        ui_ctl.settings_changed.connect(
+            lambda ch: _ovhk.apply(hotkeys_native, ch['minimap_hotkey'], _toggle_minimap, logger,
+                                   slot=_ovhk.MINIMAP_SLOT, default=_ovhk.MINIMAP_DEFAULT)
+            if 'minimap_hotkey' in ch else None)
     for _i, _name in enumerate(('Questing', 'Farming', 'Pet'), start=1):
         try:
             hotkeys_native.register(f'Ctrl+Alt+{_i}', lambda n=_name: workspace_exports['apply_profile'](n))

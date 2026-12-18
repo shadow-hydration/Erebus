@@ -3,7 +3,7 @@ central widget and hands back the right-hand column for the legacy content/foote
 from __future__ import annotations
 
 from PyQt6.QtCore import QObject
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizeGrip, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizeGrip, QSizePolicy, QVBoxLayout, QWidget
 
 from src.gui.shell import status_text
 
@@ -32,10 +32,11 @@ class Shell(QObject):
         self.sidebar.pin_clicked.connect(self.titlebar.pin_clicked)
         self.sidebar.set_pinned(pinned)
         self.right_layout.addWidget(self.titlebar)
-        # persistent top bar (every page): `CLI n  BOT x  SPD y` on the left, the quest / world badge in the centre
+        # persistent top bar (every page): `CLI n  BOT x  SPD y  |  World d/t · Zone d/t`, left aligned
         self.header = QWidget(); self.header.setObjectName("TopHeader")
-        self._hl = QHBoxLayout(self.header); self._hl.setContentsMargins(10, 4, 10, 2)
+        self._hl = QHBoxLayout(self.header); self._hl.setContentsMargins(12, 4, 12, 2); self._hl.setSpacing(0)
         self.status_label = QLabel(status_text({})); self.status_label.setObjectName("Mono")
+        self.status_label.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Preferred)   # never squeezed
         self._hl.addWidget(self.status_label)
         self.right_layout.addWidget(self.header)
         outer.addWidget(right, 1)
@@ -53,8 +54,12 @@ class Shell(QObject):
             self.update_banner = UpdateBanner(ctl)
             self.right_layout.insertWidget(2, self.update_banner)      # under the top header, above the page
         if self.quest_badge is None:
+            # v1.1.1: world / zone / quest counters right after the status, left aligned, taking all the remaining
+            # width (was a centred 3/6 share that cut the zone name on narrow windows)
             self.quest_badge = QuestProgressBadge(ctl)
-            self._hl.addStretch(1); self._hl.addWidget(self.quest_badge, 3); self._hl.addStretch(2)
+            sep = QLabel("|"); sep.setObjectName("Muted"); sep.setContentsMargins(14, 0, 4, 0)
+            self._hl.addWidget(sep)
+            self._hl.addWidget(self.quest_badge, 1)
         return self.quest_badge
 
     def update_snapshot(self, s: dict):

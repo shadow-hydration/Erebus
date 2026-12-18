@@ -7,7 +7,7 @@ import sys
 from ctypes import wintypes
 from typing import Callable
 
-from PyQt6.QtCore import QAbstractNativeEventFilter, QEvent, Qt
+from PyQt6.QtCore import QAbstractNativeEventFilter, QEvent, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QVBoxLayout, QWidget,
 )
@@ -72,7 +72,20 @@ _WS_EX_LAYERED, _WS_EX_TRANSPARENT, _WS_EX_TOOLWINDOW, _WS_EX_NOACTIVATE = 0x800
 
 def make_click_through(widget: QWidget):
     """Add WS_EX_LAYERED | TRANSPARENT | TOOLWINDOW | NOACTIVATE so clicks fall through to the game."""
-    if sys.platform != "win32":
+    set_click_through(widget, True)
+
+
+def click_through_exstyle(ex: int, on: bool) -> int:
+    """Extended style for a click-through (on) or grabbable (off) overlay. TOOLWINDOW | NOACTIVATE stay in both modes:
+    an unlocked overlay can be dragged without stealing the game's focus or showing up in the taskbar."""
+    keep = ex | _WS_EX_LAYERED | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE
+    return keep | _WS_EX_TRANSPARENT if on else keep & ~_WS_EX_TRANSPARENT
+
+
+def set_click_through(widget: QWidget, on: bool):
+    """Toggle mouse transparency of a top-level overlay (Qt flag + the Win32 extended style)."""
+    widget.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, on)
+    if sys.platform != "win32" or QApplication.platformName() != "windows":    # offscreen (tests): no real HWND
         return
     hwnd = int(widget.winId())
     u32 = ctypes.windll.user32
@@ -82,7 +95,7 @@ def make_click_through(widget: QWidget):
     setw.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
     setw.restype = ctypes.c_ssize_t
     ex = get(wintypes.HWND(hwnd), _GWL_EXSTYLE)
-    setw(wintypes.HWND(hwnd), _GWL_EXSTYLE, ex | _WS_EX_LAYERED | _WS_EX_TRANSPARENT | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE)
+    setw(wintypes.HWND(hwnd), _GWL_EXSTYLE, click_through_exstyle(ex, on))
 
 
 def status_text(s: dict) -> str:
@@ -95,52 +108,106 @@ def status_text(s: dict) -> str:
 
 
 class Hud(QWidget):
-    """Micro indicator shown while the overlay is hidden: clients, bot (+line), speedhack."""
+    """Bar shown over the game while the Erebus window is hidden: `CLI n  BOT x  SPD y  |  <World d/t · Zone d/t>`.
+
+    v1.1.1: anchored at the TOP-LEFT of the game window (`hud_offset`, default 12, 8) - the old top-right anchor sat
+    on the caption buttons (_ □ ×) of the game / any maximised window and cut the zone name. High-contrast
+    background, text elided only when it would run past the game window's right edge. Click-through while locked
+    (`hud_locked`, default); unlocked it can be dragged and `moved` reports the new offset (Settings has a reset)."""
+    moved = pyqtSignal(object)                 # (dx, dy) from the anchor's top-left, after a drag
 
     def __init__(self):
         flags = (Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
-                 | Qt.WindowType.WindowTransparentForInput | Qt.WindowType.WindowDoesNotAcceptFocus)
+                 | Qt.WindowType.WindowDoesNotAcceptFocus)
         super().__init__(None, flags)
+        self.setObjectName("ErebusHud")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(6, 3, 6, 3)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         self.label = QLabel("")
-        self.label.setStyleSheet(f"QLabel {{ color: {design.TEXT}; font-family: {design.MONO_FONT}; font-size: 8pt; background: transparent; }}")
+        self.label.setObjectName("HudText")
         lay.addWidget(self.label)
-        self.setStyleSheet(f"Hud {{ background: rgba(13,15,18,215); border: 1px solid {design.BORDER}; }}")
-        self._native_done = False
+        self.setStyleSheet(
+            "#ErebusHud { background: transparent; }"
+            f"#HudText {{ color: #F2F4F8; font-family: {design.MONO_FONT}; font-size: 9pt; font-weight: 600;"
+            " background: rgba(8,10,14,232); border: 1px solid rgba(255,255,255,48); border-radius: 6px;"
+            " padding: 4px 10px; }")
+        self.offset = (12, 8)
+        self.locked = True
+        self._anchor_rect: tuple[int, int, int, int] | None = None
+        self._drag = None
+        self._status = ""
+        self._extra = ""
         self.update_snapshot({})
+
+    def configure(self, offset=None, locked: bool | None = None):
+        from src import overlay_prefs as OP
+        if offset is not None:
+            self.offset = OP.hud_offset(offset)
+        if locked is not None and bool(locked) != self.locked:
+            self.locked = bool(locked)
+            if self.isVisible():
+                set_click_through(self, self.locked)
+            self.setCursor(Qt.CursorShape.ArrowCursor if self.locked else Qt.CursorShape.SizeAllCursor)
+        if self.isVisible():
+            self.anchor(self._anchor_rect)
 
     def update_snapshot(self, s: dict):
         self._status = status_text(s)
         self._render()
 
     def set_extra(self, text: str):
-        """Quest-progress / world text shown after CLI / BOT / SPD (same content as the badge in the main window)."""
+        """Quest counters / world · zone text shown after CLI / BOT / SPD (same text as the main window's top bar)."""
         self._extra = (text or "").strip()
         self._render()
 
+    def text(self) -> str:
+        return self._status + (f"   |   {self._extra}" if self._extra else "")
+
     def _render(self):
-        extra = getattr(self, "_extra", "")
-        self.label.setText(getattr(self, "_status", "") + (f"   |   {extra}" if extra else ""))
+        from src import overlay_prefs as OP
+        full = self.text()
+        if self._anchor_rect is not None:
+            limit = OP.hud_max_text_width(self._anchor_rect, self.offset)
+            fm = self.label.fontMetrics()
+            if fm.horizontalAdvance(full) > limit:          # only elide when it really cannot fit
+                full = fm.elidedText(full, Qt.TextElideMode.ElideMiddle, limit)
+        self.label.setText(full)
+        self.label.setToolTip(self.text())
         self.adjustSize()
 
-    def showEvent(self, e):  # apply native flags once the HWND exists
+    def showEvent(self, e):  # apply native flags once the HWND exists (and again after a re-show)
         super().showEvent(e)
-        if not self._native_done:
-            make_click_through(self)
-            self._native_done = True
+        set_click_through(self, self.locked)
 
     def anchor(self, rect: tuple[int, int, int, int] | None):
-        """Top-right corner of the given (x, y, w, h) rect, or of the primary screen."""
+        """`offset` px from the TOP-LEFT of the given (x, y, w, h) rect (the game window), or of the primary screen."""
+        from src import overlay_prefs as OP
         if rect is None:
             g = QApplication.primaryScreen().availableGeometry()
             rect = (g.x(), g.y(), g.width(), g.height())
-        x, y, w, _ = rect
-        self.move(x + w - self.width() - 8, y + 8)
+        self._anchor_rect = tuple(rect)
+        self._render()
+        self.move(*OP.hud_position(self._anchor_rect, (self.width(), self.height()), self.offset))
+
+    # ---- drag (unlocked only) ----
+    def mousePressEvent(self, e):
+        if not self.locked and e.button() == Qt.MouseButton.LeftButton:
+            self._drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
+
+    def mouseMoveEvent(self, e):
+        if self._drag is not None and not self.locked:
+            self.move(e.globalPosition().toPoint() - self._drag)
+
+    def mouseReleaseEvent(self, _e):
+        if self._drag is not None and self._anchor_rect is not None:
+            from src import overlay_prefs as OP
+            self.offset = OP.hud_offset_from_pos(self._anchor_rect, (self.x(), self.y()))
+            self.moved.emit(self.offset)
+        self._drag = None
 
 
 # ---------------------------------------------------------------------------- global hotkeys

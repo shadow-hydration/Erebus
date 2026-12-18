@@ -80,13 +80,17 @@ def test_badge_updates_text_tooltip_and_dedups(data):
     ctl.mock_quests = {"ok": True, "zone": "W/Z2", "tracked": q("k4"), "active": [q("k4")]}
     b.poll()
     assert ("quest_progress",) in ctl.log
-    assert b.label.text() == "Zone: 2 quests · World: 3 quests · 1 zones"
+    # v1.1.1: the storyline counts come first, then `World · Zone` (no side-quest catalog for this fake world)
+    assert b.label.text() == "Zone: 2 quests · World: 3 quests · 1 zones   |   W · Z2"
     assert "W/Z2" in b.toolTip() and "k4" in b.toolTip()
     r = b.result
     b.on_raw(dict(ctl.mock_quests))
     assert b.result is r                                                    # identical payload: nothing recomputed
-    b.resize(60, 24); _KEEP.processEvents(); b._fit()
+    b.resize(220, 24); _KEEP.processEvents(); b._fit()
     assert b.label.text() == "2 · 3 · 1"                                    # narrow window: compact form
+    b.resize(40, 24); _KEEP.processEvents(); b._fit()
+    assert b.label.text().endswith("…")                                     # v1.1.1: elided, never cut mid-glyph
+    b.resize(220, 24); _KEEP.processEvents()
     ctl.mock_quests = {"ok": True, "zone": "W/Z2", "tracked": q("x", mainline=False), "active": []}
     b.poll()
     assert b.label.text() == "W · Z2" and "W/Z2" in b.toolTip()          # no counts: compact World · Zone, not a bare dash
