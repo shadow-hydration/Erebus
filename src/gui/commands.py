@@ -139,6 +139,11 @@ class GUICommandType(Enum):
     OrbitConfig = auto()       # GUI -> Backend: data = dict(radius, height, angle, speed, auto_rotate, auto_off)
     OrbitStatus = auto()       # Backend -> GUI: data = bool orbit camera running
     DuelRoster = auto()        # Backend -> GUI: data = dict(allies=[member], enemies=[member]) (Stats page)
+    GetRadar = auto()          # GUI -> Backend: data = dict(full) radar snapshot (full = rescan zone entities)
+    RadarSnapshot = auto()     # Backend -> GUI: data = dict(ok, code, zone, player, allies, quest, entities, ts)
+    RadarTeleport = auto()     # GUI -> Backend: data = RadarEntity dict (guarded safe teleport)
+    RadarFreecam = auto()      # GUI -> Backend: data = RadarEntity dict (freecam looks at the entity)
+    RadarAction = auto()       # Backend -> GUI: data = dict(action, code, name)
 
 
 

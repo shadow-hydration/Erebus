@@ -423,6 +423,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     if ui_ctl is not None:                       # Teleports (sidebar key "teleports", right after Hotkeys)
         from src.ui.pages.teleports import TeleportsPage
         tabs.addTab(TeleportsPage(ui_ctl), 'Teleports', native=True)
+        from src.ui.pages.radar import RadarPage     # sidebar key "radar", right after Teleports
+        tabs.addTab(RadarPage(ui_ctl), 'Radar', native=True)
 
     ctx.current_tab_name = tl('camera')
     if ui_ctl is not None:
@@ -1018,8 +1020,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
             problems = []
             if not window.isVisible():
                 problems.append('main window not visible')
-            if _cherax and tabs.count() < 14:
-                problems.append(f'only {tabs.count()} pages built (expected 14)')
+            if _cherax and tabs.count() < 15:
+                problems.append(f'only {tabs.count()} pages built (expected 15)')
             if _cherax:                            # real navigation: sidebar button -> page switch, no exception
                 try:
                     from src.ui.pages.teleports import TeleportsPage
@@ -1028,6 +1030,15 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
                         problems.append(f'Teleports click opened {type(tabs.currentWidget()).__name__}')
                 except Exception as e:
                     problems.append(f'Teleports navigation raised {type(e).__name__}: {e}')
+                try:
+                    from src.ui.pages.radar import RadarPage
+                    shell.sidebar._buttons['radar'].click()
+                    if not isinstance(tabs.currentWidget(), RadarPage):
+                        problems.append(f'Radar click opened {type(tabs.currentWidget()).__name__}')
+                    tabs.currentWidget().canvas.grab()
+                    shell.sidebar._buttons['teleports'].click()
+                except Exception as e:
+                    problems.append(f'Radar navigation raised {type(e).__name__}: {e}')
             if _cherax and ui_ctl is None:
                 problems.append('no UI controller')
             for p in problems:

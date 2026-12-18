@@ -94,6 +94,8 @@ class Controller(QObject):
     worlds_changed = pyqtSignal(list)                # live OrderedWorlds of the client (newest first)
     orbit_changed = pyqtSignal(bool)                 # Combat Orbit Cam running
     roster_changed = pyqtSignal(dict)                # duel roster: {allies: [member], enemies: [member]}
+    radar_changed = pyqtSignal(dict)                 # radar snapshot: {ok, code, zone, player, allies, quest, entities}
+    radar_action = pyqtSignal(dict)                  # radar teleport / freecam outcome: {action, code, name}
 
     def __init__(self):
         super().__init__()
@@ -244,6 +246,9 @@ class Controller(QObject):
     def save_current_pos(self, world: str, zone: str, name: str): ...
     def request_quest_progress(self): ...                              # -> quest_progress_changed
     def request_zone_pois(self): ...                                   # -> zone_pois_changed
+    def request_radar(self, full: bool = True): ...                    # -> radar_changed
+    def radar_teleport(self, entity: dict): ...                        # -> radar_action
+    def radar_freecam(self, entity: dict): ...                         # -> radar_action
     def request_worlds(self): ...                                      # -> worlds_changed
     def toggle_orbit(self): ...                                        # Combat Orbit Cam on / off
     def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
@@ -521,6 +526,16 @@ class MockController(Controller):
         z = self.current_zone()
         self.zone_pois_changed.emit({"ok": bool(z), "code": "" if z else "no_client", "zone": z, "live": True,
                                      "pois": list(getattr(self, "mock_pois", [])) if z else []})
+    def request_radar(self, full=True):
+        self.log.append(("radar", bool(full)))
+        snap = getattr(self, "mock_radar", None)
+        self.radar_changed.emit(dict(snap) if snap else {"ok": False, "code": "no_client"})
+    def radar_teleport(self, entity):
+        self.log.append(("radar_tp", entity.get("name")))
+        self.radar_action.emit({"action": "teleport", "code": "ok", "name": entity.get("name", "")})
+    def radar_freecam(self, entity):
+        self.log.append(("radar_cam", entity.get("name")))
+        self.radar_action.emit({"action": "freecam", "code": "ok", "name": entity.get("name", "")})
     def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
     def cancel_travel(self): self.log.append(("cancel_travel",))
     def delete_waypoint(self, name):
@@ -600,6 +615,12 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.QuestProgress:
             self.quest_progress_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.RadarSnapshot:
+            self.radar_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.RadarAction:
+            self.radar_action.emit(dict(com.data or {}))
             return
         if com.com_type is GUICommandType.ZonePOIs:
             self.zone_pois_changed.emit(dict(com.data or {}))
@@ -844,6 +865,18 @@ class QueueController(Controller):
     def request_worlds(self):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.GetWorlds, {})
+
+    def request_radar(self, full=True):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetRadar, {"full": bool(full)})
+
+    def radar_teleport(self, entity):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.RadarTeleport, dict(entity))
+
+    def radar_freecam(self, entity):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.RadarFreecam, dict(entity))
 
     def toggle_orbit(self):
         from src.gui.commands import GUICommandType

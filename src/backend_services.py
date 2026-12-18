@@ -259,6 +259,178 @@ class ShellServices:
             self._log("error", f"zone POI read failed: {type(e).__name__}: {e}")
             self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "error", "zone": "", "pois": []})
 
+    # -- radar: player / other clients / zone entities / quest goal ---------------------------
+    RADAR_SCAN_LIMIT = 400
+
+    async def _radar_classify(self, e, name: str, rules) -> str | None:
+        """Category of an entity; behaviours + NPC template are read once per template name (cached)."""
+        from src import radar as R
+        cache = self.__dict__.setdefault("_radar_cls", {})
+        if name in cache:
+            return cache[name]
+        cat = R.classify_entity(name, rules=rules)
+        if cat is None or cat == R.NPC:                       # names alone are inconclusive: look at the behaviours
+            behaviors, boss, health = (), False, 0
+            try:
+                behaviors = await asyncio.wait_for(e.list_behavior_names(), 1.5)
+                if "NPCBehavior" in behaviors:
+                    tmpl = await e.fetch_npc_behavior_template()
+                    if tmpl is not None:
+                        health = int(await tmpl.starting_health() or 0)
+                        boss = bool(await tmpl.boss_mob())
+            except Exception:
+                pass
+            cat = R.classify_entity(name, behaviors=behaviors, boss=boss, health=health, rules=rules)
+        if len(cache) > 4000:
+            cache.clear()
+        cache[name] = cat
+        return cat
+
+    async def _radar_scan(self, c, zone: str) -> list:
+        from src import radar as R
+        rules = self.__dict__.get("_radar_rules")
+        if rules is None:
+            rules = self._radar_rules = R.RadarRules.load(app_dirs.app_data_dir() / "radar_rules.json")
+        out = []
+        for e in list(await c.get_base_entity_list() or [])[: self.RADAR_SCAN_LIMIT]:
+            try:
+                name = await e.object_name() or ""
+                cat = await self._radar_classify(e, name, rules)
+                if cat is None:
+                    continue
+                disp = ""
+                try:
+                    disp = await e.display_name() or ""
+                except Exception:
+                    pass
+                from src.zone_poi import clean_name
+                loc = await e.location()
+                gid = await e.global_id_full()
+                out.append(R.RadarEntity(f"e:{gid}", clean_name(name, disp), cat, float(loc.x), float(loc.y),
+                                         float(loc.z), zone=zone))
+            except Exception:
+                continue
+        return out
+
+    async def radar_snapshot(self, ctx: dict | None = None):
+        from src import radar as R
+        ctx = ctx or {}
+        c = self._get_target()
+        if c is None:
+            self._to_gui(GUICommandType.RadarSnapshot, {"ok": False, "code": "no_client"})
+            return
+        try:
+            zone = await c.zone_name() or ""
+            p = await c.body.position()
+            yaw = float(await c.body.yaw())
+            title = str(getattr(c, "title", "") or "")
+            player = R.RadarEntity("player", title or "player", R.PLAYER, float(p.x), float(p.y), float(p.z), yaw, zone)
+            allies = []
+            for other in list(self._get_clients() or []):
+                if other is c:
+                    continue
+                try:
+                    if (await other.zone_name() or "") != zone:
+                        continue
+                    op = await other.body.position()
+                    allies.append(R.RadarEntity(f"client:{getattr(other, 'process_id', id(other))}",
+                                                str(getattr(other, "title", "") or "client"), R.ALLY, float(op.x),
+                                                float(op.y), float(op.z), float(await other.body.yaw()), zone))
+                except Exception:
+                    continue
+            quest = None
+            try:
+                q = await asyncio.wait_for(c.quest_position.position(), 1.0)
+                if q is not None and any((q.x, q.y, q.z)):
+                    quest = R.RadarEntity("quest", "quest", R.QUEST, float(q.x), float(q.y), float(q.z), zone=zone)
+            except Exception:
+                pass
+            cached = self.__dict__.get("_radar_ents")
+            rescan = ctx.get("full", True) or cached is None or cached[0] != (id(c), zone)
+            if rescan and not self.__dict__.get("_radar_busy"):
+                self._radar_busy = True
+                try:
+                    ents = await asyncio.wait_for(self._radar_scan(c, zone), 8)
+                    cached = self._radar_ents = ((id(c), zone), ents)
+                except Exception as e:
+                    self._log("warn", f"radar scan failed: {type(e).__name__}: {e}")
+                finally:
+                    self._radar_busy = False
+            ents = cached[1] if cached and cached[0] == (id(c), zone) else []
+            self._to_gui(GUICommandType.RadarSnapshot, {
+                "ok": True, "zone": zone, "player": player.to_dict(), "allies": [a.to_dict() for a in allies],
+                "quest": quest.to_dict() if quest else None, "entities": [e.to_dict() for e in ents], "ts": time.time()})
+        except Exception as e:
+            self._to_gui(GUICommandType.RadarSnapshot, {"ok": False, "code": "error", "error": f"{type(e).__name__}: {e}"})
+
+    async def _radar_state(self, c):
+        """(zone, in_combat, loading, position) for the guard; unreadable parts are conservative."""
+        zone = await c.zone_name() or ""
+        try:
+            combat = bool(await c.in_battle())
+        except Exception:
+            combat = True
+        try:
+            loading = bool(await c.is_loading())
+        except Exception:
+            loading = False
+        p = await c.body.position()
+        return zone, combat, loading, (float(p.x), float(p.y), float(p.z))
+
+    async def radar_teleport(self, d: dict):
+        from src import radar as R
+        from src.erebus_core import XYZ
+        name = str(d.get("name", ""))
+        reply = lambda code: self._to_gui(GUICommandType.RadarAction, {"action": "teleport", "code": code, "name": name})
+        c = self._get_target()
+        if c is None:
+            reply("no_client")
+            return
+        try:
+            zone, combat, loading, pos = await self._radar_state(c)
+            code = R.teleport_guard(d, current_zone=zone, in_combat=combat, player_pos=pos, loading=loading)
+            if code != "ok":
+                self._log("warn", f"radar teleport to '{name}' refused: {code}")
+                reply(code)
+                return
+            await self._do_teleport(c, XYZ(*R.landing_point(R.RadarEntity.from_dict(d))), None, True)
+            self._log("info", f"radar: teleported to {name}")
+            reply("ok")
+        except Exception as e:
+            self._log("error", f"radar teleport failed: {type(e).__name__}: {e}")
+            reply("error")
+
+    async def radar_freecam(self, d: dict):
+        from src import radar as R
+        from src.erebus_core import XYZ
+        name = str(d.get("name", ""))
+        reply = lambda code: self._to_gui(GUICommandType.RadarAction, {"action": "freecam", "code": code, "name": name})
+        c = self._get_target()
+        fc = getattr(self, "freecam", None)
+        if c is None or fc is None:
+            reply("no_client")
+            return
+        try:
+            zone, _combat, loading, pos = await self._radar_state(c)
+            code = R.teleport_guard(d, current_zone=zone, in_combat=False, player_pos=pos, loading=loading,
+                                    max_distance=float("inf"))              # the camera may look anywhere in the zone
+            if code != "ok":
+                reply(code)
+                return
+            if not fc.on and not await fc.toggle("radar"):
+                reply("freecam_failed")
+                return
+            target = fc.client or c
+            cam = await target.game_client.free_camera_controller()
+            eye, yaw, pitch = R.freecam_pose(R.RadarEntity.from_dict(d))
+            await cam.write_position(XYZ(*eye))
+            await cam.write_yaw(yaw)
+            await cam.write_pitch(pitch)
+            reply("ok")
+        except Exception as e:
+            self._log("error", f"radar freecam failed: {type(e).__name__}: {e}")
+            reply("error")
+
     # -- storyline progress: raw quest identifiers only; counting happens in the GUI (src.quest_progress) ------
     async def quest_progress(self, ctx: dict | None = None):
         c = self._get_target()

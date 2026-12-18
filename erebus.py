@@ -3477,6 +3477,12 @@ async def main():
                             combat_orbit.configure(dict(com.data or {}))
                         case shadowgui.GUICommandType.GetWorlds:
                             asyncio.create_task(services.worlds(dict(com.data or {})))
+                        case shadowgui.GUICommandType.GetRadar:
+                            asyncio.create_task(services.radar_snapshot(dict(com.data or {})))
+                        case shadowgui.GUICommandType.RadarTeleport:
+                            asyncio.create_task(services.radar_teleport(dict(com.data or {})))
+                        case shadowgui.GUICommandType.RadarFreecam:
+                            asyncio.create_task(services.radar_freecam(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetZonePOIs:
                             asyncio.create_task(services.zone_pois(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetQuestProgress:
@@ -4168,6 +4174,7 @@ async def main():
         get_speed=lambda: speed_multiplier if (speed_task is not None and not speed_task.done()) else None,
         get_target=lambda: freecam_ctl.resolve_target(),      # focused -> last active -> first hooked client
     )
+    services.freecam = freecam_ctl                     # Radar: "look at in freecam"
     from src.re_studio.service import REService
     re_service = REService(
         lambda: walker.clients,
