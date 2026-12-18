@@ -9,7 +9,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
 
 # addTab call order in src/gui/main.py -> sidebar page keys
-PAGE_KEYS = ("launcher", "scripts", "workspace", "hotkeys", "teleports", "radar", "camera", "devutils", "restudio",
+PAGE_KEYS = ("launcher", "scripts", "workspace", "hotkeys", "teleports", "radar", "deck", "camera", "devutils", "restudio",
              "stats", "flythrough", "bot", "combat", "console", "settings")
 
 

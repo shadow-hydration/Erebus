@@ -150,6 +150,8 @@ class GUICommandType(Enum):
     EngineHealth = auto()      # Backend -> GUI: data = dict(tiles, overall, report)
     OrbitPreset = auto()       # GUI -> Backend: data = str preset (arena | topdown | lowhero | free)
     OrbitAuto = auto()         # GUI -> Backend: data = bool Auto-Orbit on / off (off restores the elastic camera)
+    GetDeck = auto()           # GUI -> Backend: Deck Viewer read (selected client, read only)
+    DeckSnapshot = auto()      # Backend -> GUI: data = dict(ok, code, client, deck_name, main, tc, sections)
 
 
 

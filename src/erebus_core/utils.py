@@ -696,26 +696,35 @@ def pharse_template_id_file(file_data: bytes) -> dict:
         raise RuntimeError("No BINd id string")
 
     data = zlib.decompress(file_data[0xD:])
+    return parse_template_manifest_entries(data)
 
-    total_size = len(data)
-    data = io.BytesIO(data)
 
-    data.seek(0x24)
+_TM_FILENAME_HASH = b"\xbc\x90\xce\xb9"           # m_filename property of a TemplateLocation
+_TM_ID_HEADER = b"\x60\x00\x00\x00\x3a\x8f\x35\x89"   # 96-bit m_id property header (size, hash)
 
+
+def parse_template_manifest_entries(data: bytes) -> dict:
+    """{template id: 'Spells/<name>.xml'} from the decompressed TemplateManifest.
+
+    v1.1.2: scans for the (filename, id) property pair instead of walking fixed 0x10-byte gaps; the current client's
+    manifest has records with extra properties, where the fixed walk desynchronised (UnicodeDecodeError) and every
+    `cache_handler.get_template_name` lookup failed."""
     out = {}
-    while data.tell() < total_size:
-        size = ord(data.read(1)) // 2
-
-        string = data.read(size).decode()
-        data.read(8)  # unknown bytes
-
-        # Little endian int
-        entry_id = struct.unpack("<i", data.read(4))[0]
-
-        data.read(0x10)  # next entry
-
-        out[entry_id] = string
-
+    n = len(data)
+    i = data.find(_TM_FILENAME_HASH)
+    while 0 <= i < n:
+        p = i + 4
+        if p < n and not data[p] & 1:
+            size = data[p] >> 1
+            s, e = p + 1, p + 1 + size
+            if data[e:e + 8] == _TM_ID_HEADER and e + 12 <= n:
+                try:
+                    out[struct.unpack_from("<i", data, e + 8)[0]] = data[s:e].decode("utf-8")
+                except UnicodeDecodeError:
+                    pass
+                i = data.find(_TM_FILENAME_HASH, e + 12)
+                continue
+        i = data.find(_TM_FILENAME_HASH, i + 1)
     return out
 
 

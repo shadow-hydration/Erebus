@@ -311,15 +311,38 @@ class ShellServices:
         cache[name] = cat
         return cat
 
+    async def _radar_own(self) -> tuple[set, list]:
+        """Global ids + positions of every hooked client: never reported as 'Other players'."""
+        gids, pos = set(), []
+        for cl in list(self._get_clients() or []):
+            try:
+                gids.add(int(await cl.client_object.global_id_full()))
+            except Exception:
+                pass
+            try:
+                p = await cl.body.position()
+                pos.append((float(p.x), float(p.y), float(p.z)))
+            except Exception:
+                pass
+        return gids, pos
+
     async def _radar_scan(self, c, zone: str) -> list:
         from src import radar as R
         rules = self.__dict__.get("_radar_rules")
         if rules is None:
             rules = self._radar_rules = R.RadarRules.load(app_dirs.app_data_dir() / "radar_rules.json")
         out = []
+        own_gids, own_pos = await self._radar_own()
         for e in list(await c.get_base_entity_list() or [])[: self.RADAR_SCAN_LIMIT]:
             try:
                 name = await e.object_name() or ""
+                if name == R.PLAYER_TEMPLATE:            # v1.1.2: wizards of other people (same reads as any entity)
+                    loc = await e.location()
+                    gid = int(await e.global_id_full() or 0)
+                    xyz = (float(loc.x), float(loc.y), float(loc.z))
+                    if R.is_other_player(name, gid, xyz, own_gids, own_pos):
+                        out.append(R.RadarEntity(f"p:{gid}", "", R.OTHER_PLAYER, *xyz, zone=zone))
+                    continue
                 cat = await self._radar_classify(e, name, rules)
                 if cat is None:
                     continue
@@ -473,6 +496,45 @@ class ShellServices:
         except Exception as e:
             self._log("error", f"radar freecam failed: {type(e).__name__}: {e}")
             reply("error")
+
+    # -- Deck Viewer (v1.1.2): equipped deck + Treasure Card book, read only ---------------------------
+    DECK_BUDGET_S = 20.0
+
+    def _deck_catalog(self):
+        from src.deck_view import SpellCatalog
+        root = getattr(self.game_path, "path", None)
+        cat = self.__dict__.get("_deck_cat")
+        if cat is None or cat.install != (None if root is None else Path(root)):
+            cat = self._deck_cat = SpellCatalog(root)
+        return cat
+
+    async def deck_snapshot(self, ctx: dict | None = None):
+        """Always answers exactly once with a DeckSnapshot: ok | no_client | not_ready (hooks still coming up:
+        silent, the page retries) | timeout | error."""
+        from src import deck_view as DV, i18n
+        try:
+            c = self._get_target()
+        except Exception:
+            c = None
+        if c is None:
+            self._to_gui(GUICommandType.DeckSnapshot, {"ok": False, "code": "no_client"})
+            return
+        title = str(getattr(c, "title", "") or "")
+        try:
+            snap = await asyncio.wait_for(
+                when_hooked(lambda: DV.read_deck(c, self._deck_catalog(), DV.wad_locale(i18n.get_language()))),
+                self.DECK_BUDGET_S)
+            snap["client"] = title
+            self._to_gui(GUICommandType.DeckSnapshot, snap)
+        except Exception as e:
+            if hook_not_ready(e):
+                logger.debug(f"deck deferred: {type(e).__name__}: {e}")
+                self._to_gui(GUICommandType.DeckSnapshot, {"ok": False, "code": "not_ready", "client": title})
+                return
+            code = "timeout" if isinstance(e, TimeoutError) else "error"
+            self._log("warn", f"deck read {code}: {type(e).__name__}: {e}")
+            self._to_gui(GUICommandType.DeckSnapshot, {"ok": False, "code": code, "client": title,
+                                                       "error": f"{type(e).__name__}: {e}"[:200]})
 
     # -- engine health dashboard -----------------------------------------------------------------
     HEALTH_BUDGET_S = 20.0          # whole Engine Health check; the dashboard watchdog (UI) gives up a bit later

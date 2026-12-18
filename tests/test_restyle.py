@@ -226,7 +226,7 @@ def test_sidebar_groups_pinned_settings_and_compact_status():
     assert titles == ["CORE", "AUTOMATION", "DEVELOPER", ""]
     keys = {t: [k for k, _l, _i in items] for t, items in NAV_GROUPS}
     assert keys["CORE"] == ["launcher", "scripts", "workspace", "hotkeys", "teleports", "radar"]
-    assert keys["AUTOMATION"] == ["combat", "bot", "stats", "flythrough", "camera"]
+    assert keys["AUTOMATION"] == ["combat", "bot", "stats", "deck", "flythrough", "camera"]
     assert keys["DEVELOPER"] == ["restudio", "devutils", "console"] and keys[""] == ["settings"]
     ctl = MockController()
     w = MainWindow(ctl)

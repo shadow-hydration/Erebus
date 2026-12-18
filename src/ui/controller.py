@@ -98,6 +98,8 @@ class Controller(QObject):
     radar_action = pyqtSignal(dict)                  # radar teleport / freecam outcome: {action, code, name}
     sync_status = pyqtSignal(dict)                   # multi-client sync bar: {action, state, ...}
     engine_health_changed = pyqtSignal(dict)         # engine health dashboard: {tiles, overall, report}
+    deck_changed = pyqtSignal(dict)                  # Deck Viewer snapshot: {ok, code, client, deck_name, main, tc, sections}
+    theme_changed = pyqtSignal(str)                  # UI theme applied live (Settings -> Appearance): classic | liquid_glass
 
     def __init__(self):
         super().__init__()
@@ -285,6 +287,7 @@ class Controller(QObject):
     def radar_freecam(self, entity: dict): ...                         # -> radar_action
     def sync_action(self, action: str, **opts): ...                    # -> sync_status
     def request_engine_health(self): ...                               # -> engine_health_changed
+    def request_deck(self): ...                                        # -> deck_changed
     def set_orbit_preset(self, name: str): ...                         # arena | topdown | lowhero | free
     def set_auto_orbit(self, on: bool): ...                            # off restores the elastic camera
     def request_worlds(self): ...                                      # -> worlds_changed
@@ -588,6 +591,9 @@ class MockController(Controller):
             d = {"ok": False, "code": "no_client", "tiles": tiles, "overall": EH.overall(tiles),
                  "report": EH.report_text(tiles, None)}
         self.engine_health_changed.emit(dict(d))
+    def request_deck(self):
+        self.log.append(("deck",))
+        self.deck_changed.emit(dict(getattr(self, "mock_deck", None) or {"ok": False, "code": "no_client"}))
     def set_orbit_preset(self, name): self.log.append(("orbit_preset", name))
     def set_auto_orbit(self, on): self.log.append(("auto_orbit", bool(on)))
     def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
@@ -641,7 +647,7 @@ class MockController(Controller):
 
 UI_EVENTS = ("UpdateHookedClients", "REResult", "ClientStatus", "CurrentPosReply", "TeleportResult", "QuestProgress",
              "RadarSnapshot", "RadarAction", "EngineHealth", "SyncStatus", "ZonePOIs", "TravelStatus", "Worlds",
-             "OrbitStatus", "DuelRoster", "FreecamSpeed")
+             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot")
 """Backend -> UI command types `QueueController.on_backend` turns into signals. The GUI queue pump (src.gui.main)
 forwards exactly this list: a type handled here but missing from the pump is silently dropped (v1.1.0: Radar stuck on
 "Waiting for a hooked client...", Engine Health stuck on "Checking...", Sync Bar status never updated)."""
@@ -709,6 +715,9 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.FreecamSpeed:
             self.freecam_speed_changed.emit(float(com.data or 0.0))
+            return
+        if com.com_type is GUICommandType.DeckSnapshot:
+            self.deck_changed.emit(dict(com.data or {}))
             return
         if com.com_type is not GUICommandType.UpdateHookedClients:
             return
@@ -953,6 +962,10 @@ class QueueController(Controller):
     def request_engine_health(self):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.GetEngineHealth, {})
+
+    def request_deck(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetDeck, {})
 
     def set_orbit_preset(self, name):
         from src.gui.commands import GUICommandType

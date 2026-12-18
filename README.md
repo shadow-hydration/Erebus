@@ -5,7 +5,7 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.1.1**
+**Version 1.1.2**
 
 ## Features
 - **Launcher / clients**: attach to running `WizardGraphicalClient.exe` instances, tile windows, hook/unhook/kill/relaunch, optional auto-attach.
@@ -25,14 +25,33 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   Extra name rules can be added in `%APPDATA%\Erebus\radar_rules.json` (`{"reagent": ["..."], "chest": [...]}`).
   Since 1.1.1 the map pans freely: drag with the left button (a "free pan" badge shows that it no longer follows you),
   zoom on the cursor with the wheel, `Recenter` / double click on an empty spot / `Home` to follow your wizard again.
+- **Radar 3D** (new in 1.1.2, Radar page only): a `2D / 3D` switch above the map. The 3D view is drawn with QPainter
+  (no OpenGL) from the same snapshots as the 2D map: left drag orbits (tilt 15-85°), right drag / `Shift` + drag /
+  middle drag pans, the wheel zooms, `Recenter` / `Home` / `C` / double click on empty space follow your wizard again
+  with the default angles; `Follow wizard heading` turns the view with you. A grid at your height and dashed
+  drop-lines show what is above or below you; `Zone outlines` draws the zone's static collision shapes when they are
+  already cached (never computed for the view). Click, tooltips, `Teleport here` and `Look in Freecam` work as in 2D.
+  The Mini-Map stays 2D.
+- **Other players** (new in 1.1.2): other people's wizards in your zone (purple hollow diamonds) on the Radar 2D / 3D and
+  the Mini-Map, with their own toggle next to `Other clients` (your hooked clients). Read from the zone entity list
+  (template `Player Object`, minus your hooked clients by global id and position), refreshed with the zone scan
+  (about every 2 s); names are not read, so they show as "Other players".
 - **Mini-Map overlay** (new in 1.1.1, off by default): a small always-on-top radar of the selected client over the game
   (windowed or borderless). Toggle it on the Radar page, in `Settings -> Overlays` or with the global key `Alt+M`
   (remappable). Locked it lets every click through to Wizard101; unlock it to move / resize it. Opacity and zoom are saved.
 - **HUD bar** (1.1.1): `CLI / BOT / SPD | World d/t · Zone d/t` at the top-left of the game window (it used to cover the
-  window buttons), draggable when unlocked, with a reset in `Settings -> Overlays`. The counters are the side quests of
+  window buttons), draggable when unlocked, with a reset in `Settings -> Overlays`. Since 1.1.2 it is transparent by
+  default (outlined text, readable on bright scenes); `HUD background` in `Settings -> Overlays` adds a dark plate. The counters are the side quests of
   the world / zone from the game's own badge files (`data/quest_catalog.json`, rebuilt with
   `tools/build_quest_catalog.py` after a game patch). Main-story quests are not listed in the client files and the client
   keeps no list of completed quests, so "done" shows `?` and a total that cannot be attributed honestly shows `?` too.
+- **Deck viewer** (Deck page, new in 1.1.2, read only): the selected client's equipped deck and Treasure Cards with
+  copies (`×3`), school, pip cost and spell type, totals, average pip cost, school bars, school filter, name search and
+  `Copy deck summary`. Card names / schools / types come from the game files (`Root.wad`, localized), pip costs from
+  the spells the client has loaded (unknown costs show `?`, never a guess). Sections the client does not expose say so.
+- **Liquid Glass 3D theme** (new in 1.1.2, `Settings -> Appearance -> Theme`): translucent layered glass surfaces with
+  light / shadow rims, glass intensity and tint controls (with reset), applied live. On Windows 11 the window also gets
+  the native Acrylic backdrop (Mica on 21H2); elsewhere it falls back silently. `Classic dark` stays the default.
 - **Kill calculator** (Stats page, new in 1.1.0): damage estimate of every damage spell in the hand of your hooked
   clients against the chosen enemy (school damage, pierce vs resist, critical vs block, blades, traps, shields,
   auras, random ranges) with a `LETHAL` badge, plus the live round counter and the spells seen per participant.
@@ -44,7 +63,7 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   Auto-Orbit with live speed, radius and height; turning it off restores the normal camera.
 - **Engine health** (Dev Utils): OK / WARN / FAIL lights for build profile (IT/US + hash), native hooks,
   camera / freecam, duel / stats and OrderedWorlds, with the full diagnostic report one click away.
-- **Bot, Combat, Camera, Flythrough, Stats, Dev Utils, Console, Settings**: native pages.
+- **Bot, Combat, Camera, Deck, Flythrough, Stats, Dev Utils, Console, Settings**: native pages.
 - **Scripts**: bot scripts (`.txt`) with live validation, pause/resume/stop and per-line error diagnostics.
 - **Overlay / HUD**: global show/hide hotkey, click-through HUD, command palette (`Ctrl+K`).
 - **RE Studio**: memory/type inspection tools and the `Erebus offset / AOB report` diagnostic.
@@ -125,6 +144,8 @@ Default worlds and zones ship in `data/waypoints.json` (read-only). Your own poi
 .venv\Scripts\python -m pytest
 .venv\Scripts\python tests\gui_smoke.py
 ```
+`gui_smoke.py` options (environment): `SMOKE_LANG=en|it`, `SMOKE_THEME=classic|liquid_glass`,
+`SMOKE_SIZES=1100x700,1024x680,1280x720`.
 
 ## License
 GPL-3.0-only, see [`LICENSE`](LICENSE). The engine in `src/erebus_core/` contains code derived from WizWalker and

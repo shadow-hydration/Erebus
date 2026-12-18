@@ -17,7 +17,9 @@ from typing import Iterable
 # ---------------------------------------------------------------- categories
 PLAYER, ALLY, MOB, BOSS, NPC, REAGENT, CHEST, PORTAL, INTERACT, QUEST = (
     "player", "ally", "mob", "boss", "npc", "reagent", "chest", "portal", "interact", "quest")
-CATEGORIES = (PLAYER, ALLY, MOB, BOSS, NPC, REAGENT, CHEST, PORTAL, INTERACT, QUEST)
+OTHER_PLAYER = "other_player"          # v1.1.2: wizards of other people in the zone (not one of our hooked clients)
+CATEGORIES = (PLAYER, ALLY, OTHER_PLAYER, MOB, BOSS, NPC, REAGENT, CHEST, PORTAL, INTERACT, QUEST)
+SOCIAL = (ALLY, OTHER_PLAYER)          # shown / hidden by their own toggles, independent of the list filter
 
 # list filter -> categories it shows ("" = all)
 FILTERS: dict[str, tuple[str, ...]] = {
@@ -104,6 +106,40 @@ def classify_entity(object_name: str, *, behaviors: Iterable[str] = (), boss: bo
     return None
 
 
+# ---------------------------------------------------------------- other players (v1.1.2)
+PLAYER_TEMPLATE = "Player Object"      # object template of every wizard body in the zone list (ours and others')
+SELF_RADIUS = 5.0                      # a wizard this close to one of our hooked clients IS that client
+
+
+def is_other_player(object_name: str, gid: int, pos: tuple[float, float, float], own_gids: Iterable[int],
+                    own_positions: Iterable[tuple[float, float, float]]) -> bool:
+    """A zone entity is another person's wizard when its template is the player template, its global id is none of our
+    hooked clients' and it does not stand on one of them (mount / pet re-parenting can give our own body another id).
+    Anything doubtful is NOT reported: a missed wizard is better than one of our own clients shown twice."""
+    if object_name != PLAYER_TEMPLATE:
+        return False
+    try:
+        if not gid or int(gid) in {int(g) for g in own_gids if g}:
+            return False
+        if not all(math.isfinite(float(v)) for v in pos):
+            return False
+    except (TypeError, ValueError):
+        return False
+    return all(math.dist(pos, o) > SELF_RADIUS for o in own_positions)
+
+
+def visible_categories(list_filter: str = "", *, show_clients: bool = True, show_players: bool = True) -> set[str]:
+    """Categories the map draws: the list filter's (never the social ones), the player, the quest goal, then
+    Other clients / Other players by their own toggles."""
+    cats = set(FILTERS.get(list_filter, FILTERS[""])) - set(SOCIAL)
+    cats |= {PLAYER, QUEST}
+    if show_clients:
+        cats.add(ALLY)
+    if show_players:
+        cats.add(OTHER_PLAYER)
+    return cats
+
+
 # ---------------------------------------------------------------- entities
 @dataclass
 class RadarEntity:
@@ -133,10 +169,14 @@ def distance(a: tuple[float, float, float], b: tuple[float, float, float]) -> fl
 
 
 def filter_entities(ents: Iterable[RadarEntity], *, category: str = "", query: str = "",
-                    origin: tuple[float, float, float] | None = None) -> list[RadarEntity]:
+                    origin: tuple[float, float, float] | None = None,
+                    visible: set[str] | None = None) -> list[RadarEntity]:
     """Entities of the filter's categories whose name contains every word of `query` (case-insensitive),
-    nearest first (distance filled in from `origin`); the player itself is never listed."""
+    nearest first (distance filled in from `origin`); the player itself is never listed. `visible` (the map's
+    categories) also drops Other clients / Other players whose toggle is off."""
     allowed = FILTERS.get(category, FILTERS[""])
+    if visible is not None:
+        allowed = tuple(c for c in allowed if c in visible)
     words = [w for w in (query or "").lower().split() if w]
     out = []
     for e in ents:

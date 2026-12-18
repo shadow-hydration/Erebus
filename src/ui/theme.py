@@ -1,7 +1,9 @@
 """Single UI configuration: colors, fonts, logo path, client-title prefix, global QSS.
 
 Everything visual lives here; pages/widgets import tokens, never hard-code colors.
-Flat, dark, high contrast: no gradients, no shadows, no decorative animation.
+Classic theme: flat, dark, high contrast: no gradients, no shadows, no decorative animation.
+Liquid Glass 3D (v1.1.2, opt-in): the same layout and tokens with layered translucent "glass" surfaces appended as a
+second QSS block (see `glass_qss`); the native Windows backdrop is handled by `src.ui.dwm`.
 """
 from __future__ import annotations
 
@@ -101,6 +103,163 @@ def contrast_ratio(a: str, b: str) -> float:
 
 
 set_accent(DEFAULT_ACCENT)
+
+# ---- UI themes (Settings -> Appearance, stored as `ui_theme`, applied live) ----
+THEMES = {"classic": "Classic dark", "liquid_glass": "Liquid Glass 3D"}
+DEFAULT_THEME = "classic"
+GLASS_TINTS = ("accent", "neutral", "cool", "warm")
+_TINT_HEX = {"neutral": "#9CA3AF", "cool": "#38BDF8", "warm": "#F59E0B"}
+GLASS_INTENSITY_RANGE = (0.2, 1.0)
+DEFAULT_GLASS_INTENSITY = 0.6
+DEFAULT_GLASS_TINT = "accent"
+THEME_NAME = DEFAULT_THEME
+GLASS_INTENSITY = DEFAULT_GLASS_INTENSITY
+GLASS_TINT = DEFAULT_GLASS_TINT
+
+
+def resolve_theme(name) -> str:
+    name = str(name or "").strip().lower().replace(" ", "_").replace("-", "_")
+    return name if name in THEMES else DEFAULT_THEME
+
+
+def clamp_glass_intensity(v) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return DEFAULT_GLASS_INTENSITY
+    if f != f:
+        return DEFAULT_GLASS_INTENSITY
+    lo, hi = GLASS_INTENSITY_RANGE
+    return round(min(hi, max(lo, f)), 2)
+
+
+def resolve_tint(name) -> str:
+    return name if name in GLASS_TINTS else DEFAULT_GLASS_TINT
+
+
+CLASSIC_TEXT_MUTED = "#9CA3AF"
+GLASS_TEXT_MUTED = "#B4BAC5"           # glass surfaces are lighter: secondary text one step brighter (>= 4.5:1)
+
+
+def set_theme(name, intensity=None, tint=None) -> str:
+    """Switch the UI theme (unknown -> classic). Callers re-apply build_qss() (restyle) and the DWM backdrop."""
+    global THEME_NAME, GLASS_INTENSITY, GLASS_TINT, TEXT_MUTED
+    THEME_NAME = resolve_theme(name)
+    TEXT_MUTED = GLASS_TEXT_MUTED if THEME_NAME == "liquid_glass" else CLASSIC_TEXT_MUTED
+    if intensity is not None:
+        GLASS_INTENSITY = clamp_glass_intensity(intensity)
+    if tint is not None:
+        GLASS_TINT = resolve_tint(tint)
+    return THEME_NAME
+
+
+def is_glass() -> bool:
+    return THEME_NAME == "liquid_glass"
+
+
+def _rgb(hex_rgb: str) -> tuple[int, int, int]:
+    h = hex_rgb.lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _hex(rgb) -> str:
+    return "#" + "".join(f"{max(0, min(255, int(round(c)))):02X}" for c in rgb)
+
+
+def mix(a: str, b: str, k: float) -> str:
+    """'#RRGGBB' a blended towards b by k (0..1)."""
+    ra, rb = _rgb(a), _rgb(b)
+    return _hex(tuple(x + (y - x) * k for x, y in zip(ra, rb)))
+
+
+def over(top: str, alpha: float, below: str) -> str:
+    """Opaque colour of `top` at `alpha` composited over `below` (contrast checks of translucent surfaces)."""
+    return mix(below, top, alpha)
+
+
+def glass_tint() -> str:
+    return ACCENT if GLASS_TINT == "accent" else _TINT_HEX[GLASS_TINT]
+
+
+def glass_tokens(intensity: float | None = None) -> dict:
+    """Colours / alphas of the glass block for an intensity (0.2..1). Alphas are 0..255 ints."""
+    i = clamp_glass_intensity(GLASS_INTENSITY if intensity is None else intensity)
+    tint = glass_tint()
+    return {
+        "i": i,
+        "bg_top": mix("#06080F", tint, 0.04 + 0.05 * i),
+        "bg_bottom": mix("#0E1322", tint, 0.05 + 0.06 * i),
+        "surface": int(6 + 10 * i),                 # white veil of a glass card
+        "surface_hi": int(12 + 18 * i),             # specular top of the card gradient
+        "edge_hi": int(55 + 80 * i),                # top / left rim (light catching the glass thickness)
+        "edge_lo": int(90 + 70 * i),                # bottom / right rim (shadow side)
+        "side": int(120 + 70 * i),                  # sidebar / header dark glass
+        "input": int(70 + 60 * i),                  # inset fields (darker than the card)
+        "tint": tint,
+    }
+
+
+def glass_card_hex(intensity: float | None = None) -> str:
+    """Brightest opaque colour a glass card can show (its specular top over the lighter background stop)."""
+    g = glass_tokens(intensity)
+    return over("#FFFFFF", g["surface_hi"] / 255, g["bg_bottom"])
+
+
+def glass_qss() -> str:
+    """Liquid Glass 3D overrides, appended after the classic rules (same selectors, later wins). Border radius stays
+    <= 10 px; text colours are the classic ones (contrast is checked against `glass_card_hex`)."""
+    g = glass_tokens()
+    a, hi, ehi, elo, side, inp = g["surface"], g["surface_hi"], g["edge_hi"], g["edge_lo"], g["side"], g["input"]
+    tr, tg, tb = _rgb(g["tint"])
+    glass = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,{hi}), stop:0.45 rgba(255,255,255,{a}),"
+             f" stop:1 rgba(255,255,255,{max(4, a // 2)}))")
+    bevel = (f"border-top: 1px solid rgba(255,255,255,{ehi}); border-left: 1px solid rgba(255,255,255,{ehi // 2});"
+             f" border-bottom: 1px solid rgba(0,0,0,{elo}); border-right: 1px solid rgba(0,0,0,{elo // 2});")
+    btn = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255,255,255,{hi + 10}), stop:1 rgba(255,255,255,{a}))")
+    btn_hover = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 rgba({tr},{tg},{tb},{60 + int(50 * g['i'])}),"
+                 f" stop:1 rgba(255,255,255,{a + 10}))")
+    prim = (f"qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {PRIMARY_HOVER}, stop:0.5 {PRIMARY}, stop:1 {PRIMARY_PRESSED})")
+    return f"""
+/* ---- Liquid Glass 3D ---- */
+QWidget#Root, QMainWindow, QDialog {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {g['bg_top']}, stop:1 {g['bg_bottom']}); }}
+QWidget#Content, QFrame#Pane {{ background: transparent; }}
+QFrame#Sidebar {{ background: rgba(6,9,18,{side}); border: none; border-right: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QWidget#TopHeader {{ background: rgba(6,9,18,{side // 2}); border-bottom: 1px solid rgba(255,255,255,{ehi // 3}); }}
+QPushButton#Nav:hover {{ background: rgba(255,255,255,{a + 14}); color: {TEXT}; }}
+QPushButton#Nav:checked {{ background: {glass}; color: {TEXT}; border-left: 2px solid {ACCENT}; }}
+QFrame#Group {{ background: transparent; border: none; border-top: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QFrame#Card, QFrame#SyncBar, QFrame#HealthTile, QFrame#CopyRow {{ background: {glass}; {bevel} border-radius: 10px; }}
+QFrame#SyncBar {{ border-left: 3px solid {ACCENT}; }}
+QFrame#UpdateBanner {{ background: {glass}; border-bottom: 1px solid {ACCENT}; }}
+QFrame#PaneHead, QFrame#Toolbar {{ background: rgba(6,9,18,{side // 2}); border-color: rgba(255,255,255,{ehi // 3}); }}
+QFrame#EmptyState {{ background: rgba(255,255,255,{a // 2}); border: 1px dashed rgba(255,255,255,{ehi}); border-radius: 10px; }}
+QPushButton#Btn {{ background: {btn}; {bevel} border-radius: 7px; color: {TEXT}; }}
+QPushButton#Btn:hover {{ background: {btn_hover}; border-top: 1px solid rgba(255,255,255,{min(255, ehi + 40)}); color: {TEXT}; }}
+QPushButton#Btn:pressed {{ background: rgba(0,0,0,{inp}); border-top: 1px solid rgba(0,0,0,{elo}); border-bottom: 1px solid rgba(255,255,255,{ehi // 2}); color: {TEXT}; }}
+QPushButton#Btn:checked {{ background: {btn_hover}; border: 1px solid {ACCENT}; color: {TEXT}; }}
+QPushButton#BtnPrimary, QPushButton[primary="true"] {{ background: {prim}; border: 1px solid {PRIMARY_BORDER}; border-top: 1px solid rgba(255,255,255,{ehi}); border-radius: 7px; color: {PRIMARY_FG}; }}
+QPushButton#BtnPrimary:hover, QPushButton[primary="true"]:hover {{ background: {PRIMARY_HOVER}; border-top: 1px solid rgba(255,255,255,{min(255, ehi + 50)}); color: {PRIMARY_FG}; }}
+QPushButton#BtnPrimary:pressed, QPushButton[primary="true"]:pressed {{ background: {PRIMARY_PRESSED}; color: {PRIMARY_FG}; }}
+QPushButton#Btn:disabled, QPushButton#BtnPrimary:disabled, QPushButton[primary="true"]:disabled {{ background: rgba(255,255,255,{a // 2}); border: 1px solid rgba(255,255,255,{a}); color: {TEXT_FAINT}; }}
+QPushButton#Seg {{ background: rgba(0,0,0,{inp // 2}); border: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QPushButton#Seg:hover {{ background: rgba(255,255,255,{a + 14}); color: {TEXT}; }}
+QPushButton#Seg:checked {{ background: {prim}; border-color: {PRIMARY_BORDER}; color: {PRIMARY_FG}; }}
+QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox, QPlainTextEdit, QTextEdit {{ background: rgba(0,0,0,{inp});
+    border: 1px solid rgba(255,255,255,{ehi // 3}); border-top: 1px solid rgba(0,0,0,{elo}); border-bottom: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus, QSpinBox:focus {{ border: 1px solid {ACCENT}; }}
+QFrame#Card QLineEdit, QFrame#Card QComboBox, QFrame#Card QSpinBox, QFrame#Card QDoubleSpinBox {{ background: rgba(0,0,0,{inp}); }}
+QComboBox QAbstractItemView, QMenu, QToolTip {{ background: {mix(g['bg_bottom'], '#FFFFFF', 0.06)}; border: 1px solid rgba(255,255,255,{ehi}); }}
+QTableWidget, QTreeWidget {{ background: rgba(0,0,0,{inp // 2}); alternate-background-color: transparent; }}
+QTableWidget::item:selected, QTreeWidget::item:selected {{ background: rgba({tr},{tg},{tb},{50 + int(40 * g['i'])}); }}
+QHeaderView::section {{ background: rgba(6,9,18,{side}); border-bottom: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QLabel#Badge, QLabel#StatusBadge {{ background: rgba(255,255,255,{a}); border: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QProgressBar {{ background: rgba(0,0,0,{inp}); border: 1px solid rgba(255,255,255,{ehi // 3}); }}
+QProgressBar::chunk {{ background: {prim}; }}
+QCheckBox::indicator {{ background: rgba(0,0,0,{inp}); border: 1px solid rgba(255,255,255,{ehi // 2}); }}
+QCheckBox::indicator:checked {{ background: {prim}; border: 1px solid {PRIMARY_BORDER}; }}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{ background: rgba(255,255,255,{ehi // 2}); }}
+QSplitter::handle {{ background: rgba(255,255,255,{ehi // 3}); }}
+"""
 
 # ---- metrics ----
 SIDEBAR_W = 200
@@ -336,4 +495,4 @@ QScrollBar:horizontal {{ height: 8px; background: transparent; margin: 0; }}
 QScrollBar::handle:horizontal {{ background: {BTN_BORDER}; border-radius: 4px; min-width: 24px; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 QToolTip {{ background: {CARD}; color: {TEXT}; border: 1px solid {CARD_BORDER}; padding: 4px 6px; }}
-{QSS_END}"""
+{glass_qss() if is_glass() else ""}{QSS_END}"""

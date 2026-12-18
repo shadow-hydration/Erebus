@@ -3485,6 +3485,10 @@ async def main():
                             asyncio.create_task(services.radar_freecam(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetEngineHealth:
                             asyncio.create_task(services.engine_health(dict(com.data or {})))
+                        case shadowgui.GUICommandType.GetDeck:
+                            _t = asyncio.create_task(services.deck_snapshot(dict(com.data or {})))
+                            _bg_tasks.add(_t)
+                            _t.add_done_callback(_bg_tasks.discard)
                         case shadowgui.GUICommandType.OrbitPreset:
                             _t = asyncio.create_task(combat_orbit.apply_preset(str(com.data or "arena"), "gui"))
                             _bg_tasks.add(_t)

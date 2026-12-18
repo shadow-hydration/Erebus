@@ -8,6 +8,8 @@ from src.gui.commands import GUICommand, GUICommandType as T
 from src import gui
 
 settings = SettingsManager()
+SMOKE_THEME = os.environ.get("SMOKE_THEME", "classic")          # v1.1.2: classic | liquid_glass
+settings.set_settings({"ui_theme": SMOKE_THEME})
 to_backend, to_gui = queue.Queue(), queue.Queue()
 errors = []
 
@@ -104,6 +106,47 @@ def check_v111_overlays():
     assert text == "Ahmarra ?/24  ·  Forbidden City ?/2", text
 
 
+def check_v112():
+    """v1.1.2: theme from settings, Deck page fed through the real pump, Radar 2D / 3D switch with an Other player,
+    transparent HUD by default."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.gui.shell import Hud
+    from src.ui import theme
+    from src.ui.pages.deck import DeckPage
+    from src.ui.pages.radar import RadarPage
+    card = {"template_id": 1, "name": "Scintilla", "internal": "Spark", "school": "Fire", "kind": "Damage", "pips": 1,
+            "xpip": False, "copies": 3, "enchantment": 0}
+    to_gui.put(GUICommand(T.DeckSnapshot, {"ok": True, "client": "p1", "deck_name": "Mazzo di Prova", "main": [card],
+                                           "tc": [], "sections": {"main": "ok", "tc": "empty", "pips": "ok",
+                                                                  "names": "localized"}}))
+    to_gui.put(GUICommand(T.RadarSnapshot, {
+        "ok": True, "zone": "WizardCity/WC_Hub",
+        "player": {"id": "me", "name": "", "category": "player", "x": 0, "y": 0, "z": 0, "yaw": 0.0},
+        "allies": [], "entities": [{"id": "p:9", "name": "", "category": "other_player", "x": 300, "y": 0, "z": 400}]}))
+    time.sleep(0.8)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        deck = next(w for w in ws if isinstance(w, DeckPage))
+        radar = next(w for w in ws if isinstance(w, RadarPage))
+        hud = next(w for w in ws if isinstance(w, Hud))
+        radar.set_mode("3d")
+        radar.canvas3d.resize(400, 400); radar.canvas3d.grab()
+        in3d = radar.canvas_stack.currentWidget() is radar.canvas3d and radar.canvas3d.player is not None
+        radar.set_mode("2d")
+        app = QApplication.instance()
+        return (deck.main_table.rowCount(), deck.main_table.item(0, 1).text() if deck.main_table.rowCount() else "",
+                in3d, any(e.category == "other_player" for e in radar._rows), hud.bg_opacity,
+                theme.THEME_NAME, "Liquid Glass 3D" in app.styleSheet())
+    rows, copies, in3d, other, hud_bg, name, glass_qss = on_gui(probe)
+    assert rows == 1 and copies == "×3", f"Deck page did not get the DeckSnapshot: {rows} {copies!r}"
+    assert in3d, "Radar 3D view did not switch / receive the snapshot"
+    assert other, "Other players entity not listed"
+    assert hud_bg == 0.0, f"HUD background not transparent by default: {hud_bg}"
+    assert name == SMOKE_THEME and glass_qss == (SMOKE_THEME == "liquid_glass"), (name, glass_qss)
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -182,7 +225,7 @@ def check_responsive_layout():
             keys = LA.key_widgets(page)
             keys_seen |= set(keys)
             problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
-        for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health"):
+        for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -257,6 +300,7 @@ def driver():
         assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
         check_v111_overlays()
+        check_v112()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -265,7 +309,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.1", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.2", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

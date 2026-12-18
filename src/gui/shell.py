@@ -7,7 +7,8 @@ import sys
 from ctypes import wintypes
 from typing import Callable
 
-from PyQt6.QtCore import QAbstractNativeEventFilter, QEvent, Qt, pyqtSignal
+from PyQt6.QtCore import QAbstractNativeEventFilter, QEvent, QPointF, QRectF, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QVBoxLayout, QWidget,
 )
@@ -107,6 +108,69 @@ def status_text(s: dict) -> str:
     return f"CLI {s.get('clients', 0)}  BOT {bot}  SPD " + (f"x{spd:g}" if spd else "off")
 
 
+HUD_BG_MAX = 0.8                 # slider ceiling of `hud_bg_opacity` (Settings -> Overlays)
+HUD_TEXT = "#F2F4F8"
+
+
+def clamp_hud_bg(v) -> float:
+    """Stored `hud_bg_opacity` -> 0..HUD_BG_MAX (anything malformed -> 0, the transparent default)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    if f != f:
+        return 0.0
+    return round(min(HUD_BG_MAX, max(0.0, f)), 2)
+
+
+class HudLabel(QLabel):
+    """HUD text drawn with a dark outline, so it stays readable over bright game scenes even with a fully
+    transparent background (v1.1.2). The optional background is a rounded plate whose alpha follows
+    `hud_bg_opacity`; at 0 nothing but the outlined text is painted."""
+
+    PAD_X, PAD_Y = 10, 4
+
+    def __init__(self, text: str = ""):
+        super().__init__(text)
+        self.bg_opacity = 0.0
+
+    def set_bg_opacity(self, v: float):
+        self.bg_opacity = clamp_hud_bg(v)
+        self.update()
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        s.setWidth(s.width() + 2 * self.PAD_X + 2)
+        s.setHeight(s.height() + 2 * self.PAD_Y + 2)
+        return s
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
+
+    def bg_color(self) -> QColor:
+        return QColor(8, 10, 14, int(round(255 * self.bg_opacity)))
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        if self.bg_opacity > 0:
+            p.setPen(QPen(QColor(255, 255, 255, int(48 * min(1.0, self.bg_opacity / 0.5))), 1))
+            p.setBrush(self.bg_color())
+            p.drawRoundedRect(r, 6, 6)
+        fm = self.fontMetrics()
+        path = QPainterPath()
+        y = (self.height() + fm.ascent() - fm.descent()) / 2
+        path.addText(QPointF(self.PAD_X + 1, y), self.font(), self.text())
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 0, 0, 220), 3.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        p.drawPath(path)                                          # outline first ...
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(HUD_TEXT))
+        p.drawPath(path)                                          # ... then the fill on top
+        p.end()
+
+
 class Hud(QWidget):
     """Bar shown over the game while the Erebus window is hidden: `CLI n  BOT x  SPD y  |  <World d/t · Zone d/t>`.
 
@@ -127,14 +191,14 @@ class Hud(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
-        self.label = QLabel("")
+        self.label = HudLabel("")
         self.label.setObjectName("HudText")
         lay.addWidget(self.label)
+        # v1.1.2: transparent by default (`hud_bg_opacity` 0); the text outline keeps it readable on any scene
         self.setStyleSheet(
             "#ErebusHud { background: transparent; }"
-            f"#HudText {{ color: #F2F4F8; font-family: {design.MONO_FONT}; font-size: 9pt; font-weight: 600;"
-            " background: rgba(8,10,14,232); border: 1px solid rgba(255,255,255,48); border-radius: 6px;"
-            " padding: 4px 10px; }")
+            f"#HudText {{ color: {HUD_TEXT}; font-family: {design.MONO_FONT}; font-size: 9pt; font-weight: 600;"
+            " background: transparent; border: none; padding: 0; }")
         self.offset = (12, 8)
         self.locked = True
         self._anchor_rect: tuple[int, int, int, int] | None = None
@@ -143,8 +207,14 @@ class Hud(QWidget):
         self._extra = ""
         self.update_snapshot({})
 
-    def configure(self, offset=None, locked: bool | None = None):
+    @property
+    def bg_opacity(self) -> float:
+        return self.label.bg_opacity
+
+    def configure(self, offset=None, locked: bool | None = None, bg_opacity=None):
         from src import overlay_prefs as OP
+        if bg_opacity is not None:
+            self.label.set_bg_opacity(bg_opacity)
         if offset is not None:
             self.offset = OP.hud_offset(offset)
         if locked is not None and bool(locked) != self.locked:

@@ -32,7 +32,7 @@ def test_all_sidebar_pages_are_native_in_pilot_window():
     _app()
     w = MainWindow(MockController())
     keys = [k for _, items in NAV_GROUPS for k, _l, _i in items]
-    assert len(keys) == 15                                   # + Radar (v1.1.0)
+    assert len(keys) == 16                                   # + Radar (v1.1.0), + Deck (v1.1.2)
     from src.ui.pages.base import PlaceholderPage
     assert not any(isinstance(p, PlaceholderPage) for p in w._pages.values())
     assert [type(w._pages[k]) for k in ("devutils", "bot", "combat", "console", "settings")] == [

@@ -61,13 +61,16 @@ class MinimapOverlay(QWidget):
 
     # ---- settings ----
     def _on_settings(self, ch: dict):
-        if any(str(k).startswith("minimap_") for k in ch):
+        if any(str(k).startswith(("minimap_", "radar_show_")) for k in ch):
             self.apply_settings()
 
     def apply_settings(self, initial: bool = False):
         c = self.ctl
         self.setWindowOpacity(OP.clamp_opacity(c.setting("minimap_opacity", 0.85)))
         self.canvas.zoom = OP.clamp_zoom(c.setting("minimap_zoom", 3), len(R.ZOOM_LEVELS))
+        from src.ui.pages.radar import social_toggles          # v1.1.2: same Other clients / Other players toggles
+        clients, players = social_toggles(c)
+        self.canvas.visible_cats = R.visible_categories("", show_clients=clients, show_players=players)
         self._set_locked(bool(c.setting("minimap_locked", True)))
         if initial:
             self._place()

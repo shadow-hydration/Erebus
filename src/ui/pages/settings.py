@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
-                             QScrollArea, QSpinBox, QVBoxLayout, QWidget)
+                             QScrollArea, QSlider, QSpinBox, QVBoxLayout, QWidget)
 
 from src.ui import theme
 from src.ui.controller import Controller
@@ -32,6 +32,15 @@ class _NoWheel:
 class _Combo(_NoWheel, QComboBox): pass
 class _Spin(_NoWheel, QSpinBox): pass
 class _DSpin(_NoWheel, QDoubleSpinBox): pass
+class _Slider(_NoWheel, QSlider): pass
+
+
+THEME_KEYS = ("ui_theme", "glass_intensity", "glass_tint")
+
+
+def _hud_max() -> float:
+    from src.gui.shell import HUD_BG_MAX
+    return HUD_BG_MAX
 
 
 class SettingsPage(Page):
@@ -89,6 +98,7 @@ class SettingsPage(Page):
         self.accent_combo.addItems([a["label"] for a in theme.ACCENT_PRESETS.values()])
         self.accent_combo.setFixedWidth(COMBO_W)
         l.addLayout(self._labeled(t("settings.accent"), self.accent_combo))
+        self._theme_controls(l)
         body.addWidget(c)
 
         c, l = self._card(tl('settings_sigil'))
@@ -214,6 +224,12 @@ class SettingsPage(Page):
         self.hud_quests = QCheckBox(t("settings.hud_show_quests")); self.hud_quests.setToolTip(t("settings.hud_show_quests_tip"))
         self.hud_lock = QCheckBox(t("settings.hud_locked")); self.hud_lock.setToolTip(t("settings.hud_locked_tip"))
         l.addWidget(self.hud_quests); l.addWidget(self.hud_lock)
+        self.hud_bg = _Slider(Qt.Orientation.Horizontal); self.hud_bg.setRange(0, int(round(_hud_max() * 100)))
+        self.hud_bg.setToolTip(t("settings.hud_bg_tip")); self.hud_bg.setMinimumWidth(120)
+        self.hud_bg_lbl = QLabel(); self.hud_bg_lbl.setObjectName("Muted"); self.hud_bg_lbl.setMinimumWidth(LABEL_W)
+        hb = QHBoxLayout(); hb.setSpacing(12); hb.setContentsMargins(0, 2, 0, 2)
+        hb.addWidget(self.hud_bg_lbl); hb.addWidget(self.hud_bg, 1)
+        l.addLayout(hb)
         row = QHBoxLayout(); row.setSpacing(8)
         self.hud_reset_btn = button(t("settings.hud_reset"), "reset")
         self.hud_reset_btn.setToolTip(t("settings.hud_reset_tip"))
@@ -235,25 +251,103 @@ class SettingsPage(Page):
         l.addWidget(self.minimap_key_status)
         self.hud_quests.toggled.connect(lambda on: ctl.save_local_setting("hud_show_quests", bool(on)))
         self.hud_lock.toggled.connect(lambda on: ctl.save_local_setting("hud_locked", bool(on)))
+        self.hud_bg.valueChanged.connect(lambda v: ctl.save_local_setting("hud_bg_opacity", round(v / 100, 2)))
         self.hud_reset_btn.clicked.connect(lambda _=False: self.reset_hud_position())
         self.minimap_key_btn.clicked.connect(lambda _=False: self.capture_minimap_key())
         self.minimap_key_reset_btn.clicked.connect(lambda _=False: self.reset_minimap_key())
         ctl.settings_changed.connect(lambda ch: self._load_overlays() if set(ch) & {
-            "hud_show_quests", "hud_locked", "minimap_hotkey", "overlay_hotkey"} else None)
+            "hud_show_quests", "hud_locked", "hud_bg_opacity", "minimap_hotkey", "overlay_hotkey"} else None)
         self._load_overlays()
         return c
 
     def _load_overlays(self, error: str = ""):
-        for w in (self.hud_quests, self.hud_lock):
+        from src.gui.shell import clamp_hud_bg
+        for w in (self.hud_quests, self.hud_lock, self.hud_bg):
             w.blockSignals(True)
         self.hud_quests.setChecked(self.ctl.setting("hud_show_quests", True) is not False)
         self.hud_lock.setChecked(self.ctl.setting("hud_locked", True) is not False)
-        for w in (self.hud_quests, self.hud_lock):
+        op = clamp_hud_bg(self.ctl.setting("hud_bg_opacity", 0.0))
+        self.hud_bg.setValue(int(round(op * 100)))
+        for w in (self.hud_quests, self.hud_lock, self.hud_bg):
             w.blockSignals(False)
+        self.hud_bg_lbl.setText(t("settings.hud_bg", n=int(round(op * 100))))
         cur = self.ctl.minimap_hotkey()
         self.minimap_key_btn.setText(cur)
         self.minimap_key_status.setText(error or t("settings.minimap_key_active", shortcut=cur))
         self.minimap_key_status.setStyleSheet(f"color: {theme.WARN};" if error else "")
+
+    # ---- Liquid Glass 3D (v1.1.2): theme + glass controls, applied live (GUI-only settings, no Save needed) ----
+    def _theme_controls(self, l):
+        ctl = self.ctl
+        self.theme_combo = _Combo(); self.theme_combo.setFixedWidth(COMBO_W)
+        for key in theme.THEMES:
+            self.theme_combo.addItem(t(f"settings.theme.{key}"), key)
+        self.theme_combo.setToolTip(t("settings.theme_tip"))
+        l.addLayout(self._labeled(t("settings.theme"), self.theme_combo))
+        self.glass_box = QWidget(); self.glass_box.setObjectName("Bare")
+        gl = QVBoxLayout(self.glass_box); gl.setContentsMargins(0, 0, 0, 0); gl.setSpacing(6)
+        self.glass_intensity = _Slider(Qt.Orientation.Horizontal)
+        lo, hi = theme.GLASS_INTENSITY_RANGE
+        self.glass_intensity.setRange(int(lo * 100), int(hi * 100)); self.glass_intensity.setMinimumWidth(120)
+        self.glass_intensity.setToolTip(t("settings.glass_intensity_tip"))
+        self.glass_lbl = QLabel(); self.glass_lbl.setObjectName("Muted"); self.glass_lbl.setFixedWidth(LABEL_W)
+        row = QHBoxLayout(); row.setSpacing(12); row.setContentsMargins(0, 2, 0, 2)
+        row.addWidget(self.glass_lbl); row.addWidget(self.glass_intensity, 1)
+        gl.addLayout(row)
+        self.glass_tint = _Combo(); self.glass_tint.setFixedWidth(COMBO_W)
+        for key in theme.GLASS_TINTS:
+            self.glass_tint.addItem(t(f"settings.glass_tint.{key}"), key)
+        gl.addLayout(self._labeled(t("settings.glass_tint"), self.glass_tint))
+        rr = QHBoxLayout(); rr.setSpacing(8)
+        self.glass_reset_btn = button(t("settings.glass_reset"), "reset")
+        self.glass_reset_btn.setToolTip(t("settings.glass_reset_tip"))
+        self.backdrop_lbl = QLabel(""); self.backdrop_lbl.setObjectName("Hint"); self.backdrop_lbl.setWordWrap(True)
+        rr.addWidget(self.glass_reset_btn); rr.addWidget(self.backdrop_lbl, 1)
+        gl.addLayout(rr)
+        l.addWidget(self.glass_box)
+        self.theme_combo.currentIndexChanged.connect(
+            lambda _=0: ctl.save_local_setting("ui_theme", self.theme_combo.currentData() or theme.DEFAULT_THEME))
+        self.glass_intensity.valueChanged.connect(lambda v: ctl.save_local_setting("glass_intensity", round(v / 100, 2)))
+        self.glass_tint.currentIndexChanged.connect(
+            lambda _=0: ctl.save_local_setting("glass_tint", self.glass_tint.currentData() or theme.DEFAULT_GLASS_TINT))
+        self.glass_reset_btn.clicked.connect(lambda _=False: self.reset_glass())
+        ctl.settings_changed.connect(lambda ch: self.apply_theme() if set(ch) & set(THEME_KEYS) else None)
+        self._load_theme_controls()
+
+    def _load_theme_controls(self):
+        c = self.ctl
+        name = theme.resolve_theme(c.setting("ui_theme", theme.DEFAULT_THEME))
+        inten = theme.clamp_glass_intensity(c.setting("glass_intensity", theme.DEFAULT_GLASS_INTENSITY))
+        tint = theme.resolve_tint(c.setting("glass_tint", theme.DEFAULT_GLASS_TINT))
+        for w in (self.theme_combo, self.glass_intensity, self.glass_tint):
+            w.blockSignals(True)
+        self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(name)))
+        self.glass_intensity.setValue(int(round(inten * 100)))
+        self.glass_tint.setCurrentIndex(max(0, self.glass_tint.findData(tint)))
+        for w in (self.theme_combo, self.glass_intensity, self.glass_tint):
+            w.blockSignals(False)
+        self.glass_lbl.setText(t("settings.glass_intensity", n=int(round(inten * 100))))
+        self.glass_box.setVisible(name == "liquid_glass")
+        return name, inten, tint
+
+    def apply_theme(self) -> str:
+        """Live theme switch: theme tokens -> app stylesheet (shell segment only) -> native backdrop. Returns the
+        backdrop mode really applied ('acrylic' | 'mica' | 'none' | 'unsupported')."""
+        from PyQt6.QtWidgets import QApplication
+        from src.ui import dwm
+        name, inten, tint = self._load_theme_controls()
+        theme.set_theme(name, inten, tint)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(theme.restyle(app.styleSheet()))
+        mode = dwm.apply_theme_window(self.window()) if self.window() is not None else "unsupported"
+        self.backdrop_lbl.setText(t(f"settings.backdrop.{mode}") if name == "liquid_glass" else "")
+        self.ctl.theme_changed.emit(name)
+        return mode
+
+    def reset_glass(self):
+        self.ctl.save_local_setting("glass_intensity", theme.DEFAULT_GLASS_INTENSITY)
+        self.ctl.save_local_setting("glass_tint", theme.DEFAULT_GLASS_TINT)
 
     def reset_hud_position(self):
         from src import overlay_prefs as OP
@@ -471,7 +565,8 @@ class SettingsPage(Page):
             UpdateDialog(self.ctl, rel, self.window()).exec()
 
     def layout_keys(self) -> dict:
-        return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock}
+        return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock, "hud_bg": self.hud_bg,
+                "theme": self.theme_combo}
 
     def exports(self) -> dict:
         return {"save": self.save, "load": self.load}

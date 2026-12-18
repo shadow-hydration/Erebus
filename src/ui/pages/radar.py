@@ -28,14 +28,28 @@ TABLE_REFRESH_S = 1.0
 REPLY_TIMEOUT_S = 2.0
 
 COLORS = {
-    R.PLAYER: "#ECEEF2", R.ALLY: "#38BDF8", R.MOB: "#F25F5C", R.BOSS: "#FF3B8D", R.NPC: "#F0B429",
-    R.REAGENT: "#3DD68C", R.CHEST: "#E8A33C", R.PORTAL: "#A78BFA", R.INTERACT: "#7DD3FC", R.QUEST: "#FDE047",
+    R.PLAYER: "#ECEEF2", R.ALLY: "#38BDF8", R.OTHER_PLAYER: "#E879F9", R.MOB: "#F25F5C", R.BOSS: "#FF3B8D",
+    R.NPC: "#F0B429", R.REAGENT: "#3DD68C", R.CHEST: "#E8A33C", R.PORTAL: "#A78BFA", R.INTERACT: "#7DD3FC",
+    R.QUEST: "#FDE047",
 }
-LEGEND = (R.PLAYER, R.ALLY, R.MOB, R.BOSS, R.NPC, R.REAGENT, R.CHEST, R.PORTAL, R.INTERACT, R.QUEST)
+LEGEND = (R.PLAYER, R.ALLY, R.OTHER_PLAYER, R.MOB, R.BOSS, R.NPC, R.REAGENT, R.CHEST, R.PORTAL, R.INTERACT, R.QUEST)
+MODES = ("2d", "3d")
 
 
 def category_label(cat: str) -> str:
     return str(t(f"radar.cat.{cat}"))
+
+
+def entity_label(e) -> str:
+    """Name shown for an entity; wizards of other players carry no readable name (category label instead)."""
+    if e is None:
+        return ""
+    return e.name or category_label(e.category)
+
+
+def social_toggles(ctl) -> tuple[bool, bool]:
+    """(show Other clients, show Other players) - GUI-only settings shared by the Radar page and the Mini-Map."""
+    return (ctl.setting("radar_show_clients", True) is not False, ctl.setting("radar_show_players", True) is not False)
 
 
 class RadarCanvas(QWidget):
@@ -200,7 +214,7 @@ class RadarCanvas(QWidget):
         if eid != self._hover:
             self._hover = eid
             ent = next((x for x in self.entities if x.id == eid), None)
-            self.setToolTip(f"{ent.name} · {category_label(ent.category)}" if ent else "")
+            self.setToolTip(f"{entity_label(ent)} · {category_label(ent.category)}" if ent else "")
 
     # ---- painting ----
     def paintEvent(self, _e):
@@ -300,6 +314,8 @@ class RadarCanvas(QWidget):
             self._star(p, x, y, 8, col)
         elif c == R.ALLY:
             self._arrow(p, x, y, v.screen_heading(e.yaw or 0.0), 8, col)
+        elif c == R.OTHER_PLAYER:
+            self._other_player(p, x, y, 6, col)
         else:
             r = 4.0 if c in (R.MOB, R.INTERACT) else 4.5
             p.drawEllipse(QPointF(x, y), r, r)
@@ -308,7 +324,15 @@ class RadarCanvas(QWidget):
             p.setPen(QPen(QColor(theme.TEXT), 1.6, Qt.PenStyle.DashLine))
             p.drawEllipse(QPointF(x, y), 12, 12)
             p.setPen(QColor(theme.TEXT))
-            p.drawText(QPointF(x + 14, y + 4), e.name)
+            p.drawText(QPointF(x + 14, y + 4), entity_label(e))
+
+    @staticmethod
+    def _other_player(p: QPainter, x: float, y: float, s: float, col: QColor):
+        """Hollow diamond with a dot: another person's wizard (no facing read, so no arrow)."""
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(col, 2.2))
+        p.drawPolygon(QPolygonF([QPointF(x, y - s), QPointF(x + s, y), QPointF(x, y + s), QPointF(x - s, y)]))
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QBrush(col))
+        p.drawEllipse(QPointF(x, y), 1.8, 1.8)
 
     def _player(self, p: QPainter, v: R.RadarView):
         cur = self._current() or (0, 0, 0)
@@ -388,8 +412,27 @@ class RadarPage(Page):
         self._selected = ""
 
         body = QHBoxLayout(); body.setSpacing(14)
-        self.canvas = RadarCanvas()
-        body.addWidget(self.canvas, 3)
+        from PyQt6.QtWidgets import QStackedWidget
+        from src.ui.radar3d_view import Radar3DCanvas
+        from src.ui.widgets.common import Segmented
+        self.canvas = RadarCanvas()                      # 2D map (also the Mini-Map's drawing code)
+        self.canvas3d = Radar3DCanvas()                  # v1.1.2: in-app 3D view, same feed / snapshots
+        self.canvas_stack = QStackedWidget()
+        self.canvas_stack.addWidget(self.canvas); self.canvas_stack.addWidget(self.canvas3d)
+        self.canvas_stack.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        mode = str(ctl.setting("radar_mode", "2d") or "2d")
+        self.mode = mode if mode in MODES else "2d"
+        self.mode_switch = Segmented([("2d", str(t("radar.mode_2d"))), ("3d", str(t("radar.mode_3d")))], self.mode)
+        self.mode_switch.setToolTip(str(t("radar.mode_tip")))
+        left = QVBoxLayout(); left.setSpacing(6)
+        mrow = QHBoxLayout(); mrow.setSpacing(8)
+        mrow.addWidget(self.mode_switch)
+        self.mode_hint = QLabel(str(t("radar3d.controls"))); self.mode_hint.setObjectName("Hint")
+        self.mode_hint.setWordWrap(True)
+        mrow.addWidget(self.mode_hint, 1)
+        left.addLayout(mrow)
+        left.addWidget(self.canvas_stack, 1)
+        body.addLayout(left, 3)
 
         side = QVBoxLayout(); side.setSpacing(8)
         fc, fl = card(t("radar.scanner"))
@@ -429,6 +472,16 @@ class RadarPage(Page):
         self.zoom_label = QLabel(); self.zoom_label.setObjectName("PageSub")
         opts.addWidget(self.rotate); opts.addWidget(self.recenter_btn); opts.addWidget(self.zoom_label)
         fl.addWidget(opts_w)
+        soc_w = QWidget(); soc_w.setObjectName("Bare")
+        soc = FlowLayout(soc_w, hspacing=10, vspacing=6); soc.setContentsMargins(0, 0, 0, 0)
+        self.show_clients = QCheckBox(str(t("radar.show_clients")))
+        self.show_clients.setToolTip(str(t("radar.show_clients_tip")))
+        self.show_players = QCheckBox(str(t("radar.show_players")))
+        self.show_players.setToolTip(str(t("radar.show_players_tip")))
+        self.outlines = QCheckBox(str(t("radar3d.outlines")))
+        self.outlines.setToolTip(str(t("radar3d.outlines_tip")))
+        soc.addWidget(self.show_clients); soc.addWidget(self.show_players); soc.addWidget(self.outlines)
+        fl.addWidget(soc_w)
         self.status = QLabel(); self.status.setObjectName("PageSub"); self.status.setWordWrap(True)
         fl.addWidget(self.status)
         side.addWidget(fc, 1)
@@ -461,16 +514,61 @@ class RadarPage(Page):
         self.table.itemSelectionChanged.connect(self._on_row_selected)
         self.table.cellDoubleClicked.connect(lambda r, _c: self._teleport(self._row_entity(r)))
         self.table.customContextMenuRequested.connect(self._table_menu)
-        self.canvas.entity_clicked.connect(self._select)
-        self.canvas.entity_activated.connect(lambda eid: self._teleport(self._by_id(eid)))
-        self.canvas.context_requested.connect(lambda eid, gp: self._menu(self._by_id(eid), gp))
+        for cv in (self.canvas, self.canvas3d):
+            cv.entity_clicked.connect(self._select)
+            cv.entity_activated.connect(lambda eid: self._teleport(self._by_id(eid)))
+            cv.context_requested.connect(lambda eid, gp: self._menu(self._by_id(eid), gp))
+            cv.pan_changed.connect(lambda panned, c=cv: self._on_pan(panned) if c is self.active_canvas() else None)
         self.tp_btn.clicked.connect(lambda: self._teleport(self._by_id(self._selected)))
         self.cam_btn.clicked.connect(lambda: self._freecam(self._by_id(self._selected)))
-        self.recenter_btn.clicked.connect(lambda _=False: self.canvas.recenter())
-        self.canvas.pan_changed.connect(self._on_pan)
+        self.recenter_btn.clicked.connect(lambda _=False: self.active_canvas().recenter())
+        self.mode_switch.changed.connect(self.set_mode)
+        self.show_clients.toggled.connect(lambda on: ctl.save_local_setting("radar_show_clients", bool(on)))
+        self.show_players.toggled.connect(lambda on: ctl.save_local_setting("radar_show_players", bool(on)))
+        self.outlines.toggled.connect(self._on_outlines)
+        ctl.settings_changed.connect(self._on_settings)
+        self._load_toggles()
+        self.set_mode(self.mode, save=False)
         self._update_buttons()
         self._update_zoom_label()
-        self._on_pan(False)
+
+    # ---- 2D / 3D (v1.1.2) ----
+    def active_canvas(self) -> RadarCanvas:
+        return self.canvas3d if self.mode == "3d" else self.canvas
+
+    def set_mode(self, mode: str, save: bool = True):
+        mode = mode if mode in MODES else "2d"
+        self.mode = mode
+        self.mode_switch.set_value(mode)
+        self.canvas_stack.setCurrentWidget(self.active_canvas())
+        self.mode_hint.setText(str(t("radar3d.controls" if mode == "3d" else "radar.controls_2d")))
+        self.outlines.setVisible(mode == "3d")
+        self.rotate.setText(str(t("radar3d.follow_heading" if mode == "3d" else "radar.rotate")))
+        self.rotate.blockSignals(True); self.rotate.setChecked(self.active_canvas().rotate); self.rotate.blockSignals(False)
+        self._on_pan(self.active_canvas().panned)
+        self.active_canvas().update()
+        if save and self.ctl.setting("radar_mode", "2d") != mode:
+            self.ctl.save_local_setting("radar_mode", mode)
+
+    def _on_outlines(self, on: bool):
+        self.canvas3d.show_outlines = bool(on)
+        self.canvas3d.update()
+        if (self.ctl.setting("radar3d_outlines", True) is not False) != bool(on):
+            self.ctl.save_local_setting("radar3d_outlines", bool(on))
+
+    def _load_toggles(self):
+        clients, players = social_toggles(self.ctl)
+        outlines = self.ctl.setting("radar3d_outlines", True) is not False
+        for w, v in ((self.show_clients, clients), (self.show_players, players), (self.outlines, outlines)):
+            w.blockSignals(True); w.setChecked(v); w.blockSignals(False)
+        self.canvas3d.show_outlines = outlines
+
+    def _on_settings(self, ch: dict):
+        if {"radar_show_clients", "radar_show_players", "radar3d_outlines"} & set(ch):
+            self._load_toggles()
+            self._refilter(force=True)
+        if "radar_mode" in ch and ch["radar_mode"] != self.mode:
+            self.set_mode(str(ch["radar_mode"]), save=False)
 
     # ---- lifecycle: only poll / paint while visible (the overlay keeps the shared feed alive on its own) ----
     def showEvent(self, e):
@@ -484,7 +582,7 @@ class RadarPage(Page):
         super().hideEvent(e)
 
     def _tick_paint(self):
-        self.canvas.update()
+        self.active_canvas().update()
         self._update_zoom_label()
 
     def _tick_poll(self):
@@ -508,6 +606,7 @@ class RadarPage(Page):
             self._player = None
             self._all = []
             self.canvas.set_snapshot(None, [])
+            self.canvas3d.set_snapshot(None, [])
             self.status.setText(str(t("radar.no_client" if snap.get("code") == "no_client" else "radar.read_error")))
             self._refilter(force=True)
             return
@@ -518,6 +617,8 @@ class RadarPage(Page):
         ents += [R.RadarEntity.from_dict(d) for d in snap.get("entities") or []]
         self._all = ents
         self.canvas.set_snapshot(self._player, ents)
+        self.canvas3d.set_snapshot(self._player, ents)
+        self.canvas3d.zone = str(snap.get("zone") or "")
         if not self.status.property("sticky"):
             self.status.setText(str(t("radar.count", n=len(snap.get("entities") or []), zone=snap.get("zone", ""))))
         self._refilter()
@@ -532,15 +633,18 @@ class RadarPage(Page):
             return
         self._table_at = now
         key = self.filter.currentData() or ""
-        self.canvas.visible_cats = set(R.FILTERS.get(key, R.CATEGORIES)) | {R.PLAYER, R.ALLY, R.QUEST}
-        self._rows = R.filter_entities(self._all, category=key, query=self.search.text(), origin=self._origin())
+        clients, players = social_toggles(self.ctl)
+        cats = R.visible_categories(key, show_clients=clients, show_players=players)
+        self.canvas.visible_cats = self.canvas3d.visible_cats = cats
+        self._rows = R.filter_entities(self._all, category=key, query=self.search.text(), origin=self._origin(),
+                                       visible=cats)
         sel = self._selected
         self.table.blockSignals(True)
         bar = self.table.verticalScrollBar().value()
         self.table.setRowCount(len(self._rows))
         for i, e in enumerate(self._rows):
             dist = f"{e.dist:,.0f}" if e.dist is not None else "-"
-            for col, text in enumerate((e.name, category_label(e.category), dist)):
+            for col, text in enumerate((entity_label(e), category_label(e.category), dist)):
                 item = self.table.item(i, col)
                 if item is None:
                     item = QTableWidgetItem()
@@ -568,14 +672,14 @@ class RadarPage(Page):
     # ---- selection / actions ----
     def _select(self, eid: str):
         self._selected = eid
-        self.canvas.highlight = eid
+        self.canvas.highlight = self.canvas3d.highlight = eid
         self._refilter(force=True)
 
     def _on_row_selected(self):
         rows = self.table.selectionModel().selectedRows()
         e = self._row_entity(rows[0].row()) if rows else None
         self._selected = e.id if e else ""
-        self.canvas.highlight = self._selected
+        self.canvas.highlight = self.canvas3d.highlight = self._selected
         self._update_buttons()
 
     def _update_buttons(self):
@@ -585,11 +689,11 @@ class RadarPage(Page):
         self.cam_btn.setEnabled(actionable)
 
     def _on_rotate(self, on: bool):
-        self.canvas.rotate = bool(on)
-        self.canvas.update()
+        self.active_canvas().rotate = bool(on)          # 2D: rotate with the view; 3D: follow the wizard's heading
+        self.active_canvas().update()
 
     def _update_zoom_label(self):
-        self.zoom_label.setText(str(t("radar.zoom", n=self.canvas.zoom + 1, total=len(R.ZOOM_LEVELS))))
+        self.zoom_label.setText(str(t("radar.zoom", n=self.active_canvas().zoom + 1, total=len(R.ZOOM_LEVELS))))
 
     def _menu(self, e: R.RadarEntity | None, global_pos):
         if e is None or e.category == R.PLAYER:
@@ -610,14 +714,14 @@ class RadarPage(Page):
             return
         code = R.teleport_guard(e, current_zone=self._snap.get("zone", ""), in_combat=False, player_pos=self._origin())
         if code != "ok":                                  # cheap pre-check; the backend re-checks with fresh state
-            self._on_action({"action": "teleport", "code": code, "name": e.name})
+            self._on_action({"action": "teleport", "code": code, "name": entity_label(e)})
             return
-        self.ctl.radar_teleport(e.to_dict())
+        self.ctl.radar_teleport({**e.to_dict(), "name": entity_label(e)})
 
     def _freecam(self, e: R.RadarEntity | None):
         if e is None or e.category == R.PLAYER:
             return
-        self.ctl.radar_freecam(e.to_dict())
+        self.ctl.radar_freecam({**e.to_dict(), "name": entity_label(e)})
 
     def _on_action(self, d: dict):
         code = str(d.get("code") or "error")
@@ -627,8 +731,8 @@ class RadarPage(Page):
         self._sticky.start()
 
     def layout_keys(self) -> dict:
-        return {"canvas": self.canvas, "entity_scanner": self.table, "teleport": self.tp_btn,
-                "radar_recenter": self.recenter_btn, "minimap_controls": self.minimap}
+        return {"canvas": self.active_canvas(), "entity_scanner": self.table, "teleport": self.tp_btn,
+                "radar_recenter": self.recenter_btn, "minimap_controls": self.minimap, "radar_mode": self.mode_switch}
 
     def exports(self) -> dict:
-        return {"canvas": self.canvas, "table": self.table}
+        return {"canvas": self.canvas, "canvas3d": self.canvas3d, "table": self.table, "set_mode": self.set_mode}

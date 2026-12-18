@@ -70,6 +70,9 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     if _cherax:
         from src.ui import theme as ui_theme
         ui_theme.set_accent((settings.get_setting('ui_accent') if settings else None) or ui_theme.DEFAULT_ACCENT)
+        if settings is not None:                     # v1.1.2: Liquid Glass 3D (or classic), applied before the QSS
+            ui_theme.set_theme(settings.get_setting('ui_theme'), settings.get_setting('glass_intensity'),
+                               settings.get_setting('glass_tint'))
         theme_dict = ui_theme.legacy_theme_dict()
 
     # Set AppUserModelID so Windows uses our icon in taskbar/process list
@@ -124,6 +127,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     if _cherax:
         from src.ui.window import apply_dark_titlebar
         apply_dark_titlebar(window)                 # native title bar fused with the dark theme (DWM)
+        from src.ui import dwm as _dwm
+        _dwm.apply_theme_window(window)              # Liquid Glass 3D: Acrylic / Mica backdrop, silent fallback
     window.setStyleSheet(styles['groupbox_style'])
     if _cherax:
         window.resize(1080, 700)
@@ -425,6 +430,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
         tabs.addTab(TeleportsPage(ui_ctl), 'Teleports', native=True)
         from src.ui.pages.radar import RadarPage     # sidebar key "radar", right after Teleports
         tabs.addTab(RadarPage(ui_ctl), 'Radar', native=True)
+        from src.ui.pages.deck import DeckPage       # v1.1.2: sidebar key "deck" (AUTOMATION, after Stats)
+        tabs.addTab(DeckPage(ui_ctl), 'Deck', native=True)
 
     ctx.current_tab_name = tl('camera')
     if ui_ctl is not None:
@@ -631,12 +638,14 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     # ==================== Overlay / HUD / hotkeys / palette ====================
     hud = Hud()
     if settings is not None:
-        hud.configure(offset=settings.get_setting('hud_offset'), locked=settings.get_setting('hud_locked') is not False)
+        hud.configure(offset=settings.get_setting('hud_offset'), locked=settings.get_setting('hud_locked') is not False,
+                      bg_opacity=settings.get_setting('hud_bg_opacity') or 0.0)
     if ui_ctl is not None:
         hud.moved.connect(lambda off: ui_ctl.save_local_setting('hud_offset', [int(off[0]), int(off[1])]))
         ui_ctl.settings_changed.connect(
-            lambda ch: hud.configure(offset=ch.get('hud_offset'), locked=ch.get('hud_locked'))
-            if {'hud_offset', 'hud_locked'} & set(ch) else None)
+            lambda ch: hud.configure(offset=ch.get('hud_offset'), locked=ch.get('hud_locked'),
+                                     bg_opacity=ch.get('hud_bg_opacity'))
+            if {'hud_offset', 'hud_locked', 'hud_bg_opacity'} & set(ch) else None)
     scripts_exports = ctx.exports.get('scripts', {})
     workspace_exports = ctx.exports.get('workspace', {})
 

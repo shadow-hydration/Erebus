@@ -17,6 +17,7 @@ NAV_GROUPS = (
               ("workspace", "Workspace", "workspace"), ("hotkeys", "Hotkeys", "hotkeys"),
               ("teleports", "Teleports", "teleport"), ("radar", "Radar", "radar"))),
     ("AUTOMATION", (("combat", "Combat", "combat"), ("bot", "Bot", "bot"), ("stats", "Stats", "stats"),
+                    ("deck", "Deck", "deck"),
                     ("flythrough", "Flythrough", "flythrough"), ("camera", "Camera", "camera"))),
     ("DEVELOPER", (("restudio", "RE Studio", "restudio"), ("devutils", "Dev Utils", "devutils"),
                    ("console", "Console", "console"))),

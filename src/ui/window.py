@@ -26,6 +26,7 @@ from src.ui.pages.settings import SettingsPage
 from src.ui.pages.stats import StatsPage
 from src.ui.pages.teleports import TeleportsPage
 from src.ui.pages.radar import RadarPage
+from src.ui.pages.deck import DeckPage
 from src.ui.pages.workspace import WorkspacePage
 from src.ui.sidebar import NAV_GROUPS, Sidebar
 from src.version import APP_VERSION
@@ -154,7 +155,7 @@ class MainWindow(QWidget):
         for _, items in NAV_GROUPS:
             for key, label, _ico in items:
                 page = {"launcher": LauncherPage, "scripts": ScriptsPage, "hotkeys": HotkeysPage,
-                         "workspace": WorkspacePage, "teleports": TeleportsPage, "radar": RadarPage, "camera": CameraPage, "stats": StatsPage,
+                         "workspace": WorkspacePage, "teleports": TeleportsPage, "radar": RadarPage, "deck": DeckPage, "camera": CameraPage, "stats": StatsPage,
                          "flythrough": FlythroughPage, "devutils": DevUtilsPage, "restudio": REStudioPage, "bot": BotPage,
                          "combat": CombatPage, "console": ConsolePage, "settings": SettingsPage}.get(key)
                 page = page(ctl) if page else PlaceholderPage(label)
@@ -175,6 +176,8 @@ class MainWindow(QWidget):
         self._grip.setFixedSize(14, 14)
         self._grip.hide()                                 # native frame resizes by itself
         apply_dark_titlebar(self)
+        from src.ui import dwm
+        dwm.apply_theme_window(self)
 
     def _toggle_pin(self):
         on = not self.titlebar._pinned
@@ -183,7 +186,8 @@ class MainWindow(QWidget):
         self.ctl.set_setting("on_top", on)               # persisted setting
         self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, on)   # actual window state
         self.show()                                      # flag change hides the window
-        apply_dark_titlebar(self)
+        from src.ui import dwm
+        dwm.apply_theme_window(self)
 
     def _on_update_checked(self, rel, _error, _manual):
         self.sidebar.set_update(rel.version if rel is not None else None)

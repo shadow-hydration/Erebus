@@ -75,6 +75,15 @@ DEFAULT_SETTINGS = {
     "minimap_zoom": 3,               # index into radar.ZOOM_LEVELS
     "minimap_geometry": None,        # [x, y, w, h] once moved / resized; None = top-right of the game window
     "minimap_hotkey": "Alt+M",
+    # v1.1.2 (GUI-only as well)
+    "hud_bg_opacity": 0.0,           # HUD bar background: 0 = transparent (text outline keeps it readable), max 0.6
+    "radar_mode": "2d",              # Radar page view: 2d | 3d (the Mini-Map is always 2D)
+    "radar_show_clients": True,      # Radar / Mini-Map: Other clients (our hooked clients)
+    "radar_show_players": True,      # Radar / Mini-Map: Other players (other people's wizards in the zone)
+    "radar3d_outlines": True,        # Radar 3D: static zone outlines when already cached
+    "ui_theme": "classic",           # classic | liquid_glass
+    "glass_intensity": 0.6,          # Liquid Glass 3D: glass strength 0.2..1.0
+    "glass_tint": "accent",          # Liquid Glass 3D: accent | neutral | cool | warm
     "active_profile": "Questing",
     "extra_script_dirs": [],
     # Verify/patch game files (via the bundled wizpatch binary) before launching.
