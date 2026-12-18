@@ -68,7 +68,11 @@ DEFAULT_SETTINGS = {
     # v1.1.1 overlays (GUI-only: saved with save_local_setting, never sent to the backend)
     "hud_show_quests": True,         # `<World> d/t · <Zone> d/t` side-quest counters in the HUD / top bar
     "hud_locked": True,              # click-through; unlocked = draggable
-    "hud_offset": [12, 8],           # px from the game window's TOP-LEFT corner (left aligned, clear of the caption buttons)
+    "hud_offset": [12, 8],           # v1.1.1-1.2.0 drag offset, read only to migrate a dragged bar (overlay_prefs)
+    # v1.2.1: px from the game window's TOP-LEFT corner (Settings -> Overlays, live). None = default (124, 8): clear of
+    # the Crown Shop button in the game's top-left corner
+    "hud_offset_x": None,
+    "hud_offset_y": None,
     "minimap_enabled": False,        # Mini-Map 2D overlay: off on first start
     "minimap_locked": True,          # locked = click-through (clicks reach Wizard101)
     "minimap_opacity": 0.85,

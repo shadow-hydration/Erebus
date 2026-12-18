@@ -323,7 +323,7 @@ def test_minimap_geometry_validation():
 def test_hud_is_left_aligned_and_clear_of_the_caption_buttons():
     game = (100, 50, 1600, 900)
     x, y = OP.hud_position(game, (700, 26))
-    assert (x, y) == (112, 58)
+    assert (x, y) == (224, 58)                                         # v1.2.1: x 124, clear of the Crown Shop
     assert x + 700 < game[0] + game[2] - OP.CAPTION_RESERVE               # never under _ □ × at the top right
     assert OP.hud_position(game, (700, 26), (5000, -40)) == (100 + 1600 - 700, 50)   # clamped inside
     assert OP.hud_position(game, (2000, 26)) == (100, 58)              # wider than the window: from its left edge
@@ -338,11 +338,11 @@ def test_hud_widget_anchor_text_elision_and_drag_offset():
     _app()
     hud = Hud()
     hud.update_snapshot({"clients": 2, "bot": {"state": "idle"}, "speed": None})
-    hud.set_extra("Ahmarra ?/24  ·  Forbidden City ?/2")
+    hud.set_extra("Ahmarra · Forbidden City  ·  Z ?/2  ·  W ?/82")
     hud.anchor((100, 50, 1600, 900))
     hud.show()
-    assert (hud.x(), hud.y()) == (112, 58)
-    assert hud.label.text() == "CLI 2  BOT idle  SPD off   |   Ahmarra ?/24  ·  Forbidden City ?/2"   # no truncation
+    assert (hud.x(), hud.y()) == (224, 58)
+    assert hud.label.text() == "CLI 2  BOT idle  SPD off   |   Ahmarra · Forbidden City  ·  Z ?/2  ·  W ?/82"
     hud.anchor((0, 0, 260, 400))                                        # tiny window: elided, full text in tooltip
     assert hud.label.text().count("…") == 1 and "Forbidden City" in hud.label.toolTip()
     hud.anchor((100, 50, 1600, 900))
@@ -355,7 +355,7 @@ def test_hud_widget_anchor_text_elision_and_drag_offset():
     QTest.mouseRelease(hud, Qt.MouseButton.LeftButton, pos=QPoint(55, 25))
     assert moved and moved[-1] == (hud.x() - 100, hud.y() - 50)
     hud.configure(offset=list(OP.HUD_DEFAULT_OFFSET), locked=True)     # Settings -> reset position
-    assert (hud.x(), hud.y()) == (112, 58) and hud.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+    assert (hud.x(), hud.y()) == (224, 58) and hud.testAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
 
 
 def test_top_header_shows_status_then_quest_text_left_aligned():
@@ -408,11 +408,12 @@ def test_catalog_from_badge_trees_counts_or_groups_once_and_expands_badges():
     ah = cat["worlds"]["AH"]
     assert ah["world_dir"] == "Ahmarra"                                # by the badge's world filter, not G14_AH
     assert ah["total"] == 7                                            # 6 quests + 1 spell OR group (+1 via Sub)
-    assert {k: z["total"] for k, z in ah["zones"].items()} == {"Z00": 2, "Z01": 1, "Z06": 2, "Z08": 1}
+    assert {k: z["total"] for k, z in ah["zones"].items()} == {"Z00": 2, "Z01": 1, "Z06": 2, "Z08": 1, "Z09": 0}
     assert ah["zones"]["Z06"]["dir"] == "AH_Z06_ForbiddenCity" and ah["zones"]["Z00"]["dir"] == "AH_Z00_BaleFlotilla"
     assert ah["unmapped"] == {"SPELL": 1}                              # school spells: world-level only
-    lg = cat["worlds"]["LG"]
-    assert lg["ambiguous"] and lg["total"] is None and lg["zones"] == {}   # 'X OR all of these': no honest number
+    lg = cat["worlds"]["LG"]                                           # v1.2.1: every quest is listed, main + side
+    assert not lg["ambiguous"] and (lg["total"], lg["main"], lg["side"]) == (3, 1, 2)
+    assert {k: z["total"] for k, z in lg["zones"].items()} == {"LG_Hub": 2}
 
 
 def test_zone_code_matching_rules():
@@ -434,14 +435,14 @@ def test_counts_format_and_honest_fallbacks(tmp_path):
     c = QC.counts(cat, "Ahmarra/AH_Z06_ForbiddenCity", ["QT_F1", "QT_B1", "QT_X"])
     assert (c["world_total"], c["zone_total"], c["world_done"], c["zone_done"]) == (7, 2, None, None)
     assert (c["world_active"], c["zone_active"]) == (2, 1)
-    assert QC.overlay_text(c, "Ahmarra", "Forbidden City") == "Ahmarra ?/7  ·  Forbidden City ?/2"
+    assert QC.overlay_text(c, "Ahmarra", "Forbidden City") == "Ahmarra · Forbidden City  ·  Z ?/2  ·  W ?/7"
     assert QC.overlay_text(c, "Ahmarra", "Forbidden City", show_counts=False) == "Ahmarra · Forbidden City"
     inner = QC.counts(cat, "Ahmarra/Interiors/AH_Z00I06_TrooperTransport")
     assert inner["zone_key"] == "Z00" and inner["zone_total"] == 2 and inner["zone_dir"] == "AH_Z00_BaleFlotilla"
     z9 = QC.counts(cat, "Ahmarra/AH_Z09_AkashicCityW")
-    assert z9["zone_total"] is None and QC.overlay_text(z9, "Ahmarra", "Akashic City W").endswith("?/?")
+    assert z9["zone_total"] is None and "Z ?/?" in QC.overlay_text(z9, "Ahmarra", "Akashic City W")
     lg = QC.counts(cat, "Legacy/LG_Hub")
-    assert lg["world_total"] is None and QC.overlay_text(lg, "Legacy", "Hub") == "Legacy ?/?  ·  Hub ?/?"
+    assert lg["world_total"] == 3 and QC.overlay_text(lg, "Legacy", "Hub") == "Legacy · Hub  ·  Z ?/2  ·  W ?/3"
     none = QC.counts(cat, "Nowhere/NW_Z01_Somewhere")
     assert none["world"] == "" and QC.overlay_text(none, "Nowhere", "Somewhere") == "Nowhere · Somewhere"
     assert QC.Catalog.load(tmp_path / "missing.json").worlds == {}
@@ -456,10 +457,11 @@ def test_bundled_catalog_matches_the_it_client_badges():
     cat = QC.Catalog.load()
     assert cat.client.startswith("Wizard_") and len(cat.worlds) >= 20
     c = QC.counts(cat, "Ahmarra/AH_Z06_ForbiddenCity")
-    assert (c["world_total"], c["zone_total"]) == (24, 2) and c["badges"] == ["FinishAllAhmarraSideQuests"]
-    assert QC.counts(cat, "WizardCity/WC_Hub")["world_total"] is None  # Wizard City's legacy OR tree: '?'
+    assert QC.counts(cat, "Ahmarra/AH_Z06_ForbiddenCity", scope="side")["zone_total"] == 2   # side quests as in 1.1.1
+    assert cat.totals("AH", None, "side") == 24 and "FinishAllAhmarraSideQuests" in c["badges"]
+    assert QC.counts(cat, "WizardCity/WC_Hub")["world_total"]          # v1.2.1: Wizard City has totals too
     raw = json.loads(QC.data_path().read_text(encoding="utf-8"))
-    assert "Main-story quests are not listed" in raw["doc"]
+    assert raw["version"] == 2 and "main" in raw["doc"].lower()
 
 
 def test_quest_badge_shows_counters_and_respects_the_toggle(tmp_path):
@@ -480,16 +482,16 @@ def test_quest_badge_shows_counters_and_respects_the_toggle(tmp_path):
     b.on_raw({"ok": True, "zone": "Ahmarra/AH_Z06_ForbiddenCity", "tracked": None,
               "active": [{"id": 1, "key": "QT_F1", "mainline": False}],
               "names": {"world": "Ahmarra", "zone": "Città Proibita"}})
-    assert b.label.text() == "Ahmarra ?/7  ·  Città Proibita ?/2" and texts[-1] == b.label.text()
+    assert b.label.text() == "Ahmarra · Città Proibita  ·  Z ?/2  ·  W ?/7" and texts[-1] == b.label.text()
     tip = b.toolTip()
-    assert "FinishAllAhmarraSideQuests" in tip and "?" in tip and "AH_Z06_ForbiddenCity" in tip
+    assert "?/2" in tip and "?/7" in tip and "AH_Z06_ForbiddenCity" in tip     # v1.2.1: zone + world lines
     b.on_raw({"ok": False, "code": "not_ready"})                       # a later not_ready keeps the last good text
-    assert b.label.text() == "Ahmarra ?/7  ·  Città Proibita ?/2"
+    assert b.label.text() == "Ahmarra · Città Proibita  ·  Z ?/2  ·  W ?/7"
     ctl.save_local_setting("hud_show_quests", False)
     assert b.label.text() == "Ahmarra · Città Proibita"
     ctl.save_local_setting("hud_show_quests", True)
     b.on_raw({"ok": True, "zone": "Ahmarra/AH_Z06_ForbiddenCity", "tracked": None, "active": []})
-    assert b.label.text() == "Ahmarra ?/7  ·  Forbidden City ?/2"      # no game display name: cleaned folder name
+    assert b.label.text() == "Ahmarra · Forbidden City  ·  Z ?/2  ·  W ?/7"   # no display name: cleaned folder
 
 
 class _Q:

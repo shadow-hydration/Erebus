@@ -174,10 +174,12 @@ class HudLabel(QLabel):
 class Hud(QWidget):
     """Bar shown over the game while the Erebus window is hidden: `CLI n  BOT x  SPD y  |  <World d/t · Zone d/t>`.
 
-    v1.1.1: anchored at the TOP-LEFT of the game window (`hud_offset`, default 12, 8) - the old top-right anchor sat
-    on the caption buttons (_ □ ×) of the game / any maximised window and cut the zone name. High-contrast
-    background, text elided only when it would run past the game window's right edge. Click-through while locked
-    (`hud_locked`, default); unlocked it can be dragged and `moved` reports the new offset (Settings has a reset)."""
+    v1.1.1: anchored at the TOP-LEFT of the game window - the old top-right anchor sat on the caption buttons (_ □ ×)
+    of the game / any maximised window and cut the zone name. v1.2.1: default offset (124, 8) so the bar no longer
+    covers Wizard101's Crown Shop button in that corner; `hud_offset_x` / `hud_offset_y` (Settings -> Overlays,
+    applied live) move it anywhere. Text elided only when it would run past the game window's right edge.
+    Click-through while locked (`hud_locked`, default); unlocked it can be dragged and `moved` reports the new
+    offset (Settings has a reset)."""
     moved = pyqtSignal(object)                 # (dx, dy) from the anchor's top-left, after a drag
 
     def __init__(self):
@@ -199,7 +201,8 @@ class Hud(QWidget):
             "#ErebusHud { background: transparent; }"
             f"#HudText {{ color: {HUD_TEXT}; font-family: {design.MONO_FONT}; font-size: 9pt; font-weight: 600;"
             " background: transparent; border: none; padding: 0; }")
-        self.offset = (12, 8)
+        from src import overlay_prefs as OP
+        self.offset = OP.HUD_DEFAULT_OFFSET
         self.locked = True
         self._anchor_rect: tuple[int, int, int, int] | None = None
         self._drag = None

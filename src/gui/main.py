@@ -430,6 +430,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
         tabs.addTab(TeleportsPage(ui_ctl), 'Teleports', native=True)
         from src.ui.pages.radar import RadarPage     # sidebar key "radar", right after Teleports
         tabs.addTab(RadarPage(ui_ctl), 'Radar', native=True)
+        from src.ui.pages.quests import QuestsPage   # v1.2.1: sidebar key "quests", right after Radar
+        tabs.addTab(QuestsPage(ui_ctl), 'Quests', native=True)
         from src.ui.pages.deck import DeckPage       # v1.1.2: sidebar key "deck" (AUTOMATION, after Stats)
         tabs.addTab(DeckPage(ui_ctl), 'Deck', native=True)
 
@@ -637,15 +639,22 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
 
     # ==================== Overlay / HUD / hotkeys / palette ====================
     hud = Hud()
+    from src import overlay_prefs as _OP
     if settings is not None:
-        hud.configure(offset=settings.get_setting('hud_offset'), locked=settings.get_setting('hud_locked') is not False,
+        hud.configure(offset=_OP.hud_offset_from_settings(settings.get_setting),
+                      locked=settings.get_setting('hud_locked') is not False,
                       bg_opacity=settings.get_setting('hud_bg_opacity') or 0.0)
     if ui_ctl is not None:
-        hud.moved.connect(lambda off: ui_ctl.save_local_setting('hud_offset', [int(off[0]), int(off[1])]))
+        def _hud_dragged(off):                   # v1.2.1: a drag updates the Settings -> Overlays X / Y boxes too
+            x, y = _OP.hud_offset_xy(off[0], off[1])
+            ui_ctl.save_local_setting('hud_offset_x', x)
+            ui_ctl.save_local_setting('hud_offset_y', y)
+        hud.moved.connect(_hud_dragged)
+        _hud_keys = {'hud_offset', 'hud_offset_x', 'hud_offset_y'}
         ui_ctl.settings_changed.connect(
-            lambda ch: hud.configure(offset=ch.get('hud_offset'), locked=ch.get('hud_locked'),
-                                     bg_opacity=ch.get('hud_bg_opacity'))
-            if {'hud_offset', 'hud_locked', 'hud_bg_opacity'} & set(ch) else None)
+            lambda ch: hud.configure(offset=_OP.hud_offset_from_settings(ui_ctl.setting) if _hud_keys & set(ch) else None,
+                                     locked=ch.get('hud_locked'), bg_opacity=ch.get('hud_bg_opacity'))
+            if (_hud_keys | {'hud_locked', 'hud_bg_opacity'}) & set(ch) else None)
     scripts_exports = ctx.exports.get('scripts', {})
     workspace_exports = ctx.exports.get('workspace', {})
 

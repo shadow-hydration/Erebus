@@ -1,21 +1,24 @@
-"""Side-quest counters for the HUD / header: `<World> done/total · <Zone> done/total`.
+"""Quest counters for the HUD / header / Quests page: `<Zone> done/total · <World> done/total`.
 
-Where the numbers come from (verified on the Wizard101 IT client, build Wizard_1_620_0_Live):
+Where the numbers come from (checked on the Wizard101 IT client, build Wizard_1_620_0_Live):
   * The client never holds the list of completed quests: `QuestClientManager` only has the ACTIVE quests (each with
-    a `QuestTitle_*` lang key, no internal name), `CharacterRegistry` only the tracked quest / goal ids, and the
-    server-side badge progress (`BadgeInfoList`) is not in memory unless the Badges page was opened. So the number of
-    COMPLETED quests is not readable: it is shown as `?`. Nothing is guessed.
-  * The only per-quest list the client ships is in Root.wad `Badges/**`: the game's own "Finish all <World> side
-    quests" badges are requirement trees whose leaves are the side quests (`AH-FORB-SIDE-001_Complete` +
-    `QuestTitle_*`). `tools/build_quest_catalog.py` turns them into `data/quest_catalog.json`; the totals here are
-    counted from that tree. Main-story quests are NOT listed anywhere in the client files (the server defines them;
-    mainline badges only name the last quest of a chapter), so they are not part of the total.
+    a `QuestTitle_*` lang key and a `mainline` flag, no internal name), `CharacterRegistry` only the tracked quest /
+    goal ids, and the server-side badge progress (`BadgeInfoList`) is not in memory unless the Badges page was opened.
+    So COMPLETED quests come only from the local tracker (src.quest_tracker): auto-detected when an active quest leaves
+    the quest log, or ticked by hand. Without tracked data the HUD shows `?` - nothing is guessed.
+  * Side quests: Root.wad `Badges/**` has the game's own "Finish all <World> side quests" badges, requirement trees
+    whose leaves are the side quests (`AH-FORB-SIDE-001_Complete` + `QuestTitle_*`). That list is complete.
+  * Main-story quests: the client ships no per-quest list. The "Finish all <World> (main) quests" badges and a few
+    others name the LAST quest of each storyline chapter (`AH-FLOOD-MAIN-013`); quest names are numbered per chapter,
+    so chapter `FLOOD` has main quests 001..013. Those are listed as main quests; the ones only implied by the number
+    are `derived` (no title in the files). Chapters whose last quest no badge names are not counted.
   * An OR group (e.g. "the school spell quest", one per school) counts once, like the badge does.
-  * Zone totals: the zone code inside the entry name (`FORB`) is matched to one zone folder of the world
-    (`AH_Z06_ForbiddenCity`); interiors (`AH_Z06I02_...`) count with their parent zone. A zone without a uniquely
-    matched code shows `?` instead of a number.
+  * Zones: the zone code inside the quest name (`FORB`) is matched to one zone of the world: `AH_Z06_ForbiddenCity`
+    (key `Z06`, interiors `AH_Z06I02_...` count with it) or, for older worlds without Zxx numbers, a folder path
+    (`MS_Death` for `DTH1`..`DTH3`, `WC_Streets/WC_Unicorn` for `UNICORN`). A quest whose code matches no single zone
+    is counted in the world only ("unassigned").
 
-Pure logic (no Qt, no game access)."""
+`tools/build_quest_catalog.py` writes `data/quest_catalog.json` (catalog version 2). Pure logic (no Qt, no game)."""
 from __future__ import annotations
 
 import json
@@ -24,20 +27,29 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+CATALOG_VERSION = 2
 ROP_OR = 1
 _ENTRY_RX = re.compile(r"^(?P<entry>.+?)_Complete$")
 _ZONE_RX = re.compile(r"^(?P<world>[A-Za-z]+)_Z(?P<num>\d+)(?:I\d+)?(?:_|$)")
+_INTERIOR_RX = re.compile(r"_Z\d+I\d+")
+_SKIP_RX = re.compile(r"gauntlet|arena|treasuretower|tutorial|^QA_|^G\d+_", re.I)
+SCOPES = ("all", "main", "side")
 
 
 def data_path() -> Path:
     return Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1])) / "data" / "quest_catalog.json"
 
 
-# ------------------------------------------------------------------ zone keys
+# ------------------------------------------------------------------ zone keys / paths
+def _segments(zone_path: str) -> list[str]:
+    return [s for s in (zone_path or "").replace("\\", "/").strip("/").split("/") if s]
+
+
 def zone_key(zone_path: str) -> tuple[str, str]:
     """('AH', 'Z06') for 'Ahmarra/AH_Z06_ForbiddenCity' and for its interiors ('.../AH_Z06I02_RuinedGallery');
     older worlds without a Zxx number use the folder itself: ('WC', 'WC_Hub'). ('', '') if unparsable."""
-    seg = (zone_path or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+    segs = _segments(zone_path)
+    seg = segs[-1] if segs else ""
     m = _ZONE_RX.match(seg)
     if m:
         return m["world"].upper(), f"Z{int(m['num']):02d}"
@@ -46,7 +58,17 @@ def zone_key(zone_path: str) -> tuple[str, str]:
 
 
 def world_dir(zone_path: str) -> str:
-    return (zone_path or "").replace("\\", "/").split("/", 1)[0]
+    segs = _segments(zone_path)
+    return segs[0] if segs else ""
+
+
+def rel_path(zone_path: str) -> str:
+    """'MooShu/MS_Death/MS_Death_Zone1' -> 'MS_Death/MS_Death_Zone1' (world dropped, 'Interiors' kept)."""
+    return "/".join(_segments(zone_path)[1:])
+
+
+def is_interior(folder: str) -> bool:
+    return bool(_INTERIOR_RX.search(folder or ""))
 
 
 def camel_tokens(name: str) -> list[str]:
@@ -58,7 +80,12 @@ def camel_tokens(name: str) -> list[str]:
 
 
 # quest-name codes that describe the kind of quest, not a place: never matched to a zone
-GENERIC_CODES = {"main", "side", "misc", "explorer", "explore", "spell", "train", "info", "xtra", "opt"}
+GENERIC_CODES = {"main", "side", "misc", "explorer", "explore", "spell", "train", "info", "xtra", "opt", "bonus",
+                 "tut", "intro", "lore"}
+
+
+def _desc(folder: str) -> str:
+    return re.sub(r"^[A-Za-z]+_Z\d+(?:I\d+)?_", "", folder)
 
 
 def match_zone_code(code: str, zones: dict[str, str]) -> str | None:
@@ -69,14 +96,68 @@ def match_zone_code(code: str, zones: dict[str, str]) -> str | None:
     c = (code or "").lower()
     if len(c) < 2 or c in GENERIC_CODES or c.isdigit():
         return None
-
-    def desc(folder):                                  # drop the 'AH_Z06_' prefix
-        return re.sub(r"^[A-Za-z]+_Z\d+(?:I\d+)?_", "", folder)
-
-    hits = {k for k, f in zones.items() if any(t.startswith(c) for t in camel_tokens(desc(f)) if len(t) > 1)}
+    hits = {k for k, f in zones.items() if any(t.startswith(c) for t in camel_tokens(_desc(f)) if len(t) > 1)}
     if not hits:
-        hits = {k for k, f in zones.items() if c[0] in [t for t in camel_tokens(desc(f)) if len(t) == 1]}
+        hits = {k for k, f in zones.items() if c[0] in [t for t in camel_tokens(_desc(f)) if len(t) == 1]}
     return next(iter(hits)) if len(hits) == 1 else None
+
+
+def _abbreviates(code: str, token: str) -> int:
+    """2 = the token starts with the code (PLAG -> plague), 1 = the code's letters appear in order in the token and it
+    starts with the same letter (DTH -> death, PYM -> pyramid), 0 = no match."""
+    if len(token) < 2 or not code or token[0] != code[0]:
+        return 0
+    if token.startswith(code):
+        return 2
+    it = iter(token)
+    return 1 if all(ch in it for ch in code) else 0
+
+
+def match_path_code(code: str, paths: list[str]) -> str | None:
+    """Folder path (relative to the world) a quest zone code abbreviates, for worlds without Zxx zones.
+    Only the last folder name of each path is compared. Ties: a trailing digit of the code picks the folder with that
+    number (DTH1 -> MS_Death_Zone1_...), then the shortest path; several equally good paths fall back to their
+    common parent folder (PYM1 -> KT_Pyramid). None when nothing (or only the world itself) matches."""
+    raw = (code or "").lower()
+    letters = re.sub(r"\d+$", "", raw)
+    digit = raw[len(letters):]
+    if len(letters) < 2 or letters in GENERIC_CODES:
+        return None
+    best, hits = 0, []
+    for p in paths:
+        toks = camel_tokens(_desc(p.rsplit("/", 1)[-1]))
+        words = [t for t in toks if not t.isdigit()]
+        score = max((_abbreviates(letters, t) for t in words), default=0)
+        if score < 2 and any("".join(words[i:j]).startswith(letters)        # NEWV -> New Vicorgia
+                             for i in range(len(words)) for j in range(i + 2, len(words) + 1)):
+            score = 2
+        if score and score >= best:
+            if score > best:
+                best, hits = score, []
+            hits.append((p, toks))
+    if not hits:
+        return None
+    if digit and len(hits) > 1:
+        num = [(p, t) for p, t in hits if str(int(digit)) in t]
+        if len(num) == 1:
+            return num[0][0]
+    if len(hits) == 1:
+        return hits[0][0]
+    depth = min(p.count("/") for p, _ in hits)
+    shallow = [p for p, _ in hits if p.count("/") == depth]
+    if len(shallow) == 1:                                # MS_Death over MS_Death/MS_Death_Zone2_...
+        return shallow[0]
+    leaves = [(p, p.rsplit("/", 1)[-1].lower()) for p, _ in hits]
+    roots = [p for p, leaf in leaves if all(other.startswith(leaf) for _q, other in leaves)]
+    if len(roots) == 1:                                  # WC_Triton vs WC_Triton_Underwater: the base zone
+        return roots[0]
+    parts = [p.split("/") for p, _ in hits]
+    common = []
+    for segs in zip(*parts):
+        if len(set(segs)) != 1:
+            break
+        common.append(segs[0])
+    return "/".join(common) or None
 
 
 # ------------------------------------------------------------------ badge tree -> slots
@@ -99,7 +180,7 @@ def badge_slots(name: str, badges: dict, _seen: frozenset = frozenset()) -> list
     """Requirement slots of a badge: each slot is a list of alternative quests ({entry, title}); the badge needs one
     quest per slot. Nested lists and `ReqHasBadge` references are expanded; children joined with ROP_OR merge into
     the previous slot. ORing whole groups of quests (Wizard City's legacy tree: 'main quest X OR all side quests OR
-    ...') has no single count: that slot gets the AMBIGUOUS marker and the world total becomes unknown."""
+    ...') gets the AMBIGUOUS marker: every quest of such a slot is then counted on its own."""
     if name in _seen or name not in badges:
         return []
     return _slots(_get(badges[name], "m_requirements"), badges, _seen | {name})
@@ -139,12 +220,85 @@ def entry_codes(entry: str) -> tuple[str, str]:
     return (parts[0].upper(), parts[1].upper()) if len(parts) >= 3 else ((parts[0].upper() if parts else ""), "")
 
 
+_MAIN_RX = re.compile(r"^(?P<w>[A-Za-z]+)-(?P<z>[A-Za-z0-9]+)-MAIN-(?P<n>\d+)(?:-(?P<alt>[A-Za-z0-9]+))?$", re.I)
+
+
+def is_main_entry(entry: str) -> bool:
+    parts = (entry or "").upper().split("-")
+    return len(parts) >= 3 and "MAIN" in parts[1:3]
+
+
 SIDE_ROOT_RX = re.compile(r"^(FinishAll\w*Side(?:Quests|line)|Finish\w*Sideline|\w+-Complete-Side\w*)$", re.I)
 
 
+def _all_entries(node, out: list):
+    if isinstance(node, dict):
+        e = node.get("m_entryName")
+        if e:
+            m = _ENTRY_RX.match(_text(e))
+            out.append({"entry": m["entry"] if m else _text(e), "title": _text(node.get("m_displayName", ""))})
+        for v in node.values():
+            _all_entries(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _all_entries(v, out)
+
+
+def _badge_refs(node) -> set[str]:
+    if node is None:
+        return set()
+    kids = _get(node, "m_requirements")
+    if isinstance(kids, list):
+        out = set()
+        for k in kids:
+            out |= _badge_refs(k)
+        return out
+    b = _text(_get(node, "m_badgeName", ""))
+    return {b} if b else set()
+
+
+class _Zones:
+    """Zone units of one world: Zxx keys for numbered zones, folder paths for the others."""
+
+    def __init__(self, code: str, wdir: str, folders: list[str]):
+        self.code = code
+        self.z: dict[str, str] = {}                              # 'Z06' -> 'AH_Z06_ForbiddenCity'
+        paths: set[str] = set()                                  # other exterior folders + their parent folders
+        for f in sorted(folders, key=lambda f: (is_interior(f), f.count("/"), f)):
+            segs = f.split("/")
+            leaf = segs[-1]
+            if is_interior(leaf) or any(s.lower() == "interiors" or _SKIP_RX.search(s) for s in segs):
+                continue                                         # interiors, gauntlets, arenas, towers: not zones
+            wc, zk = zone_key(f"{wdir}/{f}")
+            if zk.startswith("Z") and _ZONE_RX.match(leaf):
+                if wc == code:
+                    self.z.setdefault(zk, f)
+                continue
+            for i in range(1, len(segs) + 1):
+                if not _ZONE_RX.match(segs[i - 1]):
+                    paths.add("/".join(segs[:i]))
+        self.paths = sorted(paths)
+
+    def match(self, zone_code: str) -> str | None:
+        if not zone_code:
+            return None
+        if self.z:
+            hit = match_zone_code(zone_code, self.z)
+            if hit:
+                return hit
+            by_folder = {f: k for k, f in self.z.items()}
+            folder = match_path_code(zone_code, list(by_folder))    # abbreviations (DTH -> Death) on Zxx folders
+            if folder in by_folder:
+                return by_folder[folder]
+        return match_path_code(zone_code, self.paths) if self.paths else None
+
+    def dir_of(self, key: str) -> str:
+        return self.z.get(key, key)
+
+
 def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: str = "", doc: str = "") -> dict:
-    """Catalog JSON from deserialized badge templates ({badge name: tree}) and the zone folders of every world
-    ({world dir: ['AH_Z06_ForbiddenCity', ...]} from the GameData wad names)."""
+    """Catalog JSON (version 2) from deserialized badge templates ({badge name: tree}) and the exterior zone folders
+    of every world ({world dir: ['AH_Z06_ForbiddenCity', 'MS_Death/MS_Death_Zone1_BurialGround', ...]})."""
     roots = sorted(n for n in badges if SIDE_ROOT_RX.match(n))
     referenced = set()
     for n in roots:                                            # roots used by another root are not roots
@@ -179,63 +333,120 @@ def build_catalog(badges: dict, zone_folders: dict[str, list[str]], *, client: s
         w = worlds.setdefault(code, {"world_dir": wdir, "badges": [], "slots": []})
         w["badges"].append(root)
         w["slots"] += slots
+
+    # main-story chapters: the highest numbered MAIN quest any badge names, per (world code, chapter code)
+    chapters: dict[tuple[str, str], dict[int, list[dict]]] = {}
+    for name in sorted(badges):
+        found: list[dict] = []
+        _all_entries(_get(badges[name], "m_requirements"), found)
+        for q in found:
+            m = _MAIN_RX.match(q["entry"])
+            if m:
+                chapters.setdefault((m["w"].upper(), m["z"]), {}).setdefault(int(m["n"]), [])
+                lst = chapters[(m["w"].upper(), m["z"])][int(m["n"])]
+                if q["entry"] not in [x["entry"] for x in lst]:
+                    lst.append(q)
+    for (code, _z) in chapters:
+        if code not in worlds:
+            wdir = pick_dir(code, "")
+            if wdir:
+                worlds[code] = {"world_dir": wdir, "badges": [], "slots": []}
+
     for code, w in worlds.items():
-        folders = zone_folders.get(w["world_dir"], [])
-        zones: dict[str, str] = {}
-        for f in sorted(folders, key=lambda f: (bool(re.search(r"_Z\d+I\d+", f)), f)):     # zone before interiors
-            wc, zk = zone_key(f"{w['world_dir']}/{f}")
-            if zk and wc == code and not re.search(r"_Z\d+I\d+", f):
-                zones.setdefault(zk, f)
-        code_map = {}
-        quests, per_zone, unmapped, ambiguous = [], {}, {}, False
-        for s in w.pop("slots"):
-            if AMBIGUOUS in s:
-                ambiguous = True
-                s = [q for q in s if q is not AMBIGUOUS]
-            zks = set()
+        zs = _Zones(code, w["world_dir"], zone_folders.get(w["world_dir"], []))
+        code_map: dict[str, str | None] = {}
+
+        def zone_of(entry: str) -> str | None:
+            zc = entry_codes(entry)[1]
+            if zc not in code_map:
+                code_map[zc] = zs.match(zc)
+            return code_map[zc]
+
+        quests: list[dict] = []
+        seen: dict[str, dict] = {}
+        for i, s in enumerate(w.pop("slots")):
+            ambiguous = AMBIGUOUS in s
+            s = [q for q in s if q is not AMBIGUOUS and q["entry"] not in seen]
+            if not s:
+                continue
+            alt = len(s) > 1 and not ambiguous
+            group = f"or:{s[0]['entry']}" if alt else ""
             for q in s:
-                zc = entry_codes(q["entry"])[1]
-                if zc not in code_map:
-                    code_map[zc] = match_zone_code(zc, zones)
-                zks.add(code_map[zc])
-            zk = zks.pop() if len(zks) == 1 else None
-            if zk:
-                per_zone[zk] = per_zone.get(zk, 0) + 1
+                rec = {"entry": q["entry"], "title": q["title"], "zone": zone_of(q["entry"]),
+                       "main": is_main_entry(q["entry"]), "derived": False, "alt": alt,
+                       "group": group or q["entry"]}
+                seen[q["entry"]] = rec
+                quests.append(rec)
+        has_main = False
+        for (wc, zc), nums in sorted(chapters.items()):
+            if wc != code:
+                continue
+            has_main = True
+            for n in range(1, max(nums) + 1):
+                group = f"main:{wc}-{zc}-{n:03d}"
+                real = nums.get(n, [])
+                if not real:
+                    entry = f"{wc}-{zc}-MAIN-{n:03d}"
+                    if entry not in seen:
+                        rec = {"entry": entry, "title": "", "zone": zone_of(entry), "main": True, "derived": True,
+                               "alt": False, "group": group}
+                        seen[entry] = rec
+                        quests.append(rec)
+                    continue
+                for q in real:
+                    if q["entry"] in seen:                       # already listed by a side badge (old trees)
+                        seen[q["entry"]].update(main=True, group=group)
+                        continue
+                    rec = {"entry": q["entry"], "title": q["title"], "zone": zone_of(q["entry"]), "main": True,
+                           "derived": False, "alt": len(real) > 1, "group": group}
+                    seen[q["entry"]] = rec
+                    quests.append(rec)
+        for q in quests:
+            q["side"] = not q["main"]
+        groups: dict[str, dict] = {}
+        for q in quests:
+            g = groups.setdefault(q["group"], {"zones": set(), "main": q["main"]})
+            g["zones"].add(q["zone"])
+        for q in quests:                                       # an OR group spread over zones is world-level only
+            if len(groups[q["group"]]["zones"]) > 1:
+                q["zone"] = None
+        per_zone: dict[str, dict] = {}
+        unmapped: dict[str, int] = {}
+        main_n = side_n = 0
+        counted = set()
+        for q in quests:
+            if q["group"] in counted:
+                continue
+            counted.add(q["group"])
+            main_n += q["main"]
+            side_n += not q["main"]
+            if q["zone"]:
+                z = per_zone.setdefault(q["zone"], {"total": 0, "main": 0, "side": 0})
+                z["total"] += 1
+                z["main" if q["main"] else "side"] += 1
             else:
-                label = "+".join(sorted({entry_codes(q["entry"])[1] for q in s}))
+                label = entry_codes(q["entry"])[1] or "?"
                 unmapped[label] = unmapped.get(label, 0) + 1
-            for q in s:
-                quests.append({"entry": q["entry"], "title": q["title"], "zone": zk, "alt": len(s) > 1})
-        w["ambiguous"] = ambiguous
-        w["total"] = None if ambiguous else sum(per_zone.values()) + sum(unmapped.values())
-        if ambiguous:
-            per_zone = {}                                        # no reliable count anywhere in this world
-        w["zones"] = {k: {"total": n, "dir": zones.get(k, ""),
-                          "codes": sorted(c for c, z in code_map.items() if z == k)} for k, n in sorted(per_zone.items())}
-        w["unmapped"] = unmapped
-        w["quests"] = quests
-    return {"version": 1, "client": client, "doc": doc, "worlds": worlds}
-
-
-def _badge_refs(node) -> set[str]:
-    if node is None:
-        return set()
-    kids = _get(node, "m_requirements")
-    if isinstance(kids, list):
-        out = set()
-        for k in kids:
-            out |= _badge_refs(k)
-        return out
-    b = _text(_get(node, "m_badgeName", ""))
-    return {b} if b else set()
+        zones = {}
+        for k in sorted(set(zs.z) | set(per_zone)):
+            z = per_zone.get(k, {"total": 0, "main": 0, "side": 0})
+            zones[k] = {**z, "dir": zs.dir_of(k), "codes": sorted(c for c, v in code_map.items() if v == k)}
+        w.update(total=main_n + side_n, main=main_n, side=side_n, main_known=has_main, zones=zones,
+                 unmapped=unmapped, quests=quests, ambiguous=False)
+    return {"version": CATALOG_VERSION, "client": client, "doc": doc, "worlds": worlds}
 
 
 # ------------------------------------------------------------------ runtime
+def scope_ok(q: dict, scope: str) -> bool:
+    return scope == "all" or (scope == "main") == bool(q.get("main"))
+
+
 @dataclass
 class Catalog:
     worlds: dict = field(default_factory=dict)
     client: str = ""
-    _by_title: dict = field(default_factory=dict)
+    version: int = 1
+    _by_title: dict = field(default_factory=dict)               # lang key -> (world code, zone key, group, entry)
 
     @staticmethod
     def load(path: Path | None = None) -> "Catalog":
@@ -243,38 +454,117 @@ class Catalog:
             raw = json.loads(Path(path or data_path()).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return Catalog()
-        worlds = raw.get("worlds") if isinstance(raw, dict) else None
-        cat = Catalog(dict(worlds or {}), str(raw.get("client", "")) if isinstance(raw, dict) else "")
+        if not isinstance(raw, dict):
+            return Catalog()
+        worlds = raw.get("worlds") if isinstance(raw.get("worlds"), dict) else {}
+        cat = Catalog(dict(worlds), str(raw.get("client", "")), int(raw.get("version", 1) or 1))
         for code, w in cat.worlds.items():
             for q in w.get("quests", []):
+                q.setdefault("main", False)
+                q.setdefault("side", not q["main"])
+                q.setdefault("group", f"or:{code}" if q.get("alt") else q.get("entry", ""))
                 if q.get("title"):
-                    cat._by_title.setdefault(q["title"], (code, q.get("zone")))
+                    cat._by_title.setdefault(q["title"], (code, q.get("zone"), q["group"], q.get("entry", "")))
         return cat
 
+    # ---- lookups ----
     def world_for(self, zone_path: str) -> str:
-        """Catalog world code of a zone path ('' if the world has no side-quest badge)."""
-        wc = zone_key(zone_path)[0]
-        if wc in self.worlds:
-            return wc
+        """Catalog world code of a zone path ('' if the world has no quest list)."""
         wdir = world_dir(zone_path).lower()
-        return next((c for c, w in self.worlds.items() if str(w.get("world_dir", "")).lower() == wdir and wdir), "")
+        by_dir = next((c for c, w in self.worlds.items() if wdir and str(w.get("world_dir", "")).lower() == wdir), "")
+        if by_dir:
+            return by_dir
+        wc = zone_key(zone_path)[0]
+        return wc if wc in self.worlds else ""
+
+    def zone_for(self, code: str, zone_path: str) -> str:
+        """Zone key of the catalog for a client zone path: the Zxx number of the folder or interior
+        (`Ahmarra/Interiors/AH_Z07I07_ZandersAkasha` -> Z07), the deepest catalog folder containing it
+        (`MooShu/MS_Death/MS_Death_Zone1_BurialGround` -> MS_Death), else a zone whose quest codes abbreviate the
+        folder name (interiors of older worlds). '' when nothing fits."""
+        w = self.worlds.get(code) or {}
+        zones = w.get("zones") or {}
+        if not zones or not zone_path:
+            return ""
+        segs = _segments(zone_path)
+        for seg in reversed(segs[1:]):
+            m = _ZONE_RX.match(seg)
+            if m and m["world"].upper() == code:
+                k = f"Z{int(m['num']):02d}"
+                if k in zones:
+                    return k
+        rel = "/".join(segs[1:])
+        best = ""
+        for k in zones:
+            if not re.fullmatch(r"Z\d+", k) and (rel == k or rel.startswith(k + "/")) and len(k) > len(best):
+                best = k                                         # folder-path zone containing the client's zone
+        if best:
+            return best
+        leaf_toks = [t for s in segs[1:] if s.lower() != "interiors" for t in camel_tokens(_desc(s))]
+        hits = set()
+        for k, z in zones.items():
+            for c in z.get("codes") or []:
+                letters = re.sub(r"\d+$", "", c.lower())
+                if len(letters) >= 3 and letters not in GENERIC_CODES and any(
+                        _abbreviates(letters, t) == 2 for t in leaf_toks if not t.isdigit()):
+                    hits.add(k)
+        return next(iter(hits)) if len(hits) == 1 else ""
+
+    def world_quests(self, code: str) -> list[dict]:
+        return list((self.worlds.get(code) or {}).get("quests") or [])
+
+    def lookup_title(self, key: str):
+        return self._by_title.get(key)
+
+    def totals(self, code: str, zone: str | None = None, scope: str = "all") -> int | None:
+        """Distinct quests (OR groups once) of a world, or of one zone of it ('' = unassigned ones)."""
+        w = self.worlds.get(code)
+        if not w:
+            return None
+        if self.version < 2 and zone is None and scope == "all":
+            t = w.get("total")
+            return None if t is None else int(t)
+        groups = set()
+        for q in w.get("quests") or []:
+            if not scope_ok(q, scope):
+                continue
+            if zone is not None and (q.get("zone") or "") != zone:
+                continue
+            groups.add(q["group"])
+        return len(groups)
+
+    def zone_order(self, code: str) -> list[str]:
+        return sorted((self.worlds.get(code) or {}).get("zones") or {}, key=_zone_sort)
 
 
-def counts(cat: Catalog, zone_path: str, active_titles: list[str] | None = None) -> dict:
-    """{world, zone_key, zone_dir, world_total, zone_total, world_done, zone_done, world_active, zone_active, badges}.
-    Totals are None when unknown; `*_done` is always None (the client does not keep completed quests)."""
+def _zone_sort(k: str):
+    m = re.match(r"^Z(\d+)$", k)
+    return (0, int(m[1]), "") if m else (1, 0, k.lower())
+
+
+def counts(cat: Catalog, zone_path: str, active_titles: list[str] | None = None, progress=None,
+           scope: str = "all") -> dict:
+    """{world, zone_key, zone_dir, world_total, zone_total, world_done, zone_done, world_active, zone_active, badges,
+    main_known}. Totals are None when unknown (no catalog world / zone not attributable / a zone with no known quest).
+    `*_done` is None unless `progress` (src.quest_tracker.CharacterView) has tracked data for that world / zone."""
     out = {"world": "", "zone_key": "", "zone_dir": "", "world_total": None, "zone_total": None,
-           "world_done": None, "zone_done": None, "world_active": 0, "zone_active": 0, "badges": []}
+           "world_done": None, "zone_done": None, "world_active": 0, "zone_active": 0, "badges": [],
+           "main_known": False}
     code = cat.world_for(zone_path)
     if not code:
         return out
     w = cat.worlds[code]
-    zk = zone_key(zone_path)[1]
+    zk = cat.zone_for(code, zone_path)
     z = (w.get("zones") or {}).get(zk) if zk else None
-    total = w.get("total")
-    out.update(world=code, zone_key=zk, zone_dir=(z or {}).get("dir", ""),
-               world_total=None if total is None else int(total),
-               zone_total=int(z["total"]) if z else None, badges=list(w.get("badges") or []))
+    wt = cat.totals(code, None, scope)
+    zt = cat.totals(code, zk, scope) if z else None
+    out.update(world=code, zone_key=zk, zone_dir=str((z or {}).get("dir", "")),
+               world_total=wt if wt else None, zone_total=zt if zt else None,
+               badges=list(w.get("badges") or []), main_known=bool(w.get("main_known")))
+    if progress is not None:
+        out["world_done"] = progress.done(cat, code, None, scope)
+        if out["zone_total"] is not None:
+            out["zone_done"] = progress.done(cat, code, zk, scope)
     for t in set(active_titles or []):
         hit = cat._by_title.get(t)
         if hit and hit[0] == code:
@@ -306,10 +596,49 @@ def readable_world(world_segment: str) -> str:
     return _spaced(world_segment) or (world_segment or "")
 
 
-def overlay_text(c: dict, world_name: str, zone_name: str, show_counts: bool = True) -> str:
-    """`Ahmarra ?/24  ·  Forbidden City ?/2`; just `Ahmarra · Forbidden City` without counts / catalog data."""
+def lang_of(language: str) -> str:
+    return "it" if (language or "").lower().startswith("it") else "en"
+
+
+def zone_label(cat: Catalog, code: str, key: str, language: str = "en") -> str:
+    """Display name of a catalog zone: the game's name stored by the generator, else the cleaned folder name."""
+    z = ((cat.worlds.get(code) or {}).get("zones") or {}).get(key) or {}
+    names = z.get("names") or {}
+    return names.get(lang_of(language)) or names.get("en") or readable_zone(str(z.get("dir") or key))
+
+
+def world_label(cat: Catalog, code: str, language: str = "en") -> str:
+    w = cat.worlds.get(code) or {}
+    names = w.get("names") or {}
+    return names.get(lang_of(language)) or names.get("en") or readable_world(str(w.get("world_dir") or code))
+
+
+def quest_label(q: dict, language: str = "en", fallback_main: str = "Main quest {n}") -> str:
+    names = q.get("names") or {}
+    name = names.get(lang_of(language)) or names.get("en")
+    if name:
+        return name
+    m = _MAIN_RX.match(q.get("entry", ""))
+    if q.get("derived") and m:
+        return fallback_main.format(n=int(m["n"]), chapter=m["z"])
+    return q.get("entry") or q.get("title") or "?"
+
+
+def overlay_text(c: dict, world_name: str, zone_name: str, show_counts: bool = True,
+                 labels: tuple[str, str] = ("Z", "W")) -> str:
+    """`Ahmarra · Zanders Akasha  ·  Z ?/7  ·  W 3/41`; just `Ahmarra · Zanders Akasha` without counts / catalog."""
+    names = " · ".join(p for p in (world_name, zone_name) if p)
     if not show_counts or not c.get("world"):
-        return " · ".join(p for p in (world_name, zone_name) if p)
-    left = f"{world_name} {fmt_pair(c.get('world_done'), c.get('world_total'))}".strip()
-    right = f"{zone_name} {fmt_pair(c.get('zone_done'), c.get('zone_total'))}".strip() if zone_name else ""
-    return "  ·  ".join(p for p in (left, right) if p)
+        return names
+    zl, wl = labels
+    z = f"{zl} {fmt_pair(c.get('zone_done'), c.get('zone_total'))}"
+    w = f"{wl} {fmt_pair(c.get('world_done'), c.get('world_total'))}"
+    return "  ·  ".join(p for p in (names, z, w) if p)
+
+
+def compact_text(c: dict, labels: tuple[str, str] = ("Z", "W")) -> str:
+    """`Z ?/7 · W 3/41` (narrow header)."""
+    if not c.get("world"):
+        return ""
+    return (f"{labels[0]} {fmt_pair(c.get('zone_done'), c.get('zone_total'))} · "
+            f"{labels[1]} {fmt_pair(c.get('world_done'), c.get('world_total'))}")

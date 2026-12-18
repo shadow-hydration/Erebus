@@ -5,7 +5,25 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.0**
+**Version 1.2.1**
+
+### New in 1.2.1
+- **HUD bar clear of the Crown Shop**: the bar now starts 124 px from the left edge of the game window (it covered the
+  Crown Shop button). `Settings -> Overlays` has `HUD offset X` (0-600 px) and `HUD offset Y` (0-200 px), applied live;
+  dragging the unlocked bar updates them, `Reset HUD position` goes back to 124, 8. A bar dragged in 1.2.0 keeps its place.
+- **Quest counters for every world** (`Z d/t · W d/t` on the HUD and in the window header): the quest catalog now lists
+  every world and zone of the game (22 worlds, 198 zones, 858 quests on the current client), main + side quests
+  (`main` / `side` flags), so recent worlds like Ahmarra, Wallaru, Novus, Lemuria and Darkmoor and the folder-based zones
+  of the older worlds (Wizard City, MooShu, Krokotopia...) all have totals. Interiors and sub-zones count with their zone
+  (`Ahmarra/Interiors/AH_Z07I07_ZandersAkasha` -> Akashic City zone). `?/total` means nothing is tracked yet for this
+  character there, never a fake `0`; a place that is in no zone of the catalog shows `?/?`.
+- **Quests page** (sidebar, after Radar): world selector (default: the selected client's world), a summary (total,
+  completed, active now, progress bar, filter All / Main / Side) and every zone of the world with `completed / total`,
+  the wizard's zone highlighted, its quests listed below. Completed quests are tracked **per character on this PC**
+  (`%APPDATA%\Erebus\quest_progress.json`): a catalog quest that leaves the in-game quest log is ticked automatically
+  (two reads in a row, to ignore bad reads), and you can tick quests by hand or use `Mark zone completed` /
+  `Reset zone` to align quests finished before Erebus. The game client keeps only the active quests in memory, never a
+  list of completed ones.
 
 ### New in 1.2.0
 - **Dynamic Chameleon** (`Settings -> Appearance`, Liquid Glass 3D only, off by default): the accent colour and the glass
@@ -81,10 +99,11 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   (remappable). Locked it lets every click through to Wizard101; unlock it to move / resize it. Opacity and zoom are saved.
 - **HUD bar** (1.1.1): `CLI / BOT / SPD | World d/t · Zone d/t` at the top-left of the game window (it used to cover the
   window buttons), draggable when unlocked, with a reset in `Settings -> Overlays`. Since 1.1.2 it is transparent by
-  default (outlined text, readable on bright scenes); `HUD background` in `Settings -> Overlays` adds a dark plate. The counters are the side quests of
-  the world / zone from the game's own badge files (`data/quest_catalog.json`, rebuilt with
-  `tools/build_quest_catalog.py` after a game patch). Main-story quests are not listed in the client files and the client
-  keeps no list of completed quests, so "done" shows `?` and a total that cannot be attributed honestly shows `?` too.
+  default (outlined text, readable on bright scenes); `HUD background` in `Settings -> Overlays` adds a dark plate. The
+  counters (1.2.1) are the main + side quests of the zone and the world from the game's own badge files
+  (`data/quest_catalog.json`, rebuilt with `tools/build_quest_catalog.py --game "<Wizard101 folder>"` after a game patch);
+  main quests a chapter badge only implies by its numbering are counted without a title. "Done" comes from the local
+  tracker of the Quests page (`?` until something is tracked for the character in that zone).
 - **Deck viewer** (Deck page, new in 1.1.2, read only): the selected client's equipped deck and Treasure Cards with
   copies (`×3`), school, pip cost and spell type, totals, average pip cost, school bars, school filter, name search and
   `Copy deck summary`. Card names / schools / types come from the game files (`Root.wad`, localized), pip costs from

@@ -649,6 +649,41 @@ class ShellServices:
         cache[ck] = names
         return names
 
+    async def _qp_character(self, c) -> tuple[int | None, str]:
+        """v1.2.1: (character id, wizard name) of the client: the local completed-quest tracker is per character.
+        Both are best effort (None / '' when unreadable); nothing is logged with the name."""
+        cid = None
+        try:
+            from src import character_name as CN
+            cid = await CN._character_id(c)
+        except Exception:
+            cid = None
+        name = ""
+        try:
+            from src.client_registry import registry
+            e = registry.get(getattr(c, "window_handle", 0))
+            name = (e.character if e else "") or ""
+        except Exception:
+            name = ""
+        return (cid if isinstance(cid, int) and cid > 0 else None), name
+
+    async def _qp_titles(self, keys: list[str]) -> dict:
+        """Quest titles (UI language) of the active quests for the Quests page; {} when the lang files are not
+        readable. Runs in a thread with the display-name budget."""
+        from src import i18n, entity_collision as EC
+        lang = i18n.get_language() or "en"
+        locale = "en-US" if lang.startswith("en") else lang
+
+        def _resolve():
+            if not EC._resolver._initialize():
+                return {}
+            with EC._resolver._lock:
+                return {k: v for k in keys if k and (v := EC._resolver._resolve_lang(k, locale))}
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(_resolve), self.QP_NAMES_S)
+        except Exception:
+            return {}
+
     async def quest_progress(self, ctx: dict | None = None):
         c = self._get_target()
         if c is None:
@@ -657,7 +692,8 @@ class ShellServices:
         try:
             zone = await when_hooked(c.zone_name) or ""
             qid = await when_hooked(c.quest_id)
-            key = (id(c), zone, qid)
+            cid, cname = await self._qp_character(c)
+            key = (id(c), zone, qid, cid)
             fresh = time.monotonic() - getattr(self, "_qp_at", 0.0) < self.QP_CACHE_S
             if getattr(self, "_qp_last", None) == key and getattr(self, "_qp_cache", None) and fresh:
                 self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
@@ -668,9 +704,14 @@ class ShellServices:
                 active.append(item)
                 if int(k) == qid:
                     tracked = item
+            titles = await self._qp_titles([a["key"] for a in active])
+            for a in active:
+                if titles.get(a["key"]):
+                    a["title"] = titles[a["key"]]
             names = await self._qp_names(zone)
             self._qp_last, self._qp_at = key, time.monotonic()
-            self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active, "names": names}
+            self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active, "names": names,
+                              "character_id": cid, "character": cname}
             self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
         except Exception as e:
             if hook_not_ready(e):                    # still hooking: the badge polls again in 5 s

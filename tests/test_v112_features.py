@@ -586,7 +586,7 @@ def test_deck_page_states_filters_and_copy():
 def test_deck_page_is_in_the_sidebar_and_page_keys():
     from src.ui.legacy_host import PAGE_KEYS
     from src.ui.sidebar import NAV_GROUPS
-    assert PAGE_KEYS.index("deck") == PAGE_KEYS.index("radar") + 1
+    assert PAGE_KEYS.index("deck") == PAGE_KEYS.index("radar") + 2        # v1.2.1: Quests sits between them
     assert any(k == "deck" for _g, items in NAV_GROUPS for k, *_ in items)
 
 

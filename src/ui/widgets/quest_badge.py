@@ -1,12 +1,14 @@
 """Quest progress text of the top bar (left part of the window header) and of the in-game HUD.
 
-v1.1.1: `<World> done/total  ·  <Zone> done/total` side-quest counters (src.quest_counts, data/quest_catalog.json from
-the game's own badge templates). The client keeps no list of completed quests, so `done` shows `?`; a zone whose
-quests cannot be attributed shows `?` as total. `hud_show_quests` off -> just `World · Zone`. Mainline storyline
-counts (src.quest_progress, data/mainline_progress.json) are still shown in front when that data exists."""
+v1.2.1: `<World> · <Zone>  ·  Z done/total  ·  W done/total` (IT: `Z` / `M`) for ALL quests of the catalog (main +
+side, src.quest_counts v2), the zone being the catalog zone the client's zone belongs to (interiors and sub-zones
+count with their zone). `done` comes from the local tracker (src.quest_tracker, auto-detection + manual ticks on the
+Quests page) and is `?` until the character has tracked data there; a total is never a made-up 0: an unknown zone
+shows `?/?`. `hud_show_quests` off -> just `World · Zone`. Mainline storyline counts (src.quest_progress,
+data/mainline_progress.json) are still shown in front when that data exists."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer, Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFontMetrics
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy
 
@@ -16,22 +18,30 @@ from src.i18n import t
 POLL_MS = 5000          # backend answers from cache unless the zone or tracked quest changed (or after 30 s)
 
 
+def labels() -> tuple[str, str]:
+    return str(t("qp.zone_short")), str(t("qp.world_short"))
+
+
 class QuestProgressBadge(QFrame):
     text_changed = pyqtSignal(str)        # text currently shown (the HUD repeats it while the window is hidden)
 
     def __init__(self, ctl, data: qp.ProgressData | None = None, poll_ms: int = POLL_MS,
-                 catalog: QC.Catalog | None = None):
+                 catalog: QC.Catalog | None = None, book=None):
         super().__init__()
         self.setObjectName("QuestBadge")
         self.ctl = ctl
         self.data = data if data is not None else qp.ProgressData.load()
-        self.catalog = catalog if catalog is not None else QC.Catalog.load()
+        if book is None and catalog is not None:          # tests: a private book over the given catalog
+            from src.ui.quest_book import QuestBook
+            book = QuestBook(ctl, catalog=catalog, poll_ms=poll_ms)
+        self.book = book if book is not None else ctl.quest_book()
+        self.catalog = self.book.catalog
         self.result: dict = {"status": qp.NO_CLIENT}
         self.counts: dict | None = None
         self.names: dict = {}
         self.zone = ""
         self.code = "no_client"
-        self._raw: dict = {}
+        self._last_raw: dict = {}
         self._full = self._compact = ""
         lay = QHBoxLayout(self); lay.setContentsMargins(10, 2, 10, 2)
         self.label = QLabel(); self.label.setObjectName("Muted")
@@ -40,55 +50,65 @@ class QuestProgressBadge(QFrame):
         lay.addWidget(self.label)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setMinimumWidth(80)
-        ctl.quest_progress_changed.connect(self.on_raw)
+        self.book.changed.connect(self.refresh)
         ctl.client_status_changed.connect(self.poll)
         ctl.settings_changed.connect(lambda ch: self._render() if "hud_show_quests" in ch else None)
         i18n.on_change(self._render)
-        self._timer = QTimer(self); self._timer.timeout.connect(self.poll); self._timer.start(poll_ms)
-        self._render()
+        self.refresh()
 
     def show_counts(self) -> bool:
         return self.ctl.setting("hud_show_quests", True) is not False
 
     def poll(self):
-        if self.isVisible() and self.ctl.current_zone():
-            self.ctl.request_quest_progress()
-        elif not self.ctl.current_zone() and self.result.get("status") != qp.NO_CLIENT:
-            self.on_raw({"ok": False, "code": "no_client"})
+        if self.ctl.current_zone():
+            self.book.poll()
+        elif self.book.raw:
+            self.book.on_raw({"ok": False, "code": "no_client"})
 
     def on_raw(self, raw: dict):
-        if raw == self._raw:
-            return                                   # unchanged: no recompute / repaint
-        if not raw.get("ok") and raw.get("code") == "not_ready" and self._raw.get("ok"):
-            return                                   # hooks restarting: keep the last good text, no flicker
-        self._raw = dict(raw)
-        self.code = str(raw.get("code") or ("ok" if raw.get("ok") else "no_client"))
+        """A backend read (normally delivered to the book through the controller signal)."""
+        self.book.on_raw(raw)
+
+    def refresh(self):
+        raw = self.book.raw
         if not raw.get("ok"):
-            self.result, self.counts, self.names, self.zone = {"status": qp.NO_CLIENT}, None, {}, ""
+            self.result, self.counts, self.names, self.zone, self.code = {"status": qp.NO_CLIENT}, None, {}, "", \
+                "no_client"
         else:
+            self.code = "ok"
             self.zone = str(raw.get("zone", ""))
-            self.result = qp.compute(self.data, self.zone, raw.get("tracked"), raw.get("active"),
-                                     i18n.get_language(), True)
-            keys = [str(a.get("key") or "") for a in raw.get("active") or [] if isinstance(a, dict)]
-            self.counts = QC.counts(self.catalog, self.zone, keys)
+            if raw != self._last_raw or self.result.get("status") == qp.NO_CLIENT:   # same read: storyline kept
+                self.result = qp.compute(self.data, self.zone, raw.get("tracked"), raw.get("active"),
+                                         i18n.get_language(), True)
+            self.counts = self.book.counts(self.zone)        # always: a manual tick changes the done counts
             self.names = dict(raw.get("names") or {})
+        self._last_raw = dict(raw)
         self._render()
 
     # ---- text ----
     def world_name(self) -> str:
+        c = self.counts or {}
+        if c.get("world"):
+            names = (self.catalog.worlds.get(c["world"]) or {}).get("names") or {}
+            if names.get(QC.lang_of(i18n.get_language())):
+                return names[QC.lang_of(i18n.get_language())]
         return self.names.get("world") or QC.readable_world(QC.world_dir(self.zone))
 
     def zone_name(self) -> str:
+        c = self.counts or {}
+        if c.get("world") and c.get("zone_key"):
+            z = ((self.catalog.worlds.get(c["world"]) or {}).get("zones") or {}).get(c["zone_key"]) or {}
+            if (z.get("names") or {}).get(QC.lang_of(i18n.get_language())):
+                return QC.zone_label(self.catalog, c["world"], c["zone_key"], i18n.get_language())
         if self.names.get("zone"):
             return self.names["zone"]
-        c = self.counts or {}
         return QC.readable_zone(c.get("zone_dir") or self.zone)
 
     def overlay_text(self) -> str:
-        """The `World d/t · Zone d/t` part ('' without a hooked client)."""
+        """The `World · Zone  ·  Z d/t  ·  W d/t` part ('' without a hooked client)."""
         if not self.zone or self.counts is None:
             return ""
-        return QC.overlay_text(self.counts, self.world_name(), self.zone_name(), self.show_counts())
+        return QC.overlay_text(self.counts, self.world_name(), self.zone_name(), self.show_counts(), labels())
 
     def _render(self, *_):
         r = self.result
@@ -103,7 +123,7 @@ class QuestProgressBadge(QFrame):
         if main:
             self._compact = f"{n('zone_quests_left')} · {n('world_quests_left')} · {n('world_zones_left')}"
         elif overlay and self.show_counts() and c.get("world"):
-            self._compact = f"{self.world_name()} {QC.fmt_pair(c.get('world_done'), c.get('world_total'))}"
+            self._compact = QC.compact_text(c, labels())
         else:
             self._compact = overlay                      # `World · Zone` is already the short form
         self.setToolTip(self._tooltip())
@@ -117,12 +137,20 @@ class QuestProgressBadge(QFrame):
         if not c.get("world"):
             lines.append(str(t("qp.tip_no_catalog")))
         else:
-            wt, zt = c.get("world_total"), c.get("zone_total")
-            lines.append(str(t("qp.tip_world_total", n="?" if wt is None else wt, badge=", ".join(c.get("badges") or []))))
-            lines.append(str(t("qp.tip_zone_total", n="?" if zt is None else zt)))
+            code, zk = c["world"], c.get("zone_key") or ""
+            q = lambda v: "?" if v is None else v
+            lines.append(str(t("qp.tip_zone_line", done=q(c.get("zone_done")), total=q(c.get("zone_total")),
+                               main=q(self.catalog.totals(code, zk, "main") if zk else None),
+                               side=q(self.catalog.totals(code, zk, "side") if zk else None))))
+            lines.append(str(t("qp.tip_world_line", done=q(c.get("world_done")), total=q(c.get("world_total")),
+                               main=q(self.catalog.totals(code, None, "main")),
+                               side=q(self.catalog.totals(code, None, "side")))))
             lines.append(str(t("qp.tip_active", world=c.get("world_active", 0), zone=c.get("zone_active", 0))))
-            lines.append(str(t("qp.tip_done_unknown")))
-            lines.append(str(t("qp.tip_scope")))
+            if not zk:
+                lines.append(str(t("qp.tip_zone_unknown")))
+            if c.get("world_done") is None:
+                lines.append(str(t("qp.tip_done_unknown")))
+            lines.append(str(t("qp.tip_scope_v2")))
         if self.result.get("status") == qp.MATCHED:
             lines.append(str(t("qp.tip_main", quest=self.result.get("quest") or "—")))
         return "\n".join(lines)

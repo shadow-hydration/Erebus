@@ -286,6 +286,14 @@ class Controller(QObject):
             self._radar_feed = RadarFeed(self)
         return self._radar_feed
 
+    def quest_book(self):
+        """v1.2.1 shared quest book (header badge, HUD, Quests page): polls the quest log and keeps the local
+        completed-quest tracker up to date. Created on first use, one per controller."""
+        if getattr(self, "_quest_book", None) is None:
+            from src.ui.quest_book import QuestBook
+            self._quest_book = QuestBook(self)
+        return self._quest_book
+
     def radar_teleport(self, entity: dict): ...                        # -> radar_action
     def radar_freecam(self, entity: dict): ...                         # -> radar_action
     def sync_action(self, action: str, **opts): ...                    # -> sync_status

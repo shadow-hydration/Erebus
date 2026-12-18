@@ -15,7 +15,7 @@ from src.i18n import t
 NAV_GROUPS = (
     ("CORE", (("launcher", "Launcher", "launcher"), ("scripts", "Scripts", "scripts"),
               ("workspace", "Workspace", "workspace"), ("hotkeys", "Hotkeys", "hotkeys"),
-              ("teleports", "Teleports", "teleport"), ("radar", "Radar", "radar"))),
+              ("teleports", "Teleports", "teleport"), ("radar", "Radar", "radar"), ("quests", "Quests", "goal"))),
     ("AUTOMATION", (("combat", "Combat", "combat"), ("bot", "Bot", "bot"), ("stats", "Stats", "stats"),
                     ("deck", "Deck", "deck"),
                     ("flythrough", "Flythrough", "flythrough"), ("camera", "Camera", "camera"))),

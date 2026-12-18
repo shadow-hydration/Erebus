@@ -103,7 +103,41 @@ def check_v111_overlays():
     n, visible, polled, pos, text = on_gui(probe)
     assert n == 1 and visible is False and polled is False, f"Mini-Map: {n} windows, visible={visible}, polled={polled}"
     assert pos == (200 + OP.HUD_DEFAULT_OFFSET[0], 100 + OP.HUD_DEFAULT_OFFSET[1]), f"HUD not top-left: {pos}"
-    assert text == "Ahmarra ?/24  ·  Forbidden City ?/2", text
+    assert text.startswith("Ahmarra · "), text
+    from src import quest_counts as QC
+    from src.ui.widgets.quest_badge import labels
+    z, w = labels()
+    cat = QC.Catalog.load()
+    zt, wt = cat.totals("AH", "Z06"), cat.totals("AH")
+    assert text.endswith(f"  ·  {z} ?/{zt}  ·  {w} ?/{wt}") and wt >= 24, text
+
+
+def check_v121_quests():
+    """v1.2.1: Ahmarra / Zanders Akasha (an interior of the Akashic City zone) has real zone + world totals, never
+    0/0; the Quests page follows the client's world, lists every zone and highlights the current one."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui.pages.quests import QuestsPage
+    from src.ui.widgets.quest_badge import QuestProgressBadge
+    zone = "Ahmarra/Interiors/AH_Z07I07_ZandersAkasha"
+    to_gui.put(GUICommand(T.QuestProgress, {"ok": True, "zone": zone, "tracked": None, "active": [],
+                                            "character_id": 990001, "character": "Smoke Wizard",
+                                            "names": {"world": "Ahmarra", "zone": None}}))
+    time.sleep(0.6)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        badge = next(w for w in ws if isinstance(w, QuestProgressBadge))
+        page = next(w for w in ws if isinstance(w, QuestsPage))
+        page.follow_client()
+        items = page.zone_items()
+        here = items.get("Z07")
+        return (badge.counts, badge.overlay_text(), page.world, len(items),
+                here is not None and here.font(0).bold(), here.text(1) if here else "")
+    c, text, world, n_zones, bold, z07 = on_gui(probe)
+    assert c["world"] == "AH" and c["zone_key"] == "Z07", c
+    assert c["zone_total"] and c["world_total"] and "0/0" not in text, text
+    assert world == "AH" and n_zones >= 11 and bold and z07 == f"?/{c['zone_total']}", (world, n_zones, bold, z07)
 
 
 def check_v112():
@@ -336,7 +370,8 @@ def check_responsive_layout():
             keys_seen |= set(keys)
             problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
         for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode",
-                     "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report"):
+                     "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report",
+                     "quests_tree", "quests_world", "hud_offset"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -411,6 +446,7 @@ def driver():
         assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
         check_v111_overlays()
+        check_v121_quests()
         check_v112()
         check_v113()
         check_v120()
@@ -422,7 +458,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.0", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.1", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

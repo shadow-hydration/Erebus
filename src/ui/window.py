@@ -26,6 +26,7 @@ from src.ui.pages.settings import SettingsPage
 from src.ui.pages.stats import StatsPage
 from src.ui.pages.teleports import TeleportsPage
 from src.ui.pages.radar import RadarPage
+from src.ui.pages.quests import QuestsPage
 from src.ui.pages.deck import DeckPage
 from src.ui.pages.workspace import WorkspacePage
 from src.ui.sidebar import NAV_GROUPS, Sidebar
@@ -155,7 +156,8 @@ class MainWindow(QWidget):
         for _, items in NAV_GROUPS:
             for key, label, _ico in items:
                 page = {"launcher": LauncherPage, "scripts": ScriptsPage, "hotkeys": HotkeysPage,
-                         "workspace": WorkspacePage, "teleports": TeleportsPage, "radar": RadarPage, "deck": DeckPage, "camera": CameraPage, "stats": StatsPage,
+                         "workspace": WorkspacePage, "teleports": TeleportsPage, "radar": RadarPage,
+                         "quests": QuestsPage, "deck": DeckPage, "camera": CameraPage, "stats": StatsPage,
                          "flythrough": FlythroughPage, "devutils": DevUtilsPage, "restudio": REStudioPage, "bot": BotPage,
                          "combat": CombatPage, "console": ConsolePage, "settings": SettingsPage}.get(key)
                 page = page(ctl) if page else PlaceholderPage(label)

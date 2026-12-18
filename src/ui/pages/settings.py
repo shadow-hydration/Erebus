@@ -243,6 +243,14 @@ class SettingsPage(Page):
         hb = QHBoxLayout(); hb.setSpacing(12); hb.setContentsMargins(0, 2, 0, 2)
         hb.addWidget(self.hud_bg_lbl); hb.addWidget(self.hud_bg, 1)
         l.addLayout(hb)
+        # v1.2.1: exact HUD position (px from the game window's top-left corner), applied live
+        from src import overlay_prefs as OP
+        self.hud_x = _Spin(); self.hud_x.setRange(*OP.HUD_OFFSET_X_RANGE); self.hud_x.setSuffix(" px")
+        self.hud_y = _Spin(); self.hud_y.setRange(*OP.HUD_OFFSET_Y_RANGE); self.hud_y.setSuffix(" px")
+        for sb, tip in ((self.hud_x, "settings.hud_offset_x_tip"), (self.hud_y, "settings.hud_offset_y_tip")):
+            sb.setFixedWidth(110); sb.setToolTip(t(tip)); sb.setKeyboardTracking(False)
+        l.addLayout(self._labeled(t("settings.hud_offset_x"), self.hud_x))
+        l.addLayout(self._labeled(t("settings.hud_offset_y"), self.hud_y))
         row = QHBoxLayout(); row.setSpacing(8)
         self.hud_reset_btn = button(t("settings.hud_reset"), "reset")
         self.hud_reset_btn.setToolTip(t("settings.hud_reset_tip"))
@@ -265,23 +273,30 @@ class SettingsPage(Page):
         self.hud_quests.toggled.connect(lambda on: ctl.save_local_setting("hud_show_quests", bool(on)))
         self.hud_lock.toggled.connect(lambda on: ctl.save_local_setting("hud_locked", bool(on)))
         self.hud_bg.valueChanged.connect(lambda v: ctl.save_local_setting("hud_bg_opacity", round(v / 100, 2)))
+        self.hud_x.valueChanged.connect(lambda v: ctl.save_local_setting("hud_offset_x", int(v)))
+        self.hud_y.valueChanged.connect(lambda v: ctl.save_local_setting("hud_offset_y", int(v)))
         self.hud_reset_btn.clicked.connect(lambda _=False: self.reset_hud_position())
         self.minimap_key_btn.clicked.connect(lambda _=False: self.capture_minimap_key())
         self.minimap_key_reset_btn.clicked.connect(lambda _=False: self.reset_minimap_key())
         ctl.settings_changed.connect(lambda ch: self._load_overlays() if set(ch) & {
-            "hud_show_quests", "hud_locked", "hud_bg_opacity", "minimap_hotkey", "overlay_hotkey"} else None)
+            "hud_show_quests", "hud_locked", "hud_bg_opacity", "minimap_hotkey", "overlay_hotkey",
+            "hud_offset", "hud_offset_x", "hud_offset_y"} else None)
         self._load_overlays()
         return c
 
     def _load_overlays(self, error: str = ""):
+        from src import overlay_prefs as OP
         from src.gui.shell import clamp_hud_bg
-        for w in (self.hud_quests, self.hud_lock, self.hud_bg):
+        boxes = (self.hud_quests, self.hud_lock, self.hud_bg, self.hud_x, self.hud_y)
+        for w in boxes:
             w.blockSignals(True)
         self.hud_quests.setChecked(self.ctl.setting("hud_show_quests", True) is not False)
         self.hud_lock.setChecked(self.ctl.setting("hud_locked", True) is not False)
         op = clamp_hud_bg(self.ctl.setting("hud_bg_opacity", 0.0))
         self.hud_bg.setValue(int(round(op * 100)))
-        for w in (self.hud_quests, self.hud_lock, self.hud_bg):
+        x, y = OP.hud_offset_from_settings(lambda k: self.ctl.setting(k, None))
+        self.hud_x.setValue(x); self.hud_y.setValue(y)
+        for w in boxes:
             w.blockSignals(False)
         self.hud_bg_lbl.setText(t("settings.hud_bg", n=int(round(op * 100))))
         cur = self.ctl.minimap_hotkey()
@@ -374,7 +389,8 @@ class SettingsPage(Page):
 
     def reset_hud_position(self):
         from src import overlay_prefs as OP
-        self.ctl.save_local_setting("hud_offset", list(OP.HUD_DEFAULT_OFFSET))
+        self.ctl.save_local_setting("hud_offset_x", OP.HUD_DEFAULT_OFFSET[0])
+        self.ctl.save_local_setting("hud_offset_y", OP.HUD_DEFAULT_OFFSET[1])
 
     def _conflict_name(self, detail: str) -> str:
         return {"overlay": t("settings.overlay_key"), "minimap": t("settings.minimap_key")}.get(
@@ -589,7 +605,7 @@ class SettingsPage(Page):
 
     def layout_keys(self) -> dict:
         return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock, "hud_bg": self.hud_bg,
-                "theme": self.theme_combo}
+                "theme": self.theme_combo, "hud_offset": self.hud_x}
 
     def exports(self) -> dict:
         return {"save": self.save, "load": self.load}
