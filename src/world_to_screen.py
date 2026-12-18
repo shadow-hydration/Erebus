@@ -2,7 +2,7 @@ import ctypes
 import ctypes.wintypes
 import math
 
-from wizwalker.constants import user32
+from src.erebus_core.constants import user32
 
 
 async def get_camera_state(client):

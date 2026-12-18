@@ -22,7 +22,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import TypeAlias
 from xml.etree import ElementTree as etree
-from wizwalker import Wad, Client, XYZ
+from src.erebus_core import Wad, Client, XYZ
 
 Matrix3x3: TypeAlias = tuple[
     float, float, float,

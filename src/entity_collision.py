@@ -10,7 +10,7 @@ from loguru import logger
 from shapely.affinity import affine_transform, rotate, scale, translate
 from shapely.geometry import MultiPoint, Point, Polygon
 from shapely.ops import unary_union
-from wizwalker.utils import get_wiz_install
+from src.erebus_core.utils import get_wiz_install
 
 # katsuba + kinif + wiztype are best-effort: if any is missing we degrade to
 # bounding-box entity collision rather than breaking collision TP entirely.

@@ -5,7 +5,7 @@ import types
 
 import pytest
 
-from wizwalker.memory import resolve as R
+from src.erebus_core.memory import resolve as R
 
 
 def run(c):
@@ -32,7 +32,7 @@ class Mem:
 
 
 def _obj(mem, base):
-    from wizwalker.memory.memory_object import DynamicMemoryObject
+    from src.erebus_core.memory.memory_object import DynamicMemoryObject
     return DynamicMemoryObject(mem, base)
 
 
@@ -132,15 +132,15 @@ class _Duel:
         return self.base
 
     async def duel_phase(self):
-        from wizwalker.errors import MemoryReadError
-        from wizwalker.memory.memory_objects.enums import DuelPhase
+        from src.erebus_core.errors import MemoryReadError
+        from src.erebus_core.memory.memory_objects.enums import DuelPhase
         if self.phase_exc:
             raise MemoryReadError("shifted")
         return DuelPhase.ended
 
 
 def _client(base=0, windows=None, phase_exc=True):
-    from wizwalker.client import Client
+    from src.erebus_core.client import Client
     c = Client.__new__(Client)
     c.duel = _Duel(base, phase_exc)
     c.hook_handler = types.SimpleNamespace(process=types.SimpleNamespace(process_id=4242 + base % 7 + len(windows or [])))

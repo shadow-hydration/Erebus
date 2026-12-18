@@ -9,17 +9,14 @@ from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 # (`cargo build --release --manifest-path libs/wizpatch/Cargo.toml`); the
 # bundle just embeds target/release/wizpatch.exe when present.
 
-# wizsprinter installs into the wizwalker.extensions namespace at runtime via a
-# sys.path scan in wizwalker/extensions/__init__.py. PyInstaller's static
-# analysis can't see that, so collect submodules and data files explicitly.
+# Erebus runs on its native engine (src/erebus_core): wizwalker / wizsprinter / pymem are NOT bundled.
+# Lazy imports inside the engine (sprinter backends, memory objects) are collected explicitly.
 hiddenimports = (
-    collect_submodules('wizwalker')
-    + collect_submodules('wizwalker.extensions.wizsprinter')
-    + collect_submodules('wizwalker.extensions.wizsprinter.combat_backends')
-    + collect_submodules('wizsprinter')
+    collect_submodules('src.erebus_core')
     + collect_submodules('lark')
     + ['wizlaunch']
 )
+LEGACY_RUNTIME = ['wizwalker', 'wizsprinter', 'pymem', 'janus', 'appdirs', 'aiofiles', 'pefile']
 
 datas = [
     ('assets', 'assets'),
@@ -34,21 +31,8 @@ for _lc in ('en', 'it'):
     if not os.path.isfile(os.path.join('locales', f'{_lc}.json')):
         raise SystemExit(f'locales/{_lc}.json missing: the i18n tables must ship with the build')
 
-datas += collect_data_files('wizwalker.extensions.wizsprinter')
-datas += collect_data_files('wizwalker.extensions.wizsprinter.combat_backends')
-# Also collect .py sources as data. The data files above force
-# wizwalker/extensions/wizsprinter/ to exist on disk, which would shadow the
-# PYZ-archived submodules (Python treats the on-disk dir as a namespace
-# package and only searches __path__ for submodules). Putting the .py files
-# on disk too keeps imports working.
-datas += collect_data_files(
-    'wizwalker.extensions.wizsprinter',
-    include_py_files=True,
-)
-datas += collect_data_files(
-    'wizwalker.extensions.wizsprinter.combat_backends',
-    include_py_files=True,
-)
+# navigator traversal tables, outside the package tree so they never shadow the PYZ-archived modules
+datas += [('src/erebus_core/sprinter/traversalData', 'erebus_data/traversalData')]
 
 # Embed the wizpatch game-file patcher (built from libs/wizpatch). If it's
 # missing, the bundle still works — the "verify/patch before launch" option
@@ -124,13 +108,13 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=LEGACY_RUNTIME,
     noarchive=False,
     optimize=2,
 )
 pyz = PYZ(a.pure)
 
-# onedir: no per-launch extraction to %TEMP% -> faster, more stable startup for PyQt6 + wizwalker.
+# onedir: no per-launch extraction to %TEMP% -> faster, more stable startup for PyQt6.
 exe = EXE(
     pyz,
     a.scripts,

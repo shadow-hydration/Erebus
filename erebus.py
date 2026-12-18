@@ -18,20 +18,20 @@ from typing import List
 import pyperclip
 import requests
 from src import wizlaunch_compat as wizlaunch
-import wizwalker
+from src import erebus_core
 from loguru import logger
 
-from wizwalker import XYZ, HotkeyListener, Keycode, ModifierKeys, Orient, utils
-from wizwalker.client_handler import Client, ClientHandler
-from wizwalker.extensions.scripting import teleport_to_friend_from_list
-from wizwalker.extensions.wizsprinter.sprinty_combat import SprintyCombat
-from wizwalker.extensions.wizsprinter.wiz_navigator import toZone, toZoneDisplayName
-from wizwalker.memory.memory_objects.camera_controller import (
+from src.erebus_core import XYZ, HotkeyListener, Keycode, ModifierKeys, Orient, utils
+from src.erebus_core.client_handler import Client, ClientHandler
+from src.erebus_core.scripting import teleport_to_friend_from_list
+from src.erebus_core.sprinter.sprinty_combat import SprintyCombat
+from src.erebus_core.sprinter.wiz_navigator import toZone, toZoneDisplayName
+from src.erebus_core.memory.memory_objects.camera_controller import (
     DynamicCameraController,
     ElasticCameraController,
 )
-from wizwalker.memory.memory_objects.window import Window
-from wizwalker.utils import get_all_wizard_handles, get_foreground_window
+from src.erebus_core.memory.memory_objects.window import Window
+from src.erebus_core.utils import get_all_wizard_handles, get_foreground_window
 
 from src import app_dirs, bot_registry, wizpatch_runner
 from src.paths import ensure_game_path
@@ -68,8 +68,8 @@ from src import freecam_speed as _fcs
 from src.combat_supervisor import supervise_combat
 from src.speed_state import SpeedState as _SpeedState, speed_targets as _speed_targets
 from src import targets as _targets_mod
-from wizwalker.errors import FreecamIncompatible
-from wizwalker.memory.resolve import fmt_triple as _fmt_triple
+from src.erebus_core.errors import FreecamIncompatible
+from src.erebus_core.memory.resolve import fmt_triple as _fmt_triple
 from src.speed import clamp_speed as _clamp_speed, speed_to_raw as _speed_to_raw
 from src.teleport_math import calc_Distance, collision_tp, navmap_tp, prewarm_zone
 from src.tokenizer import tokenize
@@ -234,7 +234,7 @@ discard_duplicate_cards = _json_settings.get(
 while True:
     if hasattr(sys, "_MEIPASS"):
         folder_path = os.path.join(
-            sys._MEIPASS, "wizwalker/extensions/wizsprinter/traversalData"
+            sys._MEIPASS, "erebus_data", "traversalData"
         )
         _td_files = ("displayZones.txt", "gates_list.txt", "interactiveTeleporters.txt",
                      "objectLocations.txt", "uniqueObjectLocations.txt", "zoneMap.txt")
@@ -411,7 +411,7 @@ async def xyz_sync(
 
 
 async def navmap_teleport(
-    foreground_client: wizwalker.Client,
+    foreground_client: erebus_core.Client,
     background_clients: list[Client],
     mass_teleport: bool = False,
     debug: bool = False,
@@ -460,7 +460,7 @@ async def navmap_teleport(
     await asyncio.gather(*[client_navmap_teleport(p, xyz) for p in clients_to_port])
 
 
-async def friend_teleport_sync(clients: list[wizwalker.Client], debug: bool):
+async def friend_teleport_sync(clients: list[erebus_core.Client], debug: bool):
     # uses the util for porting to friend via the friends list. Sends every client to p1. I really don't like this function, or this code, but it works and people want it so I have to have it in here sadly. Might rewrite it someday.
     if debug:
         logger.debug("Friend TP hotkey pressed, friend teleporting all clients to p1.")
@@ -518,7 +518,7 @@ async def tool_finish():
             await speed_state.restore_all([p])            # only reverts a value the speedhack wrote
             client_registry.restore(p.window_handle)
             # Uncomment when freecam is fixed
-            from wizwalker.memory import resolve as _resolve
+            from src.erebus_core.memory import resolve as _resolve
             if not (await _resolve.freecam_preflight(p))[0]:
                 pass                                    # camera layout not validated on this build: touch nothing
             elif await p.game_client.is_freecam():
@@ -824,7 +824,7 @@ async def main():
         return False
 
     async def _camera_safe(client) -> bool:
-        from wizwalker.memory import resolve as _resolve
+        from src.erebus_core.memory import resolve as _resolve
         ok, reason = await _resolve.freecam_preflight(client)
         if not ok:
             raise FreecamIncompatible(reason)
@@ -1572,7 +1572,7 @@ async def main():
         for entity in entities:
             try:
                 entity_name = await entity.object_name()
-            except wizwalker.MemoryReadError:
+            except erebus_core.MemoryReadError:
                 entity_name = ""
 
             if entity_name == "Duel Circle":
@@ -2074,7 +2074,7 @@ async def main():
         try:
             try:
                 await nc.activate_hooks(wait_for_ready=False)      # install only; never blocks the other clients
-            except wizwalker.errors.HookAlreadyActivated:
+            except erebus_core.errors.HookAlreadyActivated:
                 pass
             attempt = 0
             while True:                                            # bounded waits + clean retry (read only)
@@ -2126,14 +2126,14 @@ async def main():
 
     async def handle_gui():
 
-        async def handle_coord_error(error: wizwalker.errors.MemoryReadError):
+        async def handle_coord_error(error: erebus_core.errors.MemoryReadError):
             if await is_visible_by_path(foreground_client, play_button_path):
                 return
             if await foreground_client.is_loading():
                 return
             if await foreground_client.zone_name() is None:
                 return
-            raise wizwalker.errors.MemoryReadError(
+            raise erebus_core.errors.MemoryReadError(
                 f"{error} (Occurred in zone: {current_zone})"
             ) from error
 
@@ -2213,7 +2213,7 @@ async def main():
                                     shadowgui.GUICommandType.UpdateHighlightBox, None
                                 )
                             )
-                    except wizwalker.errors.MemoryReadError:
+                    except erebus_core.errors.MemoryReadError:
                         pass
                     except Exception as e:
                         logger.debug(f"Highlight loop error: {e}")
@@ -2254,7 +2254,7 @@ async def main():
                                     shadowgui.GUICommandType.UpdateHighlightBox, None
                                 )
                             )
-                    except wizwalker.errors.MemoryReadError:
+                    except erebus_core.errors.MemoryReadError:
                         pass
                     except Exception as e:
                         logger.debug(f"UI highlight loop error: {e}")
@@ -2314,7 +2314,7 @@ async def main():
                                 entity_data,
                             )
                         )
-                    except wizwalker.errors.MemoryReadError:
+                    except erebus_core.errors.MemoryReadError:
                         pass
                     except Exception as e:
                         logger.debug(f"Entity stream error: {e}")
@@ -2628,7 +2628,7 @@ async def main():
                         try:
                             await nc.activate_hooks()
                             client_registry.hook_ok(nc.window_handle)
-                        except wizwalker.errors.HookAlreadyActivated:
+                        except erebus_core.errors.HookAlreadyActivated:
                             client_registry.hook_ok(nc.window_handle)
                             logger.debug(
                                 f"Client '{nc.title}' already hooked, skipping."
@@ -3882,7 +3882,7 @@ async def main():
                                 logger.info(
                                     f"Manually hooked client '{nc.title}' (handle {handle})."
                                 )
-                            except wizwalker.errors.HookAlreadyActivated:
+                            except erebus_core.errors.HookAlreadyActivated:
                                 client_registry.hook_ok(handle)
                                 await _init_client_attrs(nc)
                                 logger.info(

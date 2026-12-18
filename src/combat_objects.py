@@ -1,7 +1,7 @@
 from typing import List
-from wizwalker.combat import CombatMember, CombatCard
-from wizwalker.memory.memory_objects.spell_effect import DynamicSpellEffect
-from wizwalker.memory.memory_objects.game_stats import DynamicGameStats
+from src.erebus_core.combat import CombatMember, CombatCard
+from src.erebus_core.memory.memory_objects.spell_effect import DynamicSpellEffect
+from src.erebus_core.memory.memory_objects.game_stats import DynamicGameStats
 
 
 school_ids = {0: 2343174, 1: 72777, 2: 83375795, 3: 2448141, 4: 2330892, 5: 78318724, 6: 1027491821, 7: 2625203, 8: 78483, 9: 2504141, 10: 663550619, 11: 1429009101, 12: 1488274711, 13: 1760873841, 14: 806477568, 15: 931528087}

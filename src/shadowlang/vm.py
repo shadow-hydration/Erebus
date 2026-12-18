@@ -2,17 +2,17 @@ import asyncio
 import re
 from asyncio import Task as AsyncTask, TaskGroup
 
-from wizwalker import AddressOutOfRange, Client, XYZ, Keycode, MemoryReadError, Primitive
-from wizwalker.memory import DynamicClientObject
-from wizwalker.memory.memory_objects.quest_data import QuestData, GoalData
-from wizwalker.extensions.wizsprinter import SprintyClient
-from wizwalker.extensions.wizsprinter.wiz_sprinter import Coroutine, upgrade_clients
-from wizwalker.extensions.wizsprinter.wiz_navigator import toZone
-from wizwalker.extensions.scripting.deck_builder import DeckBuilder
+from src.erebus_core import AddressOutOfRange, Client, XYZ, Keycode, MemoryReadError, Primitive
+from src.erebus_core.memory import DynamicClientObject
+from src.erebus_core.memory.memory_objects.quest_data import QuestData, GoalData
+from src.erebus_core.sprinter import SprintyClient
+from src.erebus_core.sprinter.wiz_sprinter import Coroutine, upgrade_clients
+from src.erebus_core.sprinter.wiz_navigator import toZone
+from src.erebus_core.scripting.deck_builder import DeckBuilder
 from src.teleport_math import navmap_tp, collision_tp, calc_Distance
 from src.deck_encoder import DeckEncoderDecoder
 
-from wizwalker.extensions.scripting.utils import _maybe_get_named_window, _cycle_to_online_friends, _click_on_friend, _friend_list_entry
+from src.erebus_core.scripting.utils import _maybe_get_named_window, _cycle_to_online_friends, _click_on_friend, _friend_list_entry
 from src.utils import _cycle_friends_list
 
 from .tokenizer import *

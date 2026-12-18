@@ -5,9 +5,9 @@ from types import SimpleNamespace as NS
 
 import pytest
 from loguru import logger
-from wizwalker.errors import MemoryInvalidated
-from wizwalker.memory import resolve as R
-from wizwalker.memory.memory_objects.combat_participant import CombatParticipant, _checked_ptr
+from src.erebus_core.errors import MemoryInvalidated
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory.memory_objects.combat_participant import CombatParticipant, _checked_ptr
 
 from src import stat_viewer as sv
 
@@ -163,7 +163,7 @@ def test_window_participant_unprovable_returns_zero(fake_resolve):
 
 
 def test_combat_member_raises_invalidated_when_participant_unprovable(fake_resolve):
-    from wizwalker.combat.member import CombatMember
+    from src.erebus_core.combat.member import CombatMember
     handler = NS(client=fake_resolve)
     m = CombatMember(handler, _Win(None, 0))
     with pytest.raises(MemoryInvalidated):

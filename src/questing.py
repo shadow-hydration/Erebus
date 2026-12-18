@@ -8,10 +8,10 @@ from loguru import logger
 import re
 from src.auto_pet import auto_pet
 from src.teleport_math import *
-from wizwalker import XYZ, Keycode, MemoryReadError, Client, Rectangle, HookAlreadyActivated, HookNotActive
-from wizwalker.file_readers.wad import Wad
-from wizwalker.memory import DynamicClientObject
-from wizwalker.extensions.scripting import teleport_to_friend_from_list
+from src.erebus_core import XYZ, Keycode, MemoryReadError, Client, Rectangle, HookAlreadyActivated, HookNotActive
+from src.erebus_core.file_readers.wad import Wad
+from src.erebus_core.memory import DynamicClientObject
+from src.erebus_core.scripting import teleport_to_friend_from_list
 from src.sprinty_client import SprintyClient
 from src.utils import *
 from src.paths import *

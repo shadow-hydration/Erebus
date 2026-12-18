@@ -14,7 +14,7 @@ from src.speed import speed_to_raw
 from src.ui import theme
 from src.ui.controller import MockController
 from src.ui.pages.hotkeys import HotkeysPage
-from wizwalker import Keycode, ModifierKeys
+from src.erebus_core import Keycode, ModifierKeys
 
 F_ACTIONS = {"F1": "toggle_freecam", "F2": "toggle_sigil", "F3": "toggle_questing", "F4": "toggle_dialogue",
              "F5": "toggle_speed", "F6": "mass_tp", "F7": "quest_tp", "F8": "xyz_sync"}
@@ -89,7 +89,7 @@ def test_real_listener_fires_callbacks_through_enable_disable_cycles():
     """Real RegisterHotKey + synthetic key presses. F13-F16 stand in for F1/F5/F6/F9 so a failed registration
     can never leak a real F-key into another program."""
     import ctypes
-    from wizwalker import HotkeyListener
+    from src.erebus_core import HotkeyListener
     hot = {"toggle_freecam": {"key": "F13", "modifiers": []}, "toggle_speed": {"key": "F14", "modifiers": []},
            "toggle_combat": {"key": "F15", "modifiers": []}, "toggle_questing": {"key": "F16", "modifiers": []}}
     vk = {"toggle_freecam": 0x7C, "toggle_speed": 0x7D, "toggle_combat": 0x7E, "toggle_questing": 0x7F}

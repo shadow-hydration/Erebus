@@ -242,7 +242,7 @@ class GlobalHotkeys(QAbstractNativeEventFilter):
 def game_window_rect() -> tuple[int, int, int, int] | None:
     """(x, y, w, h) of the first Wizard101 window, or None."""
     try:
-        from wizwalker.utils import get_all_wizard_handles
+        from src.erebus_core.utils import get_all_wizard_handles
         handles = get_all_wizard_handles()
         if not handles:
             return None

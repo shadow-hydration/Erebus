@@ -85,8 +85,8 @@ def zone_display(zone: str) -> str:
 # ---------------------------------------------------------------- static navigator data
 def traversal_dir() -> Path | None:
     here = Path(__file__).resolve().parents[1]
-    cands = [Path(getattr(sys, "_MEIPASS", here)) / "wizwalker" / "extensions" / "wizsprinter" / "traversalData",
-             here / "libs" / "wizsprinter" / "wizwalker" / "extensions" / "wizsprinter" / "traversalData"]
+    cands = [Path(getattr(sys, "_MEIPASS", here)) / "erebus_data" / "traversalData",
+             here / "src" / "erebus_core" / "sprinter" / "traversalData"]
     return next((c for c in cands if (c / "gates_list.txt").is_file()), None)
 
 

@@ -180,7 +180,7 @@ class CombatOrbit:
             return False
         x, y, z, yaw, pitch = pose_for(self.center, self.state)
         cam = await self._get_camera(client)
-        from wizwalker import XYZ, Orient
+        from src.erebus_core import XYZ, Orient
         await cam.write_position(XYZ(x, y, z))
         roll = 0.0
         await cam.update_orientation((self._make_orient or Orient)(pitch, roll, yaw))
@@ -241,7 +241,7 @@ async def read_circle_center(client):
         pass
     pts = []
     try:
-        from wizwalker.combat import CombatHandler
+        from src.erebus_core.combat import CombatHandler
         owners = set()
         for m in await asyncio.wait_for(CombatHandler(client).get_members(), 3.0):
             try:

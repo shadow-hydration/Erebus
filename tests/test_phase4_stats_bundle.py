@@ -11,7 +11,7 @@ _U = "C:" + chr(92) + "Users" + chr(92)          # synthetic profile root used b
 
 from src import debug_bundle as DB
 from src import stat_viewer as SV
-from wizwalker.memory import resolve as R
+from src.erebus_core.memory import resolve as R
 
 
 def run(c):

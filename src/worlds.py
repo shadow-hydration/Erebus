@@ -99,8 +99,8 @@ def decode_world_vector(base_bytes: bytes, read: Callable[[int, int], bytes]) ->
 async def read_live_worlds(client, *, rtti_name: Callable[[object, int], Awaitable[str]] | None = None) -> list[str]:
     """Worlds of the hooked client, newest first, or [] (offline / layout mismatch). Read-only, never raises."""
     try:
-        from wizwalker.memory import resolve as R
-        from wizwalker.memory.memory_object import DynamicMemoryObject, Primitive
+        from src.erebus_core.memory import resolve as R
+        from src.erebus_core.memory.memory_object import DynamicMemoryObject, Primitive
         gc = client.game_client
         ptr = await gc.read_value_from_offset(ORDERED_WORLDS_GC_OFFSET, Primitive.uint64)
         if not R.valid_ptr(ptr):

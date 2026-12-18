@@ -32,6 +32,19 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
 The game path is auto-detected (running client, saved setting, registry, standard folders, Steam, shortcuts).
 A path is valid only with `Bin\WizardGraphicalClient.exe` and `Data\GameData`.
 
+## Engine (`src/erebus_core`)
+Erebus no longer depends on `wizwalker` at runtime. The native layer uses only the Python standard library and
+`ctypes` (Win32: `OpenProcess`, `ReadProcessMemory`, `WriteProcessMemory`, `VirtualAllocEx`, `VirtualProtectEx`, ...):
+- `process.py`: typed reads/writes, MSVC x64 `std::string` / `std::wstring` / `std::vector` / `std::map`, every
+  followed pointer validated against user space (`0x10000..0x7FFFFFFFFFFF`).
+- `scanner.py` + `rtti.py`: AOB scanner on executable sections, PE32+ parser, MSVC RTTI and KingsIsle reflection
+  (class name <-> vtable).
+- `discovery.py` + `build_profile.py`: offsets are discovered offline from `WizardGraphicalClient.exe` (IT and US
+  signatures, class vtables, hook sites) and cached per executable SHA-256 in `%APPDATA%\Erebus\build_profiles\`.
+  A game patch produces a new hash, hence a fresh discovery.
+- `hooks.py`: idempotent named hooks with verified restore (crash ledger + restore at exit).
+- `client.py` (`ErebusClient`), `camera.py`, `duel.py`, `ui_tree.py`, `worlds.py`: typed domain API.
+
 ## Run from source
 ```
 uv run python erebus.py                 # uv workspace (Python >= 3.13)
@@ -85,4 +98,5 @@ Default worlds and zones ship in `data/waypoints.json` (read-only). Your own poi
 ```
 
 ## License
-GPL-3.0-only, see [`LICENSE`](LICENSE). Built on WizWalker and related open-source components under `libs/`.
+GPL-3.0-only, see [`LICENSE`](LICENSE). The engine in `src/erebus_core/` contains code derived from WizWalker and
+WizSprinter (GPL-3.0); the remaining native helpers live under `libs/`.

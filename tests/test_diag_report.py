@@ -34,7 +34,7 @@ def test_effective_visible_count_checks_ancestors():
 
 
 def test_combat_diagnostics_out_of_combat_has_no_duel_fail(monkeypatch):
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     phase = NS(name="ended")
     duel = NS(read_base_address=_const(0), duel_phase=_const(phase))
     ph_hidden = W(False, W(True, None, 1), 2)

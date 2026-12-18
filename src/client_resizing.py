@@ -32,13 +32,13 @@ from ctypes import wintypes
 from loguru import logger
 
 try:
-    from wizwalker.extensions.wizsprinter.resolution_hook import ResolutionForcer
+    from src.erebus_core.sprinter.resolution_hook import ResolutionForcer
 except Exception:  # pragma: no cover - keep the feature usable without the hook
     ResolutionForcer = None
 
 try:
     # Needs keystone-engine; makes the window grab-resizable in-process.
-    from wizwalker.extensions.wizsprinter.resolution_hook import WindowResizeBorder
+    from src.erebus_core.sprinter.resolution_hook import WindowResizeBorder
 except Exception:  # pragma: no cover
     WindowResizeBorder = None
 
@@ -341,8 +341,8 @@ async def _all_cam_views(client):
     (anchored on the pattern-scanned `selected` offset, not a hardcoded address).
     Deduped by frustum (CamView) address; each frustum is sanity-checked.
     """
-    from wizwalker.memory.memory_object import Primitive
-    from wizwalker.memory.memory_objects.camera_controller import DynamicCameraController
+    from src.erebus_core.memory.memory_object import Primitive
+    from src.erebus_core.memory.memory_objects.camera_controller import DynamicCameraController
 
     gc = client.game_client
     views = {}

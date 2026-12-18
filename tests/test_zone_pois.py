@@ -135,7 +135,7 @@ def test_backend_safe_tp_flag_and_no_client(monkeypatch):
 
 
 def test_backend_travel_uses_navigator_and_cancel(monkeypatch):
-    nav = pytest.importorskip("wizwalker.extensions.wizsprinter.wiz_navigator")
+    nav = pytest.importorskip("src.erebus_core.sprinter.wiz_navigator")
     from src.gui.commands import GUICommandType as T
 
     async def ok(clients, zone):
@@ -422,7 +422,7 @@ def test_unknown_nav_key_is_logged_not_silent():
 
 def test_traversal_dir_resolves_frozen_layout(tmp_path, monkeypatch):
     import sys
-    d = tmp_path / "wizwalker" / "extensions" / "wizsprinter" / "traversalData"
+    d = tmp_path / "erebus_data" / "traversalData"
     d.mkdir(parents=True)
     (d / "gates_list.txt").write_text("WORLD - W\nEND\n", encoding="utf-8")
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)

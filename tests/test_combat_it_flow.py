@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from wizwalker.memory import resolve as R
-from wizwalker.memory import DuelPhase
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory import DuelPhase
 from src.combat_supervisor import supervise_combat
 
 run = asyncio.run
@@ -20,7 +20,7 @@ class Win:
     async def name(self): return self._n
     async def is_visible(self): return self.vis
     async def flags(self):
-        from wizwalker.memory import WindowFlags
+        from src.erebus_core.memory import WindowFlags
         return WindowFlags.visible if self.vis else WindowFlags(0)
     async def parent(self): return self._p
     async def children(self): return self.kids
@@ -51,8 +51,8 @@ def it_tree(planning=True, circle=True):
 
 
 def client(root, phase_box, base_box, pid):
-    from wizwalker.client import Client
-    from wizwalker.errors import MemoryReadError
+    from src.erebus_core.client import Client
+    from src.erebus_core.errors import MemoryReadError
     c = Client.__new__(Client)
     async def ph():
         if phase_box[0] is None:
@@ -98,7 +98,7 @@ def test_combatant_control_alone_proves_combat_and_hidden_ancestor_does_not():
 
 
 def test_hand_is_card1_to_card6_and_ignores_hidden_stray_cards():
-    from wizwalker.combat.handler import CombatHandler
+    from src.erebus_core.combat.handler import CombatHandler
     root, cards = it_tree()
     h = CombatHandler.__new__(CombatHandler)
     h.client, h._spell_check_boxes = types.SimpleNamespace(root_window=root), None
@@ -107,7 +107,7 @@ def test_hand_is_card1_to_card6_and_ignores_hidden_stray_cards():
 
 
 def test_pass_uses_focus_and_confirm_absent_does_not_raise():
-    from wizwalker.combat.handler import CombatHandler
+    from src.erebus_core.combat.handler import CombatHandler
     root, _ = it_tree()
     clicked = []
 
@@ -120,7 +120,7 @@ def test_pass_uses_focus_and_confirm_absent_does_not_raise():
 
 
 def test_langcode_files_fall_back_to_the_installed_locale():
-    from wizwalker.file_readers.cache_handler import CacheHandler
+    from src.erebus_core.file_readers.cache_handler import CacheHandler
 
     class Wad:
         def __init__(self, names): self._n = names

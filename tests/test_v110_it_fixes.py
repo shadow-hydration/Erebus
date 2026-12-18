@@ -6,8 +6,8 @@ import types
 
 import pytest
 
-from wizwalker.memory import resolve as R
-from wizwalker.memory.memory_object import DynamicMemoryObject
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory.memory_object import DynamicMemoryObject
 
 run = asyncio.run
 
@@ -94,7 +94,7 @@ def test_freecam_log_lists_every_boolean():
 
 # ---------------------------------------------------------------- is_loading / dialogue IT
 def _loading_client(transition_vis=None, parent_vis=True, pageflip_vis=None):
-    from wizwalker.client import Client
+    from src.erebus_core.client import Client
     c = Client.__new__(Client)
     kids = []
     if transition_vis is not None:
@@ -188,7 +188,7 @@ def test_duel_found_through_list_only(monkeypatch):
 
 # ---------------------------------------------------------------- Combat on IT nodes
 def test_combat_pass_and_confirm_survive_missing_nodes():
-    from wizwalker.combat.handler import CombatHandler
+    from src.erebus_core.combat.handler import CombatHandler
     clicked = []
 
     class MH:
@@ -205,7 +205,7 @@ def test_combat_pass_and_confirm_survive_missing_nodes():
 
 
 def test_it_cards_1_to_6_selected_by_type_not_by_name():
-    src = open("libs/wizwalker/wizwalker/combat/handler.py", encoding="utf-8").read()
+    src = open("src/erebus_core/combat/handler.py", encoding="utf-8").read()
     assert 'get_windows_with_type(\n            "SpellCheckBox"' in src or "get_windows_with_type(\"SpellCheckBox\")" in src
     for gone in ("Card7", "\"PassButton\"", "PlanningPhaseWindow\""):
         assert gone not in src
@@ -213,7 +213,7 @@ def test_it_cards_1_to_6_selected_by_type_not_by_name():
 
 # ---------------------------------------------------------------- hook wait
 def test_wait_hooks_ready_names_waiting_hook_and_times_out():
-    from wizwalker.memory.handler import HookHandler
+    from src.erebus_core.memory.handler import HookHandler
     h = HookHandler.__new__(HookHandler)
     h._base_addrs = {"player_struct": 0x1000, "player_stat_struct": 0x2000}
     h.process = types.SimpleNamespace(process_id=9384)

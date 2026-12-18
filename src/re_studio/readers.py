@@ -21,7 +21,7 @@ MAX_RTTI_PER_VIEW = 48
 
 
 def _probe_cls():
-    from wizwalker.memory.memory_object import DynamicMemoryObject, PropertyClass
+    from src.erebus_core.memory.memory_object import DynamicMemoryObject, PropertyClass
 
     class _Probe(DynamicMemoryObject, PropertyClass):
         """Raw object at an address: base_address from DynamicMemoryObject, read_type_name from PropertyClass."""
@@ -46,8 +46,7 @@ async def rtti_of(client, addr: int) -> tuple[str, int]:
 
 
 async def module_info(client) -> dict:
-    import pymem.process
-    m = pymem.process.module_from_name(client.hook_handler.process.process_handle, MODULE)
+    m = client.hook_handler.process.module_from_name(MODULE)
     return {"name": MODULE, "base": int(m.lpBaseOfDll), "size": int(m.SizeOfImage)}
 
 
@@ -96,7 +95,7 @@ async def _entity_row(client, obj, player_addr: int, ppos) -> dict:
 
 
 async def list_entities(client, budget: float = 12.0) -> list[dict]:
-    from wizwalker.memory.memory_objects.client_object import DynamicClientObject
+    from src.erebus_core.memory.memory_objects.client_object import DynamicClientObject
     hh = client.hook_handler
     player_addr = await client.client_object.read_base_address()
     try:
@@ -141,7 +140,7 @@ async def _vector_elems(client, obj_blob: bytes, off: int) -> list[int]:
 
 async def behavior_tree(client, addr: int) -> dict:
     """Base object + inactive_behaviors (verified +0xE0) + heuristically discovered other behaviour vectors."""
-    from wizwalker.memory.memory_objects.behavior_instance import DynamicBehaviorInstance
+    from src.erebus_core.memory.memory_objects.behavior_instance import DynamicBehaviorInstance
     blob = await read_memory(client, addr, 0x200)
     cls, vt = await rtti_of(client, addr)
     out = {"address": addr, "rtti": cls, "vtable": vt, "inactive": [], "active": []}
@@ -244,7 +243,7 @@ def duel_row_status(is_duel_class: bool, base_addr, phase_name) -> str:
 
 async def effective_visible_count(wins) -> int:
     """How many windows are visible themselves AND through every ancestor up to RootWindow."""
-    from wizwalker.memory.resolve import effective_visible
+    from src.erebus_core.memory.resolve import effective_visible
     n = 0
     for w in wins or []:
         ok, _e = await _try(effective_visible(w))
@@ -254,7 +253,7 @@ async def effective_visible_count(wins) -> int:
 
 async def combat_diagnostics(client) -> list[dict]:
     """Rows explaining exactly why Stats / Combat consider the client in or out of combat. Read-only."""
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     rows: list[dict] = []
     base_addr, err = await _try(client.duel.read_base_address())
     raw = f"0x{base_addr:X}" if isinstance(base_addr, int) else ""
@@ -348,7 +347,7 @@ async def spell_selection_tree(client, max_children: int = 14) -> list[dict]:
 
 async def gameclient_rtti_rows(client, base: int = 0, max_rows: int = 30) -> list[dict]:
     """GameClient+0x... slots (0x0..0x28000) whose RTTI contains Camera / Duel / Combat / World (max `max_rows`)."""
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     sc, err = await _try(R.scan_game_client(client), 30.0)
     if not sc:
         return [_row("GameClient RTTI scan (Camera/Duel)", "FAIL", 0, "", err or "scan failed", base)]
@@ -385,12 +384,12 @@ def ascii_preview(raw: bytes, min_len: int = 3, limit: int = 48) -> str:
 
 def vector_span(begin: int, end: int, max_bytes: int = 0x4000) -> int:
     """Element-byte span if (begin, end) look like a std::vector pointer pair, else 0."""
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     return end - begin if R.valid_ptr(begin) and R.valid_ptr(end) and 0 < end - begin <= max_bytes and not (end - begin) & 7 else 0
 
 
 async def _read_raw(client, addr: int, n: int) -> bytes:
-    from wizwalker.memory.memory_object import DynamicMemoryObject
+    from src.erebus_core.memory.memory_object import DynamicMemoryObject
 
     class _R(DynamicMemoryObject):
         pass
@@ -401,7 +400,7 @@ async def world_dump_rows(client, label: str, ptr: int, base: int = 0) -> list[d
     """First qwords of the object, each valid pointer's RTTI / readable string, and vector-like pointer pairs with their first
     elements. Read-only, every read bounded and wrapped; failures become rows, never exceptions."""
     import struct
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     raw, err = await _try(_read_raw(client, ptr, _DUMP_BYTES), 4.0)
     if not raw:
         return [_row(f"  dump {label}", "WARN", ptr, "", err or "unreadable", base)]
@@ -434,7 +433,7 @@ async def world_dump_rows(client, label: str, ptr: int, base: int = 0) -> list[d
 
 async def combat_ui_chain_rows(client, max_children: int = 24) -> list[dict]:
     """RootWindow -> ... -> PlanningPhaseSubWindow chain, siblings of its parent (HP / pip / combatant bars) and PassWindow children."""
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     node, err = await _try(R._find_combat_node(client), 10.0)
     if node is None:
         return [_row("UI chain PlanningPhaseSubWindow", "WARN", 0, "not found", err or "node absent (not created yet on this build?)")]
@@ -469,8 +468,8 @@ async def combat_ui_chain_rows(client, max_children: int = 24) -> list[dict]:
 async def build_match_rows(client, base: int = 0) -> list[dict]:
     """Which AOB variant (US / IT) resolved every camera offset + the set_camera vtable slot, and how client.duel is
     reached (manager global, std::map entries, their RTTI). Read-only."""
-    from wizwalker.memory import resolve as R
-    from wizwalker.memory.memory_object import Primitive
+    from src.erebus_core.memory import resolve as R
+    from src.erebus_core.memory.memory_object import Primitive
     rows: list[dict] = []
     gc = client.game_client
     for nm, label in (("elastic_camera_controller", "ElasticCamController"), ("free_camera_controller", "FreeCamController"),
@@ -545,7 +544,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
         on_rows(list(rows))
 
     async def g_root():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # RootWindow
         addr, err = await _try(client.root_window.read_base_address())
         if addr:
@@ -557,7 +556,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_player():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # LocalPlayer
         paddr, err = await _try(client.client_object.read_base_address())
         if paddr:
@@ -569,7 +568,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_name():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # WizPlayerNameBehavior
         from src import character_name as cn
         beh, err = await _try(cn._name_behavior(client), 6.0)
@@ -586,9 +585,9 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_duel():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # duel / combat (RTTI-validated, offsets as actually resolved on this build)
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         ph, err = await _try(client.duel.duel_phase())
         rows.append(_row("Duel state", "OK" if ph is not None else "WARN", 0, getattr(ph, "name", ph) if ph is not None else "",
                          err or "", base))
@@ -620,7 +619,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_pos():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # position / orientation (garbage-filtered; shows the offset that actually yields sane floats)
         pos, err = await _try(client.body.position())
         pok = pos is not None and R.sane_triple((pos.x, pos.y, pos.z))
@@ -647,7 +646,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
         rows.extend(await combat_ui_chain_rows(client))
 
     async def g_cam():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # camera / freecam (read-only validation of everything the freecam switch would touch)
         fc, err = await _try(R.freecam_diagnose(client), 20.0)
         if fc is None:
@@ -671,10 +670,10 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_tp():
-        from wizwalker.memory import resolve as R
+        from src.erebus_core.memory import resolve as R
         # teleport
         try:
-            from wizwalker.memory.hooks import MovementTeleportHook
+            from src.erebus_core.memory.hooks import MovementTeleportHook
             active = client.hook_handler._check_if_hook_active(MovementTeleportHook)
             rows.append(_row("Teleport hook", "OK" if active else "WARN", 0, "active" if active else "inactive",
                              "" if active else "activated on demand (not an error)", base))
@@ -689,7 +688,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
 
 
     async def g_aob(cls):
-        from wizwalker.memory import hooks as H
+        from src.erebus_core.memory import hooks as H
         active_types = set(dict.keys(client.hook_handler._active_hooks))
         pat = getattr(cls, "pattern", None)
         if not pat:
@@ -705,7 +704,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
             rows.append(_row(f"AOB {cls.__name__}", "FAIL", 0, "", "pattern not found (client updated?) " + msg))
 
     async def g_mouseless():
-        from wizwalker.memory import hooks as H
+        from src.erebus_core.memory import hooks as H
         M = H.MouselessCursorMoveHook
         active = M in set(dict.keys(client.hook_handler._active_hooks))
         for label, pat, required in (("bool_one", M.BOOL_ONE_PATTERN, True), ("bool_two", M.BOOL_TWO_PATTERN, False)):
@@ -734,7 +733,7 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
     await G("Camera / Freecam", g_cam, HEAVY_TIMEOUT)
     await G("Teleport / Autobot hook", g_tp)
     if scan:
-        from wizwalker.memory import hooks as H
+        from src.erebus_core.memory import hooks as H
         await G("AOB MouselessCursorMoveHook", g_mouseless, 20.0)
         for cls in (H.PlayerHook, H.PlayerStatHook, H.QuestHook, H.ClientHook, H.RootWindowHook, H.RenderContextHook,
                     H.MovementTeleportHook, H.DropsToggleHook):

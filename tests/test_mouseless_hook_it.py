@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from wizwalker.errors import PatternFailed
-from wizwalker.memory import hooks as H
-from wizwalker.mouse_handler import MouseHandler
+from src.erebus_core.errors import PatternFailed
+from src.erebus_core.memory import hooks as H
+from src.erebus_core.mouse_handler import MouseHandler
 
 run = asyncio.run
 IT_EXE = Path(r"C:\ProgramData\KingsIsle Entertainment\Wizard101(IT)\Bin\WizardGraphicalClient.exe")

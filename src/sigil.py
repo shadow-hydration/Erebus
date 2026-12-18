@@ -1,5 +1,5 @@
 import asyncio
-from wizwalker import Keycode, Client, XYZ
+from src.erebus_core import Keycode, Client, XYZ
 from loguru import logger
 from src.teleport_math import navmap_tp, collision_tp, calc_FrontalVector, are_xyzs_within_threshold
 from src.utils import is_visible_by_path, click_window_by_path, wait_for_zone_change, auto_potions, logout_and_in, is_free, get_quest_name, collect_wisps

@@ -9,7 +9,23 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("EREBUS_HOME", tempfile.mkdtemp(prefix="sh_tests_"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import importlib.abc
+
 import pytest
+
+# Erebus v1.1.0 runs on its native engine (src/erebus_core). Make any accidental import of the old runtime
+# dependencies fail loudly in the test session, even though they may still be installed in the venv.
+BLOCKED_MODULES = ("wizwalker", "wizsprinter", "pymem", "janus", "appdirs", "aiofiles", "pefile")
+
+
+class _BlockLegacyRuntime(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname.split(".")[0] in BLOCKED_MODULES:
+            raise ImportError(f"{fullname} is not a runtime dependency of Erebus anymore (use src.erebus_core)")
+        return None
+
+
+sys.meta_path.insert(0, _BlockLegacyRuntime())
 
 ZEKE = Path.home() / "Downloads" / "All_Zeke-Eloise_quests.txt"  # read-only input, never modified
 

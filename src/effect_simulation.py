@@ -1,4 +1,4 @@
-from wizwalker.memory.memory_objects.enums import SpellEffects, MagicSchool, HangingDisposition
+from src.erebus_core.memory.memory_objects.enums import SpellEffects, MagicSchool, HangingDisposition
 from typing import Dict, Any, List, Tuple, Union, Set
 
 from src.combat_cache import *

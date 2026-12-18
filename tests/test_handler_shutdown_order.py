@@ -1,8 +1,8 @@
 """HookHandler.close(): jumps first, grace, free, autobot last; atexit never touches a closed handler."""
 import asyncio
 
-from wizwalker.memory import handler as h
-from wizwalker.memory.hooks import SimpleHook
+from src.erebus_core.memory import handler as h
+from src.erebus_core.memory.hooks import SimpleHook
 
 
 class _Proc:

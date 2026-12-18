@@ -1,8 +1,8 @@
 from typing import List, Dict, Any, Set, Tuple, Iterable
 
-from wizwalker import Client
-from wizwalker.combat import CombatHandler, CombatCard
-from wizwalker.utils import maybe_wait_for_any_value_with_timeout
+from src.erebus_core import Client
+from src.erebus_core.combat import CombatHandler, CombatCard
+from src.erebus_core.utils import maybe_wait_for_any_value_with_timeout
 
 from src.utils import class_snapshot
 from src.combat_cache import cache_get, cache_get_multi, filter_caches, Cache

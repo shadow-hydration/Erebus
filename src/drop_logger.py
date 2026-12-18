@@ -1,6 +1,6 @@
-from wizwalker import Client
-from wizwalker.memory.memory_objects.window import Window
-from wizwalker.memory.memory_object import Primitive
+from src.erebus_core import Client
+from src.erebus_core.memory.memory_objects.window import Window
+from src.erebus_core.memory.memory_object import Primitive
 from src.utils import get_window_from_path, is_visible_by_path
 from src.paths import chat_window_path, main_chat_channel_path, group_chat_channel_path, house_chat_channel_path, friend_chat_channel_path, channel_one_chat_channel_path, channel_two_chat_channel_path, channel_three_chat_channel_path, guild_chat_channel_path, team_up_chat_channel_path
 from typing import List

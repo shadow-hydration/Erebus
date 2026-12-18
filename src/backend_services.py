@@ -161,7 +161,7 @@ class ShellServices:
         self._send_waypoints()
 
     async def teleport_waypoint(self, name: str):
-        from wizwalker import XYZ
+        from src.erebus_core import XYZ
         w = self.waypoints.get(name)
         c = self._get_foreground()
         if w is None:
@@ -181,7 +181,7 @@ class ShellServices:
 
     # -- teleports page (World -> Zone -> Waypoint) ---------------------------------
     async def teleport_to(self, d: dict):
-        from wizwalker import XYZ
+        from src.erebus_core import XYZ
         from src.teleports import check_zone
         name, expected = str(d.get("name", "")), str(d.get("zone", ""))
         res = {"name": name, "expected": expected, "current": ""}
@@ -299,7 +299,7 @@ class ShellServices:
             clients += [x for x in (self._get_clients() or []) if x is not c]
 
         async def _run():
-            from wizwalker.extensions.wizsprinter.wiz_navigator import toZone
+            from src.erebus_core.sprinter.wiz_navigator import toZone
             current = await c.zone_name() or ""
             if check_zone(current, zone) == "ok":
                 self._to_gui(GUICommandType.TravelStatus, {"state": "done", "zone": zone, "current": current})

@@ -186,7 +186,7 @@ def _scan(pattern, data, idx):
 
 
 def test_it_patterns_resolve_the_real_it_offsets():
-    from wizwalker.memory.memory_objects.game_client import IT_CAMERA_PATTERNS, US_SET_CAMERA_VFN
+    from src.erebus_core.memory.memory_objects.game_client import IT_CAMERA_PATTERNS, US_SET_CAMERA_VFN
     want = {"elastic_camera_controller": 0x222D0, "free_camera_controller": 0x222E0,
             "selected_camera_controller": 0x22300, "is_freecam": 0x22318, "set_camera_vfn": 0x498}
     for name, off in want.items():
@@ -196,7 +196,7 @@ def test_it_patterns_resolve_the_real_it_offsets():
 
 
 def test_shellcode_mirrors_the_it_function():
-    from wizwalker.client import build_switch_camera_shellcode as build
+    from src.erebus_core.client import build_switch_camera_shellcode as build
     G, N, O = 0x1111_2222_3333_4444, 0x5555_6666_7777_8888, 0x9999_AAAA_BBBB_CCCC
     sc = build(G, N, O, 0x498)
     q = lambda v: struct.pack("<Q", v)
@@ -222,14 +222,14 @@ def test_shellcode_mirrors_the_it_function():
 def test_no_us_camera_offsets_hardcoded_outside_guarded_fallbacks():
     """US offsets may only appear as the AOB fallback (rejected by freecam_preflight on IT) -- never in the switch code."""
     import inspect
-    from wizwalker import client as cl
+    from src.erebus_core import client as cl
     src = inspect.getsource(cl.build_switch_camera_shellcode) + inspect.getsource(cl.Client._switch_camera)
     for bad in ("0x222C8", "0x222D8", "0x22310", "0x478", "0x498"):
         assert bad not in src.replace("(US build: set_camera_vfn 0x478, IT build: 0x498.)", "")
 
 
 def test_preflight_refuses_us_set_camera_slot_on_it():
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     src = open(R.__file__, encoding="utf-8").read()
     assert "refusing the US 0x478 fallback" in src
 

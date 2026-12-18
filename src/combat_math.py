@@ -1,8 +1,8 @@
 from typing import List, Coroutine, Any
 import math
-from wizwalker import Client
-from wizwalker.combat import CombatMember
-from wizwalker.memory.memory_objects.spell_effect import DynamicSpellEffect, SpellEffects, SpellEffect
+from src.erebus_core import Client
+from src.erebus_core.combat import CombatMember
+from src.erebus_core.memory.memory_objects.spell_effect import DynamicSpellEffect, SpellEffects, SpellEffect
 from src.combat_objects import get_total_effects, id_to_member, school_list_ids, opposite_school_ids
 from src.combat_utils import add_universal_stat
 from dataclasses import dataclass

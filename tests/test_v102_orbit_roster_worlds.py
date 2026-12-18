@@ -170,7 +170,7 @@ class TextWin:
 @pytest.mark.parametrize("shift", [0, 8])
 @pytest.mark.parametrize("text", ["Ana", "Wizard Name Long"])
 def test_window_text_found_at_legacy_or_it_shifted_offset(shift, text):
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     R._text_delta.clear()
     w = TextWin(text, 736, shift)
     assert run(R.read_window_text(w, 736)) == text
@@ -179,7 +179,7 @@ def test_window_text_found_at_legacy_or_it_shifted_offset(shift, text):
 
 
 def test_window_text_junk_returns_empty_never_raises():
-    from wizwalker.memory import resolve as R
+    from src.erebus_core.memory import resolve as R
     R._text_delta.clear()
     w = TextWin("x", 736, 0)
     struct.pack_into("<QQ", w.mem, 736 + 16, 12, 40)               # looks long, pointer field is junk (0)
@@ -386,7 +386,7 @@ def test_read_live_worlds_end_to_end_with_fake_client():
         def __init__(self, hh, addr): pass
         async def read_bytes(self, addr, n):
             return bytes(_reader({0x100000: head, **mem})(addr, n))
-    import wizwalker.memory.memory_object as mo
+    import src.erebus_core.memory.memory_object as mo
     orig = mo.DynamicMemoryObject
     mo.DynamicMemoryObject = Obj
     try:

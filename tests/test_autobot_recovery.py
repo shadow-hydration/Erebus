@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from wizwalker.errors import HookStateError, PatternFailed
-from wizwalker.memory import handler as h
+from src.erebus_core.errors import HookStateError, PatternFailed
+from src.erebus_core.memory import handler as h
 
 
 def prologue() -> bytes:
@@ -233,7 +233,7 @@ def test_invalid_handle_is_reopened_with_vm_rights(monkeypatch):
 
 
 def test_client_close_reopens_handle_instead_of_skipping_unhook():
-    from wizwalker.client import Client
+    from src.erebus_core.client import Client
     c = Client.__new__(Client)
     calls = []
 

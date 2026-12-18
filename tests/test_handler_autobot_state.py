@@ -1,8 +1,8 @@
 import asyncio
 import pytest
 
-from wizwalker.errors import HookStateError, PatternFailed
-from wizwalker.memory import handler as h
+from src.erebus_core.errors import HookStateError, PatternFailed
+from src.erebus_core.memory import handler as h
 
 
 class _Proc:

@@ -2,9 +2,9 @@ import asyncio
 import time
 from typing import Dict, List, Tuple
 from loguru import logger
-from wizwalker import Client
-from wizwalker.errors import MemoryInvalidated
-from wizwalker.combat import CombatHandler
+from src.erebus_core import Client
+from src.erebus_core.errors import MemoryInvalidated
+from src.erebus_core.combat import CombatHandler
 from src.combat_objects import school_to_str
 from src.combat_utils import get_str_masteries, enemy_type_str, add_universal_stat, to_seperated_str_stats, to_percent
 from src.combat_math import base_damage_calculation_from_id

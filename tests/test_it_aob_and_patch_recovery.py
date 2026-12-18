@@ -8,11 +8,11 @@ import types
 
 import pytest
 
-from wizwalker.errors import PatternFailed
-from wizwalker.memory import handler as h
-from wizwalker.memory import resolve as R
-from wizwalker.memory.memory_object import MemoryObject
-from wizwalker.memory.memory_objects import game_client as gcm
+from src.erebus_core.errors import PatternFailed
+from src.erebus_core.memory import handler as h
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory.memory_object import MemoryObject
+from src.erebus_core.memory.memory_objects import game_client as gcm
 
 run = asyncio.run
 
@@ -76,7 +76,7 @@ def test_it_class_names_are_camcontroller():
 
 
 def test_set_camera_slot_is_patched_into_shellcode():
-    src = open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "libs", "wizwalker", "wizwalker", "client.py"),
+    src = open(__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "src", "erebus_core", "client.py"),
                encoding="utf-8").read()
     assert "set_camera_vfn_offset()" in src and "\\x48\\x8B\\x80\\x78\\x04" not in src
 
@@ -95,7 +95,7 @@ def test_walk_duel_map_reads_values_and_skips_nil():
     mgr = bytearray(0x20); struct.pack_into("<Q", mgr, 8, HEAD); mem[0x9_0000] = bytes(mgr)
     h_ = bytearray(0x38); struct.pack_into("<Q", h_, 8, ROOT); mem[HEAD] = bytes(h_)
     node(ROOT, A, B, 0x77_0000); node(A, NIL, NIL, 0x78_0000); node(B, NIL, NIL, 0x79_0000); node(NIL, NIL, NIL, 0, nil=1)
-    from wizwalker.memory.memory_object import DynamicMemoryObject
+    from src.erebus_core.memory.memory_object import DynamicMemoryObject
 
     async def rb(self, addr, n):
         for base, data in mem.items():
@@ -201,7 +201,7 @@ def test_already_patched_bytes_are_never_saved_as_original():
 
 
 def test_readback_mismatch_aborts_recovery_before_touching_autobot():
-    from wizwalker.errors import HookStateError
+    from src.erebus_core.errors import HookStateError
     h._mark_dirty(8188, 0x5000, _prologue(), jump_size=5)
     live = _handler({}, [])
     live._autobot_address = 0x5000
@@ -227,7 +227,7 @@ def test_unregister_removes_site_from_record():
 
 
 def test_movement_teleport_hook_registers_every_patched_site():
-    from wizwalker.memory import hooks
+    from src.erebus_core.memory import hooks
     src = open(hooks.__file__, encoding="utf-8").read()
     body = src[src.index("class MovementTeleportHook"):src.index("class DropsToggleHook")]
     assert body.count("_register_patch(") == 2 and body.count("_unregister_patch(") == 1

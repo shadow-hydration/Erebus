@@ -1,14 +1,14 @@
-from wizwalker import Client, utils
-from wizwalker.combat import CombatCard
-from wizwalker.memory.memory_objects.enums import EffectTarget, SpellEffects
-from wizwalker.memory.memory_objects.spell_effect import DynamicSpellEffect
-from wizwalker.extensions.wizsprinter import CombatConfigProvider
-from wizwalker.extensions.wizsprinter.combat_backends.backend_base import BaseCombatBackend
-from wizwalker.extensions.wizsprinter.combat_backends.combat_api import CombatConfig, TargetType, SpellType, TemplateSpell
-from wizwalker.extensions.wizsprinter.combat_backends.config_backend import get_sprinty_grammar, Lark, TreeToConfig
-from wizwalker.extensions.wizsprinter import SprintyCombat
+from src.erebus_core import Client, utils
+from src.erebus_core.combat import CombatCard
+from src.erebus_core.memory.memory_objects.enums import EffectTarget, SpellEffects
+from src.erebus_core.memory.memory_objects.spell_effect import DynamicSpellEffect
+from src.erebus_core.sprinter import CombatConfigProvider
+from src.erebus_core.sprinter.combat_backends.backend_base import BaseCombatBackend
+from src.erebus_core.sprinter.combat_backends.combat_api import CombatConfig, TargetType, SpellType, TemplateSpell
+from src.erebus_core.sprinter.combat_backends.config_backend import get_sprinty_grammar, Lark, TreeToConfig
+from src.erebus_core.sprinter import SprintyCombat
 from typing import List, Dict, Tuple
-# from wizwalker.client import Client
+# from erebus_core.client import Client
 
 import re
 

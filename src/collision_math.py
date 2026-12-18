@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon, MultiPolygon
 from shapely.ops import unary_union, nearest_points
 from shapely.prepared import prep
 from shapely.strtree import STRtree
-from wizwalker import XYZ
+from src.erebus_core import XYZ
 
 from .collision import CollisionWorld, ProxyType, CollisionFlag
 

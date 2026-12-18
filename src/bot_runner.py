@@ -179,7 +179,7 @@ class BotRunner:
             with contextlib.suppress(Exception):
                 vm.kill()
         try:
-            from wizwalker import Keycode, utils as wwutils
+            from src.erebus_core import Keycode, utils as wwutils
             keys = [getattr(Keycode, n) for n in _RELEASE_KEY_NAMES if hasattr(Keycode, n)]
             for c in list(self._get_clients() or []):
                 for k in keys:

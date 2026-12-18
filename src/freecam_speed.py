@@ -79,7 +79,7 @@ async def run_software_delta(get_client, get_mult, is_on, hz: float = DELTA_HZ, 
                 pos = await cam.position()
                 new = sc.step((pos.x, pos.y, pos.z), m)
                 if new is not None:
-                    from wizwalker import XYZ
+                    from src.erebus_core import XYZ
                     await cam.write_position(XYZ(*new))
             except asyncio.CancelledError:
                 raise
@@ -152,7 +152,7 @@ async def write_speed(client, value: float) -> bool:
     if SPEED_OFFSET is None:
         return False
     try:
-        from wizwalker.memory.memory_object import Primitive
+        from src.erebus_core.memory.memory_object import Primitive
         free = await client.game_client.free_camera_controller()
         await free.write_value_to_offset(SPEED_OFFSET, float(value), Primitive.float32)
         return True

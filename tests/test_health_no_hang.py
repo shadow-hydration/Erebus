@@ -5,8 +5,8 @@ import types
 
 import pytest
 
-from wizwalker.memory import resolve as R
-from wizwalker.memory.memory_object import DynamicMemoryObject
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory.memory_object import DynamicMemoryObject
 from src.re_studio import readers
 from src.re_studio.service import REService
 

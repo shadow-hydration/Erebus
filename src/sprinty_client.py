@@ -1,6 +1,6 @@
-from wizwalker import Client, MemoryReadError, XYZ
-from wizwalker.memory import DynamicClientObject
-from wizwalker.constants import Primitive
+from src.erebus_core import Client, MemoryReadError, XYZ
+from src.erebus_core.memory import DynamicClientObject
+from src.erebus_core.constants import Primitive
 from typing import *
 
 

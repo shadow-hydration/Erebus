@@ -13,8 +13,8 @@ from src.gui.commands import GUICommandType as C
 from src.ui import theme
 from src.ui.controller import ClientInfo, MockController, QueueController
 from src.ui.pages.hotkeys import HotkeysPage
-from wizwalker.errors import FreecamIncompatible, PatternFailed
-from wizwalker.memory import resolve as R
+from src.erebus_core.errors import FreecamIncompatible, PatternFailed
+from src.erebus_core.memory import resolve as R
 
 run = asyncio.run
 
@@ -91,7 +91,7 @@ def test_incompatible_layouts_are_refused_without_writes(patched, kw, needle):
 
 
 def test_camera_freecam_raises_before_any_write_and_failure_is_cached_briefly(patched):
-    from wizwalker.client import Client
+    from src.erebus_core.client import Client
     c, slots, rtti = _fake_client(fallbacks=["is_freecam"]); patched(slots, rtti)
     cl = Client.__new__(Client)
     cl.game_client, cl.hook_handler, cl._get_movement_update_address = c.game_client, c.hook_handler, c._get_movement_update_address
@@ -109,7 +109,7 @@ def test_camera_freecam_raises_before_any_write_and_failure_is_cached_briefly(pa
 
 
 def test_pattern_failure_with_static_backup_is_recorded_as_fallback():
-    from wizwalker.memory.memory_object import DynamicMemoryObject
+    from src.erebus_core.memory.memory_object import DynamicMemoryObject
     o = DynamicMemoryObject.__new__(DynamicMemoryObject)
     o._offset_lookup_cache, o._offset_fallbacks = {}, set()
 

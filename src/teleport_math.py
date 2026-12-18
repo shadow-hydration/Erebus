@@ -1,6 +1,6 @@
 import asyncio
-from wizwalker import XYZ, Orient, Client, Keycode
-from wizwalker.file_readers.wad import Wad
+from src.erebus_core import XYZ, Orient, Client, Keycode
+from src.erebus_core.file_readers.wad import Wad
 import math
 import struct
 from io import BytesIO

@@ -95,7 +95,7 @@ def _combat_ok(text: str) -> tuple[bool, str | None]:
         return False, "no combat-config syntax"
     try:
         from lark import Lark
-        from wizwalker.extensions.wizsprinter.combat_backends.config_backend import get_sprinty_grammar
+        from src.erebus_core.sprinter.combat_backends.config_backend import get_sprinty_grammar
         from src.config_combat import delegate_combat_configs
         parser = Lark(get_sprinty_grammar())
         for cfg in delegate_combat_configs(s).values():

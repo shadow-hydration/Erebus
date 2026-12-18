@@ -2,10 +2,10 @@ import traceback
 from asyncio import CancelledError
 from typing import Dict, List, Tuple, Coroutine
 import asyncio
-from wizwalker import Client, XYZ, Orient, Keycode
-from wizwalker.errors import HookNotActive
-from wizwalker.extensions.wizsprinter.wiz_navigator import toZone
-from wizwalker.memory.memory_objects.camera_controller import CameraController
+from src.erebus_core import Client, XYZ, Orient, Keycode
+from src.erebus_core.errors import HookNotActive
+from src.erebus_core.sprinter.wiz_navigator import toZone
+from src.erebus_core.memory.memory_objects.camera_controller import CameraController
 
 from src.sprinty_client import SprintyClient
 from src.gui_inputs import is_numeric, param_input

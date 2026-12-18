@@ -1,7 +1,7 @@
 from typing import Any, Coroutine, List, Dict, Tuple
-from wizwalker.combat import CombatMember
-from wizwalker.memory.memory_objects.combat_participant import DynamicGameStats
-from wizwalker.memory.memory_objects.spell_effect import SpellEffects
+from src.erebus_core.combat import CombatMember
+from src.erebus_core.memory.memory_objects.combat_participant import DynamicGameStats
+from src.erebus_core.memory.memory_objects.spell_effect import SpellEffects
 from src.combat_objects import school_ids, school_names
 from src.utils import index_with_str
 import re

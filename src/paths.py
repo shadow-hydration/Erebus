@@ -451,7 +451,7 @@ def ensure_game_path(saved: str | None = None, resolver: GamePathResolver | None
     status = (resolver or GamePathResolver()).resolve(saved)
     if status.valid and status.path is not None:
         try:
-            from wizwalker import utils as _wwutils
+            from src.erebus_core import utils as _wwutils
             _wwutils.override_wiz_install_location(str(status.path))
         except Exception:
             pass  # wizwalker absent (tests); status still reported

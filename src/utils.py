@@ -7,14 +7,14 @@ import requests
 import re
 import os
 
-import wizwalker.errors
-from wizwalker import Client, Keycode, XYZ, Primitive, kernel32
-from wizwalker.memory.memory_objects.character_registry import DynamicMemoryObject
-from wizwalker.utils import get_all_wizard_handles, override_wiz_install_location, get_pid_from_handle
-from wizwalker.extensions.scripting.utils import _maybe_get_named_window, _cycle_to_online_friends, _click_on_friend, _teleport_to_friend, _friend_list_entry
-from wizwalker.extensions.wizsprinter.wiz_navigator import toZone
-from wizwalker.memory import ObjectType, Window, WindowFlags
-from wizwalker.combat import CombatMember
+from src import erebus_core
+from src.erebus_core import Client, Keycode, XYZ, Primitive, kernel32
+from src.erebus_core.memory.memory_objects.character_registry import DynamicMemoryObject
+from src.erebus_core.utils import get_all_wizard_handles, override_wiz_install_location, get_pid_from_handle
+from src.erebus_core.scripting.utils import _maybe_get_named_window, _cycle_to_online_friends, _click_on_friend, _teleport_to_friend, _friend_list_entry
+from src.erebus_core.sprinter.wiz_navigator import toZone
+from src.erebus_core.memory import ObjectType, Window, WindowFlags
+from src.erebus_core.combat import CombatMember
 from loguru import logger
 
 from src.dance_game_hook import attempt_deactivate_dance_hook
@@ -76,7 +76,7 @@ async def is_visible_by_path(client: Client, path: list[str]):
     windows = await get_window_from_path(root, path)
     if windows == False:
         return False
-    from wizwalker.memory.resolve import effective_visible
+    from src.erebus_core.memory.resolve import effective_visible
     return await effective_visible(windows)
 
 
@@ -1277,7 +1277,7 @@ async def try_task_coro(coro: Coroutine, clients: List[Client], deactive_mousele
             await asyncio.gather(*[attempt_deactivate_dance_hook(p) for p in clients])
             return
 
-        except (wizwalker.errors.MemoryInvalidated, wizwalker.errors.ExceptionalTimeout):
+        except (erebus_core.errors.MemoryInvalidated, erebus_core.errors.ExceptionalTimeout):
             if attempt < max_retries:
                 logger.debug(f'Task {task_coro} encountered a memory error, retrying ({attempt + 1}/{max_retries})...')
                 await asyncio.sleep(1)
@@ -1347,7 +1347,7 @@ async def class_snapshot(
     recurse: bool = True, 
     current_depth: int = 0, 
     max_depth: int = 25, 
-    types_blacklist: tuple = (inspect._empty, Window, wizwalker.memory.DynamicWindow), 
+    types_blacklist: tuple = (inspect._empty, Window, erebus_core.memory.DynamicWindow), 
     edge_cases: dict = {}
 ) -> dict:
     '''Recursively calls every function in a class, async or not. Assembles a dict containing the outputs for these, referenced by function name. Only does functions that have no arguments.'''
@@ -1441,7 +1441,7 @@ async def class_snapshot(
     return snapshot_data
 
 
-async def class_snapshot_iterable(instances: Iterable, recurse: bool = True, current_depth: int = 0, max_depth: int = 25, types_blacklist = (inspect._empty, Window, wizwalker.memory.DynamicWindow), edge_cases: dict = {}):
+async def class_snapshot_iterable(instances: Iterable, recurse: bool = True, current_depth: int = 0, max_depth: int = 25, types_blacklist = (inspect._empty, Window, erebus_core.memory.DynamicWindow), edge_cases: dict = {}):
     snapshots = []
     for inst in instances:
         snapshots.append(await class_snapshot(inst, recurse, current_depth, max_depth, types_blacklist, edge_cases))

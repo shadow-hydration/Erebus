@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 
 from loguru import logger
-from wizwalker import Keycode, ModifierKeys
+from src.erebus_core import Keycode, ModifierKeys
 
 
 def modifier_flags(binding: dict) -> ModifierKeys:

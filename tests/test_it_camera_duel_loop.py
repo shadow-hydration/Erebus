@@ -8,8 +8,8 @@ import types
 
 import pytest
 
-from wizwalker.memory import resolve as R
-from wizwalker.memory.memory_object import DynamicMemoryObject
+from src.erebus_core.memory import resolve as R
+from src.erebus_core.memory.memory_object import DynamicMemoryObject
 
 run = asyncio.run
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -98,8 +98,8 @@ def test_duel_found_through_manager_walk_with_shifted_layout(monkeypatch):
 
 
 def _fake_battle_client(*, duel_base, rtti_map, windows=()):
-    from wizwalker.client import Client
-    from wizwalker.errors import ReadingEnumFailed
+    from src.erebus_core.client import Client
+    from src.erebus_core.errors import ReadingEnumFailed
     c = Client.__new__(Client)
     async def phase(): raise ReadingEnumFailed("DuelPhase", 99)
     async def base(): return duel_base
