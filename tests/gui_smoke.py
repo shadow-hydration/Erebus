@@ -147,6 +147,53 @@ def check_v112():
     assert name == SMOKE_THEME and glass_qss == (SMOKE_THEME == "liquid_glass"), (name, glass_qss)
 
 
+def check_v113():
+    """v1.1.3: CombatCamStatus through the real pump unlocks the Camera page selector; Sync sigil exit toggle in the
+    Sync Bar + Settings; the wide zoom levels paint; Stats 3D paints a roster member in both modes."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui.pages.camera import CameraPage
+    from src.ui.pages.settings import SettingsPage
+    from src.ui.pages.radar import RadarPage
+    from src.ui.pages.stats import StatsPage
+    from src.ui.widgets.sync_bar import SyncBar
+    to_gui.put(GUICommand(T.CombatCamStatus, {"in_battle": True, "client": "Erebus-1", "mode": "free", "orbit": False,
+                                              "can_select": True}))
+    member = {"side": "ally", "name": "Wizard A", "school": "Fire", "hp": 10, "max_hp": 20,
+              "calc": {"damage": {"Fire": 80.0}, "resist": {"": 30.0}, "pierce": {}, "crit": {"Fire": 400.0},
+                       "block": {}, "mods": [], "accuracy": 10.0, "power_pip": None}}
+    to_gui.put(GUICommand(T.DuelRoster, {"allies": [member], "enemies": [dict(member, side="enemy", name="Boss X")]}))
+    time.sleep(0.8)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        cam = next(w for w in ws if isinstance(w, CameraPage))
+        bar = next(w for w in ws if isinstance(w, SyncBar))
+        st = next(w for w in ws if isinstance(w, SettingsPage))
+        radar = next(w for w in ws if isinstance(w, RadarPage))
+        stats = next(w for w in ws if isinstance(w, StatsPage))
+        unlocked = cam.mode_btns["spectator"].isEnabled()
+        bar.sigil_exit.setChecked(True)
+        mirrored = st.sigil_exit.isChecked()
+        bar.sigil_exit.setChecked(False)
+        for cv in (radar.canvas, radar.canvas3d):
+            cv.resize(400, 300)
+            cv.zoom = 0
+            cv.grab()
+        stats.stats3d.view.resize(480, 320)
+        stats._on_roster_click("allies", 0)
+        series = [s.name for s in stats.stats3d.view.series]
+        stats.stats3d.view.grab()
+        stats.stats3d.mode.setCurrentIndex(1)
+        stats.stats3d.view.grab()
+        stats.stats3d.mode.setCurrentIndex(0)
+        return unlocked, mirrored, bar.sigil_exit.isChecked(), series
+    unlocked, mirrored, after, series = on_gui(probe)
+    assert unlocked, "CombatCamStatus did not unlock the combat mode selector"
+    assert mirrored and not after, "Sync sigil exit toggle not mirrored in Settings"
+    assert series == ["Wizard A"], f"Stats 3D did not follow the roster: {series}"
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -225,7 +272,8 @@ def check_responsive_layout():
             keys = LA.key_widgets(page)
             keys_seen |= set(keys)
             problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
-        for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode"):
+        for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode",
+                     "combat_mode", "sync_sigil_exit", "stats3d"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -301,6 +349,7 @@ def driver():
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
         check_v111_overlays()
         check_v112()
+        check_v113()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -309,7 +358,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.2", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.3", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

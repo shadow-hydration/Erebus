@@ -915,6 +915,16 @@ async def main():
     combat_orbit = _orbit.CombatOrbit(
         freecam=freecam_ctl, get_camera=_orbit_camera, get_center=_orbit.read_circle_center,
         in_battle=lambda c: c.in_battle(), notify=_orbit_notify)
+    combat_orbit.configure(_orbit.sanitize_prefs(settings.get_setting("orbit_prefs") or {}))   # v1.1.3 saved prefs
+
+    # v1.1.3: in-combat freecam mode (Free | Spectator orbit) on the freecam target; stops + restores at duel end
+    async def _zone_of(c):
+        return await c.zone_name() or ""
+
+    combat_cam = _orbit.CombatCamWatcher(
+        orbit=combat_orbit, get_client=lambda: freecam_ctl.client or freecam_ctl.resolve_target(),
+        in_battle=lambda c: c.in_battle(), zone_of=_zone_of,
+        notify=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.CombatCamStatus, d)))
 
     async def toggle_orbit_hotkey(source: str = "gui"):
         await combat_orbit.toggle(source)
@@ -3475,6 +3485,10 @@ async def main():
                             _t.add_done_callback(_bg_tasks.discard)
                         case shadowgui.GUICommandType.OrbitConfig:
                             combat_orbit.configure(dict(com.data or {}))
+                        case shadowgui.GUICommandType.CombatCamMode:
+                            _t = asyncio.create_task(combat_cam.set_mode(str(com.data or "free"), "gui"))
+                            _bg_tasks.add(_t)
+                            _t.add_done_callback(_bg_tasks.discard)
                         case shadowgui.GUICommandType.GetWorlds:
                             asyncio.create_task(services.worlds(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetRadar:
@@ -4213,8 +4227,22 @@ async def main():
         log=lambda lvl, msg: getattr(logger, {"warn": "warning"}.get(lvl, lvl))(msg),
         teleport=_sync_teleport, travel=_sync_travel, press_x=_sync_press_x, drink=_use_potion)
 
+    # v1.1.3 Sync sigil exit: one client walks off the sigil countdown -> the others still counting follow it out
+    from src.sigil_sync import SigilExitRunner
+    sigil_exit = SigilExitRunner(
+        get_clients=lambda: walker.clients, teleport=_sync_teleport,
+        notify=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.SyncStatus, d)),
+        log=lambda lvl, msg: getattr(logger, {"warn": "warning"}.get(lvl, lvl))(msg))
+    services.orbit = combat_orbit                      # Radar: Spectator orbit circle + camera overlay
+    combat_cam.start()
+    if settings.get_setting("sync_sigil_exit") is True:
+        sigil_exit.set_enabled(True)
+
     def _sync_dispatch(d: dict):
         act = d.get("action")
+        if act == "sigil_exit":
+            sigil_exit.set_enabled(bool(d.get("on")))
+            return
         if act == "follow":
             multi_sync.toggle_follow()
         elif act == "teleport":

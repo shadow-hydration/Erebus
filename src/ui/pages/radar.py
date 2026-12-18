@@ -81,6 +81,7 @@ class RadarCanvas(QWidget):
         self._from = self._to = None                     # (x, y, yaw) interpolation endpoints
         self._t0, self._dt = 0.0, POLL_MS / 1000
         self._hover = ""
+        self.orbit_info: dict | None = None             # v1.1.3: Spectator orbit circle + camera (RadarSnapshot.orbit)
 
     # ---- pan ----
     @property
@@ -241,6 +242,7 @@ class RadarCanvas(QWidget):
                     self._edge_arrow(p, v, sx, sy, COLORS.get(e.category, theme.TEXT))
                 continue
             self._marker(p, e, sx, sy, v)
+        self._orbit_overlay(p, v)
         self._player(p, v)
         if not self.compact:
             self._legend(p, h)
@@ -277,7 +279,7 @@ class RadarCanvas(QWidget):
             p.drawEllipse(QPointF(px, py), rr, rr)
             if i <= 3 and not self.compact:
                 p.setPen(QColor(theme.TEXT_FAINT))
-                p.drawText(QPointF(px + 4, py - rr - 2), f"{int(step * i)}")
+                p.drawText(QPointF(px + 4, py - rr - 2), R.ring_label(step * i))
                 p.setPen(QPen(border, 1))
         if 0 <= px <= w:
             p.drawLine(QPointF(px, 0), QPointF(px, h))
@@ -289,10 +291,30 @@ class RadarCanvas(QWidget):
 
     @staticmethod
     def _ring_step(scale: float) -> float:
-        for s in (100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000):
-            if s * scale >= 60:
-                return s
-        return 20000
+        return R.ring_step(scale)
+
+    def _orbit_overlay(self, p: QPainter, v: R.RadarView):
+        """v1.1.3: Spectator orbit running -> dashed orbit circle around the duel centre + the camera position."""
+        o = self.orbit_info
+        if not o:
+            return
+        try:
+            cx, cy = v.to_screen(float(o["cx"]), float(o["cy"]))
+            kx, ky = v.to_screen(float(o["x"]), float(o["y"]))
+            r = float(o["radius"]) * v.scale
+        except (KeyError, TypeError, ValueError):
+            return
+        col = QColor(theme.ACCENT)
+        col.setAlpha(200)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(col, 1.4, Qt.PenStyle.DashLine))
+        if r >= 2.0:
+            p.drawEllipse(QPointF(cx, cy), r, r)
+        p.drawLine(QPointF(kx, ky), QPointF(cx, cy))
+        p.setPen(QPen(QColor("#000000"), 1)); p.setBrush(col)
+        p.drawRoundedRect(QRectF(kx - 5, ky - 4, 10, 8), 2, 2)          # small camera body
+        p.drawPolygon(QPolygonF([QPointF(kx + 5, ky - 3), QPointF(kx + 9, ky - 5), QPointF(kx + 9, ky + 5),
+                                 QPointF(kx + 5, ky + 3)]))
 
     def _marker(self, p: QPainter, e: R.RadarEntity, x: float, y: float, v: R.RadarView):
         col = QColor(COLORS.get(e.category, theme.TEXT))
@@ -607,6 +629,7 @@ class RadarPage(Page):
             self._all = []
             self.canvas.set_snapshot(None, [])
             self.canvas3d.set_snapshot(None, [])
+            self.canvas.orbit_info = self.canvas3d.orbit_info = None
             self.status.setText(str(t("radar.no_client" if snap.get("code") == "no_client" else "radar.read_error")))
             self._refilter(force=True)
             return
@@ -618,6 +641,7 @@ class RadarPage(Page):
         self._all = ents
         self.canvas.set_snapshot(self._player, ents)
         self.canvas3d.set_snapshot(self._player, ents)
+        self.canvas.orbit_info = self.canvas3d.orbit_info = snap.get("orbit") if isinstance(snap.get("orbit"), dict) else None
         self.canvas3d.zone = str(snap.get("zone") or "")
         if not self.status.property("sticky"):
             self.status.setText(str(t("radar.count", n=len(snap.get("entities") or []), zone=snap.get("zone", ""))))

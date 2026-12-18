@@ -49,7 +49,7 @@ class Radar3DCanvas(RadarCanvas):
     def zoom(self, v: int):
         if not hasattr(self, "orbit"):
             self.orbit = R3.OrbitState()
-        self.orbit.zoom = max(0, min(len(R.ZOOM_LEVELS) - 1, int(v)))
+        self.orbit.zoom = R.clamp_zoom_index(v)
 
     @property
     def rotate(self) -> bool:
@@ -179,7 +179,7 @@ class Radar3DCanvas(RadarCanvas):
         for e, pr in R3.depth_sorted(self.shown(), cam):
             if not (-30 <= pr.x <= w + 30 and -30 <= pr.y <= h + 30):
                 continue
-            if R3.needs_drop_line(e.z, base_z):
+            if R3.needs_drop_line(e.z, base_z, cam.scale):
                 foot = cam.project(e.x, e.y, base_z)
                 if foot is not None:
                     col = QColor(COLORS.get(e.category, theme.TEXT)); col.setAlpha(150)
@@ -188,6 +188,7 @@ class Radar3DCanvas(RadarCanvas):
                     p.setPen(Qt.PenStyle.NoPen); p.setBrush(col)
                     p.drawEllipse(QPointF(foot.x, foot.y), 2, 2)
             self._marker3d(p, e, pr, cam)
+        self._orbit3d(p, cam)
         self._player3d(p, cam)
         self._legend(p, h)
         self._hud(p, w, cam)
@@ -259,6 +260,31 @@ class Radar3DCanvas(RadarCanvas):
             p.drawEllipse(QPointF(x, y), 12, 12)
             p.setPen(QColor(theme.TEXT))
             p.drawText(QPointF(x + 14, y + 4), entity_label(e))
+
+    def _orbit3d(self, p: QPainter, cam: R3.Camera3D):
+        """v1.1.3: Spectator orbit circle (ground, duel height) and the camera position, like the 2D overlay."""
+        o = self.orbit_info
+        if not o:
+            return
+        try:
+            cx, cy, cz, r = float(o["cx"]), float(o["cy"]), float(o["cz"]), float(o["radius"])
+            kx, ky = float(o["x"]), float(o["y"])
+        except (KeyError, TypeError, ValueError):
+            return
+        col = QColor(theme.ACCENT); col.setAlpha(200)
+        p.setBrush(Qt.BrushStyle.NoBrush); p.setPen(QPen(col, 1.4, Qt.PenStyle.DashLine))
+        ring = [(cx + r * math.cos(a * math.tau / 36), cy + r * math.sin(a * math.tau / 36), cz) for a in range(37)]
+        for a, b in zip(ring, ring[1:]):
+            seg = R3.clip_segment(cam, a, b)
+            if seg is not None:
+                p.drawLine(QPointF(*seg[0]), QPointF(*seg[1]))
+        k, c = cam.project(kx, ky, cz), cam.project(cx, cy, cz)
+        if k is None:
+            return
+        if c is not None:
+            p.drawLine(QPointF(k.x, k.y), QPointF(c.x, c.y))
+        p.setPen(QPen(QColor("#000000"), 1)); p.setBrush(col)
+        p.drawRoundedRect(QRectF(k.x - 5, k.y - 4, 10, 8), 2, 2)
 
     def _player3d(self, p: QPainter, cam: R3.Camera3D):
         cur = self._current() or (0, 0, 0)

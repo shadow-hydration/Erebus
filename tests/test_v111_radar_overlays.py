@@ -275,8 +275,10 @@ def test_minimap_overlay_toggle_lock_opacity_zoom_and_client_visibility():
     mm.lock_btn.click()
     assert ctl.setting("minimap_locked") is True and mm.locked
     ctl.save_local_setting("minimap_opacity", 0.5)
-    ctl.save_local_setting("minimap_zoom", 7)
-    assert mm.windowOpacity() == pytest.approx(0.5, abs=0.01) and mm.canvas.zoom == 7
+    ctl.save_local_setting("minimap_zoom", 7)                          # v1.1.1/1.1.2 index: migrated (+6, same scale)
+    assert mm.windowOpacity() == pytest.approx(0.5, abs=0.01) and mm.canvas.zoom == 7 + R.WIDE_ZOOM_COUNT
+    ctl.save_local_setting("minimap_zoom_index", 2)                    # v1.1.3 key wins
+    assert mm.canvas.zoom == 2
     ctl.radar_changed.emit({"ok": False, "code": "no_client"})
     assert not mm.isVisible() and mm.canvas.player is None             # no hooked client: hidden, still enabled
     ctl.radar_changed.emit(_snap())
@@ -302,7 +304,7 @@ def test_minimap_controls_mirror_each_other_and_write_settings():
     b.opacity.setValue(40)
     assert ctl.setting("minimap_opacity") == 0.4 and a.opacity.value() == 40
     a.zoom.setValue(2)
-    assert ctl.setting("minimap_zoom") == 2 and b.zoom.value() == 2
+    assert ctl.setting("minimap_zoom_index") == 2 and b.zoom.value() == 2   # v1.1.3: extended zoom table key
     assert "Alt+M" in a.enabled.text()
 
 

@@ -152,6 +152,8 @@ class GUICommandType(Enum):
     OrbitAuto = auto()         # GUI -> Backend: data = bool Auto-Orbit on / off (off restores the elastic camera)
     GetDeck = auto()           # GUI -> Backend: Deck Viewer read (selected client, read only)
     DeckSnapshot = auto()      # Backend -> GUI: data = dict(ok, code, client, deck_name, main, tc, sections)
+    CombatCamMode = auto()     # GUI -> Backend: data = str free | spectator (in-combat freecam mode, refused outside a duel)
+    CombatCamStatus = auto()   # Backend -> GUI: data = dict(in_battle, client, mode, orbit, can_select)
 
 
 

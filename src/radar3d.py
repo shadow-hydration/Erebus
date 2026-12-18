@@ -208,8 +208,12 @@ def pick(ents: Iterable[R.RadarEntity], cam: Camera3D, sx: float, sy: float, rad
     return best
 
 
-def needs_drop_line(z: float, base_z: float) -> bool:
-    return abs(z - base_z) >= Z_DROP_MIN
+DROP_MIN_PX = 3.0                  # v1.1.3: at wide zoom a drop-line shorter than this is noise, not information
+
+
+def needs_drop_line(z: float, base_z: float, scale: float | None = None) -> bool:
+    dz = abs(z - base_z)
+    return dz >= Z_DROP_MIN and (scale is None or dz * scale >= DROP_MIN_PX)
 
 
 def clip_segment(cam: Camera3D, a: tuple[float, float, float], b: tuple[float, float, float]):
@@ -253,10 +257,8 @@ def grid_lines(cam: Camera3D, step: float, extent: float) -> list[tuple[tuple[fl
 
 
 def ring_step(scale: float) -> float:
-    for s in (100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000):
-        if s * scale >= 60:
-            return s
-    return 20000
+    """Ground grid spacing: same 'round' steps as the 2D rings (v1.1.3: up to 200k at the widest zoom)."""
+    return R.ring_step(scale)
 
 
 def depth_sorted(ents: Iterable[R.RadarEntity], cam: Camera3D) -> list[tuple[R.RadarEntity, Projected]]:

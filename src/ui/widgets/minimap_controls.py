@@ -12,7 +12,7 @@ from src import overlay_prefs as OP
 from src import radar as R
 from src.i18n import t
 
-KEYS = ("minimap_enabled", "minimap_locked", "minimap_opacity", "minimap_zoom", "minimap_hotkey")
+KEYS = ("minimap_enabled", "minimap_locked", "minimap_opacity", "minimap_zoom", "minimap_zoom_index", "minimap_hotkey")
 
 
 class MinimapControls(QWidget):
@@ -36,7 +36,7 @@ class MinimapControls(QWidget):
         self.enabled.toggled.connect(lambda on: ctl.save_local_setting("minimap_enabled", bool(on)))
         self.locked.toggled.connect(lambda on: ctl.save_local_setting("minimap_locked", bool(on)))
         self.opacity.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_opacity", round(v / 100, 2)))
-        self.zoom.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_zoom", int(v)))
+        self.zoom.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_zoom_index", int(v)))
         ctl.settings_changed.connect(lambda ch: self.load() if set(ch) & set(KEYS) else None)
         self.load()
 
@@ -49,7 +49,8 @@ class MinimapControls(QWidget):
             self.enabled.setChecked(bool(c.setting("minimap_enabled", False)))
             self.locked.setChecked(bool(c.setting("minimap_locked", True)))
             op = OP.clamp_opacity(c.setting("minimap_opacity", 0.85))
-            zoom = OP.clamp_zoom(c.setting("minimap_zoom", 3), len(R.ZOOM_LEVELS))
+            from src.ui.minimap import minimap_zoom
+            zoom = minimap_zoom(c)
             self.opacity.setValue(int(round(op * 100)))
             self.zoom.setValue(zoom)
         finally:

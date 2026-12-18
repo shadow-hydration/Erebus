@@ -237,15 +237,66 @@ class RadarView:
         return math.atan2(sx - self.cx, -(sy - self.cy))
 
 
-ZOOM_LEVELS = (0.02, 0.03, 0.045, 0.065, 0.1, 0.15, 0.22, 0.33, 0.5)       # px per world unit
-DEFAULT_ZOOM = 4
+# v1.1.3: six much wider levels in front of the v1.1.2 table (whole zone at a glance: 0.0015 px/unit shows ~270 000
+# world units across a 400 px map). The old levels keep their scale; every old index moves up by WIDE_ZOOM_COUNT.
+WIDE_ZOOM_LEVELS = (0.0015, 0.0025, 0.004, 0.006, 0.009, 0.013)
+LEGACY_ZOOM_LEVELS = (0.02, 0.03, 0.045, 0.065, 0.1, 0.15, 0.22, 0.33, 0.5)
+ZOOM_LEVELS = WIDE_ZOOM_LEVELS + LEGACY_ZOOM_LEVELS                       # px per world unit
+WIDE_ZOOM_COUNT = len(WIDE_ZOOM_LEVELS)
+DEFAULT_ZOOM = WIDE_ZOOM_COUNT + 4                                        # 0.1 px/unit: same start view as before
+MINIMAP_DEFAULT_ZOOM = WIDE_ZOOM_COUNT + 3                                # 0.065 px/unit: same as before
+
+
+def clamp_zoom_index(v, default: int = DEFAULT_ZOOM) -> int:
+    """Any stored / typed zoom index -> a valid index (bad values give `default`)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(f):
+        return default
+    return int(max(0, min(len(ZOOM_LEVELS) - 1, int(f))))
+
+
+def saved_zoom_index(current, legacy=None, default: int = MINIMAP_DEFAULT_ZOOM) -> int:
+    """Mini-Map zoom from the settings: `minimap_zoom_index` (v1.1.3, index into ZOOM_LEVELS) when present, else the
+    v1.1.1/1.1.2 `minimap_zoom` index shifted onto the extended table (same scale), else `default`; always clamped."""
+    if current is not None and not isinstance(current, bool):
+        return clamp_zoom_index(current, default)
+    if legacy is not None and not isinstance(legacy, bool):
+        try:
+            return clamp_zoom_index(int(float(legacy)) + WIDE_ZOOM_COUNT, default)
+        except (TypeError, ValueError, OverflowError):
+            return default
+    return default
 
 
 def zoom_step(index: int, wheel_delta: int) -> int:
     """Next zoom index for a mouse-wheel delta (positive = zoom in), clamped."""
     if wheel_delta == 0:
-        return index
-    return max(0, min(len(ZOOM_LEVELS) - 1, index + (1 if wheel_delta > 0 else -1)))
+        return clamp_zoom_index(index)
+    return max(0, min(len(ZOOM_LEVELS) - 1, int(index) + (1 if wheel_delta > 0 else -1)))
+
+
+RING_STEPS = (100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000, 100000, 200000)
+RING_MIN_PX = 60.0                       # rings closer than this on screen would turn into a solid smear
+
+
+def ring_step(scale: float, min_px: float = RING_MIN_PX) -> float:
+    """Distance (world units) between two rings / grid lines: the first 'round' step at least `min_px` apart."""
+    for s in RING_STEPS:
+        if s * scale >= min_px:
+            return float(s)
+    return float(RING_STEPS[-1])
+
+
+def ring_label(dist: float) -> str:
+    """Compact ring label: 250, 2500, 25k, 1.5k, 200k (never overlapping long numbers at wide zoom)."""
+    d = abs(float(dist))
+    if d < 10000:
+        return f"{d:.0f}"
+    k = d / 1000.0
+    return f"{k:.0f}k" if abs(k - round(k)) < 0.05 else f"{k:.1f}k"
 
 
 # ---------------------------------------------------------------- free pan (v1.1.1)

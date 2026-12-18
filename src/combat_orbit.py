@@ -73,6 +73,7 @@ class OrbitState:
     lift: float = 0.0                     # aim point height above the centre
     preset: str = ""
     targets: dict = field(default_factory=dict)   # radius / height / lift the state glides to (preset change)
+    reverse: bool = False                 # v1.1.3: clockwise instead of counter-clockwise
 
     def __post_init__(self):
         self.radius = _clamp(float(self.radius), MIN_RADIUS, MAX_RADIUS)
@@ -80,9 +81,16 @@ class OrbitState:
         self.lift = _clamp(float(self.lift), MIN_LIFT, MAX_LIFT)
         self.angle = float(self.angle) % math.tau
 
+    def angular_speed(self) -> float:
+        """Signed rotation speed in rad/s actually applied (0 = fixed framing)."""
+        if not self.auto_rotate:
+            return 0.0
+        return math.radians(self.speed_deg) * (-1.0 if self.reverse else 1.0)
+
     def step(self, dt: float):
-        if self.auto_rotate:
-            self.angle = (self.angle + math.radians(self.speed_deg) * dt) % math.tau
+        w = self.angular_speed()
+        if w:
+            self.angle = (self.angle + w * dt) % math.tau
         if self.targets and dt > 0:
             k = 1.0 - math.exp(-BLEND_RATE * dt)
             for name, goal in list(self.targets.items()):
@@ -131,6 +139,7 @@ class OrbitState:
                         ("angle", lambda v: self.set_angle_deg(v)),
                         ("lift", lambda v: setattr(self, "lift", _clamp(float(v), MIN_LIFT, MAX_LIFT))),
                         ("speed", lambda v: setattr(self, "speed_deg", _clamp(float(v), -180.0, 180.0))),
+                        ("reverse", lambda v: setattr(self, "reverse", bool(v))),
                         ("auto_rotate", lambda v: setattr(self, "auto_rotate", bool(v)))):
             if key in cfg:
                 try:
@@ -167,6 +176,11 @@ class CombatOrbit:
         self._task: Optional[asyncio.Task] = None
         self._make_orient = make_orient
         self.center = None
+        self.last_pose: Optional[tuple] = None
+
+    def radar_info(self) -> Optional[dict]:
+        """Orbit circle + camera position for the Radar overlay (v1.1.3), None while the orbit is off."""
+        return radar_info(self.on, self.center, self.state, self.last_pose)
 
     def configure(self, cfg: dict):
         self.state.configure(cfg)
@@ -256,6 +270,7 @@ class CombatOrbit:
         if self.center is None:
             return False
         x, y, z, yaw, pitch = pose_for(self.center, self.state)
+        self.last_pose = (x, y, z)
         cam = await self._get_camera(client)
         from src.erebus_core import XYZ, Orient
         await cam.write_position(XYZ(x, y, z))
@@ -304,6 +319,177 @@ class CombatOrbit:
         if self.on:
             self._task = None
             await self.stop("auto")
+
+
+# ====================================================================== v1.1.3: preferences, radar overlay, combat mode
+PREF_KEYS = ("radius", "height", "speed", "reverse")
+MIN_SPEED, MAX_SPEED = 0.0, 60.0                 # GUI slider: 0 = fixed framing; the direction is the `reverse` flag
+
+
+def sanitize_prefs(d) -> dict:
+    """Saved orbit preferences (`orbit_prefs` setting) -> clean dict; unknown keys / bad values are dropped."""
+    out: dict = {}
+    if not isinstance(d, dict):
+        return out
+    for key, lo, hi in (("radius", MIN_RADIUS, MAX_RADIUS), ("height", MIN_HEIGHT, MAX_HEIGHT),
+                        ("speed", MIN_SPEED, MAX_SPEED)):
+        try:
+            v = float(d[key])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if math.isfinite(v):
+            out[key] = round(_clamp(v, lo, hi), 1)
+    if "reverse" in d:
+        out["reverse"] = bool(d["reverse"])
+    return out
+
+
+def prefs_of(state: OrbitState) -> dict:
+    return {"radius": round(state.radius, 1), "height": round(state.height, 1),
+            "speed": round(_clamp(abs(state.speed_deg), MIN_SPEED, MAX_SPEED), 1), "reverse": bool(state.reverse)}
+
+
+def radar_info(on: bool, center, state: OrbitState, cam_pos=None) -> Optional[dict]:
+    """{cx, cy, cz, radius, x, y, angle}: duel centre, orbit circle and camera ground position for the Radar."""
+    if not on or center is None or not all(_sane(getattr(center, a, None)) for a in "xyz"):
+        return None
+    if cam_pos is None:
+        x, y, _z, _yaw, _pitch = pose_for(center, state)
+    else:
+        x, y = float(cam_pos[0]), float(cam_pos[1])
+    return {"cx": float(center.x), "cy": float(center.y), "cz": float(center.z), "radius": float(state.radius),
+            "x": x, "y": y, "angle": round(math.degrees(state.angle) % 360.0, 1)}
+
+
+COMBAT_MODES = ("free", "spectator")             # Camera page: Free freecam (normal) | Spectator orbit (arena view)
+
+
+class CombatCamGuard:
+    """Pure rules of the in-combat freecam mode selector.
+
+    * the mode can be picked only while the selected client is in a duel (`request` refuses otherwise);
+    * `observe` is fed the selected client every poll and answers "stop" when a running Spectator orbit must end:
+      duel over, zone change, another client selected or the client gone. The mode then falls back to "free"."""
+
+    def __init__(self):
+        self.mode = "free"
+        self.in_battle = False
+        self.client = ""
+        self.zone = ""
+
+    def can_select(self) -> bool:
+        return self.in_battle
+
+    def request(self, mode: str) -> bool:
+        if mode not in COMBAT_MODES or not self.in_battle:
+            return False
+        self.mode = mode
+        return True
+
+    def observe(self, *, client: str, in_battle: bool, zone: str) -> str:
+        stop = self.mode == "spectator" and (
+            not in_battle or not client or client != self.client or bool(self.zone and zone and zone != self.zone))
+        if stop or not in_battle:
+            self.mode = "free"
+        self.in_battle, self.client, self.zone = bool(in_battle), client or "", zone or ""
+        return "stop" if stop else ""
+
+    def status(self, orbit_on: bool) -> dict:
+        return {"in_battle": self.in_battle, "client": self.client, "mode": self.mode, "orbit": bool(orbit_on),
+                "can_select": self.can_select()}
+
+
+class CombatCamWatcher:
+    """Runs `CombatCamGuard` on the backend: polls the selected client (in_battle / zone), starts the Spectator orbit on
+    request and stops it - handing back the normal camera - as soon as the duel ends or the client changes zone /
+    selection. Every change is reported with `notify(status)` (CombatCamStatus)."""
+
+    def __init__(self, *, orbit: "CombatOrbit", get_client: Callable[[], object],
+                 in_battle: Callable[[object], Awaitable[bool]], zone_of: Callable[[object], Awaitable[str]],
+                 notify: Callable[[dict], None], key_of: Optional[Callable[[object], str]] = None,
+                 interval: float = 0.75):
+        if key_of is None:
+            from src.multi_sync import client_key as key_of       # same client identity as the Sync Bar
+        self.orbit, self._client, self._in_battle, self._zone = orbit, get_client, in_battle, zone_of
+        self._notify, self._key, self.interval = notify, key_of, interval
+        self.guard = CombatCamGuard()
+        self._last: Optional[dict] = None
+        self._busy = False
+        self.task: Optional[asyncio.Task] = None
+
+    async def _read(self):
+        c = self._client()
+        if c is None:
+            return "", False, ""
+        try:
+            fight = bool(await asyncio.wait_for(self._in_battle(c), 2.0))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            fight = False                       # unknown = no orbit (the camera is never left stuck)
+        try:
+            zone = await asyncio.wait_for(self._zone(c), 2.0) or ""
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            zone = self.guard.zone
+        return self._key(c), fight, zone
+
+    def _emit(self, force: bool = False):
+        st = self.guard.status(self.orbit.on)
+        if force or st != self._last:
+            self._last = st
+            self._notify(dict(st))
+
+    async def poll(self, *, emit: bool = True) -> dict:
+        key, fight, zone = await self._read()
+        if self.guard.observe(client=key, in_battle=fight, zone=zone) == "stop" and self.orbit.on:
+            logger.info("[orbit] spectator mode: duel over / zone or client changed, restoring the camera")
+            await self.orbit.stop("combat-end", restore=True)
+        elif self.guard.mode == "spectator" and not self.orbit.on and not self._busy:
+            self.guard.mode = "free"            # orbit stopped elsewhere (F11, freecam off): the selector follows
+        if emit:
+            self._emit()
+        return self.guard.status(self.orbit.on)
+
+    async def set_mode(self, mode: str, source: str = "gui") -> dict:
+        self._busy = True
+        try:
+            await self.poll(emit=False)
+            if not self.guard.request(mode):
+                logger.info(f"[orbit] combat mode {mode!r} refused: the selected client is not in a duel")
+                self._emit(force=True)
+                return self.guard.status(self.orbit.on)
+            if mode == "spectator":
+                self.orbit.state.auto_rotate = True          # speed 0 = fixed framing
+                if not await self.orbit.start(f"{source}-spectator"):
+                    self.guard.mode = "free"
+            elif self.orbit.on:
+                await self.orbit.stop(f"{source}-free", restore=False)   # free: the user flies from here
+            logger.info(f"[orbit] combat mode -> {self.guard.mode}")
+        finally:
+            self._busy = False
+        self._emit(force=True)
+        return self.guard.status(self.orbit.on)
+
+    async def run(self):
+        try:
+            while True:
+                try:
+                    if not self._busy:
+                        await self.poll()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    logger.debug(f"[orbit] combat watcher: {type(e).__name__}: {e}")
+                await asyncio.sleep(self.interval)
+        except asyncio.CancelledError:
+            pass
+
+    def start(self):
+        if self.task is None or self.task.done():
+            self.task = asyncio.ensure_future(self.run())
+        return self.task
 
 
 async def read_circle_center(client):

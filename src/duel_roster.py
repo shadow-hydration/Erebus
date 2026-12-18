@@ -239,7 +239,17 @@ def school_of(damage_type) -> str:
 
 async def read_calc(client, stats, participant) -> dict:
     """Per-school damage / pierce / crit / resist / block + charms and wards visible on the participant."""
-    out = {"damage": {}, "pierce": {}, "crit": {}, "resist": {}, "block": {}, "mods": []}
+    out = {"damage": {}, "pierce": {}, "crit": {}, "resist": {}, "block": {}, "mods": [],
+           "accuracy": None, "power_pip": None,                      # v1.1.3 (Stats 3D): None = not readable
+           "stats_read": stats is not None, "mods_read": participant is not None}
+    if participant is not None:
+        acc = await _opt(participant, "accuracy_bonus", None, "accuracy")
+        if isinstance(acc, (int, float)) and not isinstance(acc, bool) and abs(acc) < 10:
+            out["accuracy"] = round(float(acc) * 100, 2)
+    if stats is not None:
+        pp = await _opt(stats, "power_pip_bonus_percent_all", None, "power pip")
+        if isinstance(pp, (int, float)) and not isinstance(pp, bool) and 0 <= pp <= 2:
+            out["power_pip"] = round(float(pp) * 100, 2)
     if stats is not None:
         out["damage"] = school_map(await _opt(stats, "dmg_bonus_percent", [], "damage"),
                                    universal=await _opt(stats, "dmg_bonus_percent_all", 0, "damage all"))

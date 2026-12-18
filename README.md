@@ -5,7 +5,28 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.1.2**
+**Version 1.1.3**
+
+### New in 1.1.3
+- **Sync sigil exit** (Workspace Sync Bar, mirrored in `Settings -> Sigil`, off by default): when 2 or more hooked clients
+  wait on the same dungeon sigil countdown and one of them walks off it, the others still counting are moved next to it
+  (ring around it, with one farther fallback step if the countdown stays). The countdown is read from the game's own
+  `MinigameTimer` window (`timerWindow` / `countdownToTeleport`, "Countdown To Join"). It never fires when the countdown
+  reaches 0 and the group enters the dungeon (loading screen / zone change), only after a real move of 35+ units on
+  two consecutive polls, and a 2.75 s cooldown keeps the moved clients from re-triggering it.
+- **In-combat freecam modes** (Camera page): `Free freecam` (as before) or `Spectator orbit`, an arena-style camera that
+  circles the duel and always looks at its centre (barycentre of the participants, the player as fallback). Selectable
+  only while the selected client is in a duel; at the end of the duel, on a zone change or an unhook the orbit stops and
+  the normal camera is restored. Radius, height, speed (0 = fixed framing), direction (`Reverse`) and angle 0-360°;
+  radius / height / speed / direction are saved. The Radar 2D / 3D / Mini-Map draw the orbit circle and the camera.
+- **Much wider radar zoom**: six new zoom levels below the old ones (down to 0.0015 px per unit: a whole zone at a
+  glance) on the Radar 2D, 3D and the Mini-Map; the start zoom is unchanged and a saved Mini-Map zoom is migrated.
+  Rings / grid space themselves (60 px minimum, labels like `25k`), drop-lines are hidden when they would be < 3 px.
+- **Stats 3D** (Stats page): the selected duel participant's Damage, Resist, Accuracy, Critical, Pierce, Power Pip and
+  Outgoing / Incoming (charms, wards; per school) as a 3D radar or 3D columns, drawn with QPainter. Drag to rotate,
+  double click to reset, hover for exact values, `Caster vs Target` overlays the other circle slot. Only values read
+  from the game are drawn (`n/a` otherwise). The text panels and the Kill calculator are unchanged.
+- **Deck viewer**: the deck name is read again (it was empty on every client).
 
 ## Features
 - **Launcher / clients**: attach to running `WizardGraphicalClient.exe` instances, tile windows, hook/unhook/kill/relaunch, optional auto-attach.

@@ -176,7 +176,7 @@ class WorkspacePage(Page):
 
     def layout_keys(self) -> dict:
         return {"sync_bar": self.sync_bar, "sync_follow": self.sync_bar.follow_btn, "sync_stop": self.sync_bar.stop_btn,
-                "profile": self.apply_btn, "waypoints": self.table}
+                "sync_sigil_exit": self.sync_bar.sigil_exit, "profile": self.apply_btn, "waypoints": self.table}
 
     def exports(self) -> dict:
         return {'set_waypoints': self.ctl.set_waypoints, 'apply_profile': self.apply_profile,

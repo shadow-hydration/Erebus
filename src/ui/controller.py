@@ -100,6 +100,7 @@ class Controller(QObject):
     engine_health_changed = pyqtSignal(dict)         # engine health dashboard: {tiles, overall, report}
     deck_changed = pyqtSignal(dict)                  # Deck Viewer snapshot: {ok, code, client, deck_name, main, tc, sections}
     theme_changed = pyqtSignal(str)                  # UI theme applied live (Settings -> Appearance): classic | liquid_glass
+    combat_cam_changed = pyqtSignal(dict)            # v1.1.3 in-combat freecam mode: {in_battle, client, mode, orbit, can_select}
 
     def __init__(self):
         super().__init__()
@@ -295,6 +296,28 @@ class Controller(QObject):
     def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
     def travel_to_zone(self, zone: str, mass: bool = False): ...       # -> travel_status
     def cancel_travel(self): ...
+    def set_combat_cam_mode(self, mode: str): ...                      # free | spectator -> combat_cam_changed
+
+    # ---- v1.1.3: Sync sigil exit (Sync Bar + Settings mirror) and orbit preferences (GUI-only settings) ----
+    def sigil_exit_sync(self) -> bool:
+        return self.setting("sync_sigil_exit", False) is True
+
+    def set_sigil_exit_sync(self, on: bool):
+        """Persist locally (both checkboxes follow `settings_changed`) and switch the backend runner live."""
+        on = bool(on)
+        if self.setting("sync_sigil_exit", False) is not on:
+            self.save_local_setting("sync_sigil_exit", on)
+        self.sync_action("sigil_exit", on=on)
+
+    def orbit_prefs(self) -> dict:
+        from src.combat_orbit import sanitize_prefs
+        return sanitize_prefs(self.setting("orbit_prefs", {}) or {})
+
+    def save_orbit_prefs(self, prefs: dict):
+        from src.combat_orbit import sanitize_prefs
+        merged = {**self.orbit_prefs(), **sanitize_prefs(prefs)}
+        if merged != self.orbit_prefs():
+            self.save_local_setting("orbit_prefs", merged)
 
     def book_add_from_reply(self, d: dict):
         """CurrentPosReply -> user waypoint; failures surface through `teleport_result`."""
@@ -579,7 +602,8 @@ class MockController(Controller):
         self.radar_action.emit({"action": "freecam", "code": "ok", "name": entity.get("name", "")})
     def sync_action(self, action, **opts):
         self.log.append(("sync", action, dict(opts)))
-        state = {"follow": "off" if getattr(self, "_following", False) else "on"}.get(action, "done")
+        state = {"follow": "off" if getattr(self, "_following", False) else "on",
+                 "sigil_exit": "on" if opts.get("on") else "off"}.get(action, "done")
         self._following = state == "on" if action == "follow" else getattr(self, "_following", False)
         self.sync_status.emit({"action": action, "state": state, **dict(getattr(self, "mock_sync", {}).get(action, {}))})
     def request_engine_health(self):
@@ -596,6 +620,14 @@ class MockController(Controller):
         self.deck_changed.emit(dict(getattr(self, "mock_deck", None) or {"ok": False, "code": "no_client"}))
     def set_orbit_preset(self, name): self.log.append(("orbit_preset", name))
     def set_auto_orbit(self, on): self.log.append(("auto_orbit", bool(on)))
+
+    def set_combat_cam_mode(self, mode):
+        self.log.append(("combat_cam", mode))
+        st = dict(getattr(self, "mock_combat", {"in_battle": False, "client": "", "orbit": False}))
+        fight = bool(st.get("in_battle"))
+        st.update({"mode": mode if fight and mode in ("free", "spectator") else "free", "can_select": fight})
+        st["orbit"] = st["mode"] == "spectator"
+        self.combat_cam_changed.emit(st)
     def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
     def cancel_travel(self): self.log.append(("cancel_travel",))
     def delete_waypoint(self, name):
@@ -647,7 +679,7 @@ class MockController(Controller):
 
 UI_EVENTS = ("UpdateHookedClients", "REResult", "ClientStatus", "CurrentPosReply", "TeleportResult", "QuestProgress",
              "RadarSnapshot", "RadarAction", "EngineHealth", "SyncStatus", "ZonePOIs", "TravelStatus", "Worlds",
-             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot")
+             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot", "CombatCamStatus")
 """Backend -> UI command types `QueueController.on_backend` turns into signals. The GUI queue pump (src.gui.main)
 forwards exactly this list: a type handled here but missing from the pump is silently dropped (v1.1.0: Radar stuck on
 "Waiting for a hooked client...", Engine Health stuck on "Checking...", Sync Bar status never updated)."""
@@ -718,6 +750,9 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.DeckSnapshot:
             self.deck_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.CombatCamStatus:
+            self.combat_cam_changed.emit(dict(com.data or {}))
             return
         if com.com_type is not GUICommandType.UpdateHookedClients:
             return
@@ -982,6 +1017,10 @@ class QueueController(Controller):
     def set_orbit_config(self, cfg):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.OrbitConfig, dict(cfg))
+
+    def set_combat_cam_mode(self, mode):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.CombatCamMode, str(mode))
 
     def travel_to_zone(self, zone, mass=False):
         from src.gui.commands import GUICommandType

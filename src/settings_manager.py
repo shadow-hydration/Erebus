@@ -72,7 +72,10 @@ DEFAULT_SETTINGS = {
     "minimap_enabled": False,        # Mini-Map 2D overlay: off on first start
     "minimap_locked": True,          # locked = click-through (clicks reach Wizard101)
     "minimap_opacity": 0.85,
-    "minimap_zoom": 3,               # index into radar.ZOOM_LEVELS
+    "minimap_zoom": 3,               # v1.1.1/1.1.2 index (old 9-level table); migrated by radar.saved_zoom_index
+    "minimap_zoom_index": None,      # v1.1.3: index into the extended radar.ZOOM_LEVELS (None = migrate minimap_zoom)
+    "sync_sigil_exit": False,        # v1.1.3 Sync Bar: the others leave the sigil countdown when one client walks off
+    "orbit_prefs": {},               # v1.1.3 Combat orbit: {radius, height, speed, reverse} (GUI-only, sent as OrbitConfig)
     "minimap_geometry": None,        # [x, y, w, h] once moved / resized; None = top-right of the game window
     "minimap_hotkey": "Alt+M",
     # v1.1.2 (GUI-only as well)

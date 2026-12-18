@@ -134,6 +134,14 @@ class ShellServices:
                     results.append((f"{title}.{name}", False, f"{type(e).__name__}: {e}"[:120]))
         self._to_gui(GUICommandType.SelfTestResult, results)
 
+    def _orbit_info(self):
+        """v1.1.3: Spectator orbit circle + camera for the Radar overlay (`self.orbit` = the CombatOrbit, set by erebus)."""
+        orbit = getattr(self, "orbit", None)
+        try:
+            return orbit.radar_info() if orbit is not None else None
+        except Exception:
+            return None
+
     # -- status ----------------------------------------------------------------
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -425,7 +433,8 @@ class ShellServices:
             ents = cached[1] if cached and cached[0] == (id(c), zone) else []
             self._to_gui(GUICommandType.RadarSnapshot, {
                 "ok": True, "zone": zone, "player": player.to_dict(), "allies": [a.to_dict() for a in allies],
-                "quest": quest.to_dict() if quest else None, "entities": [e.to_dict() for e in ents], "ts": time.time()})
+                "quest": quest.to_dict() if quest else None, "entities": [e.to_dict() for e in ents], "ts": time.time(),
+                "orbit": self._orbit_info()})
         except Exception as e:
             self._to_gui(GUICommandType.RadarSnapshot, {"ok": False, "code": "error", "error": f"{type(e).__name__}: {e}"})
 

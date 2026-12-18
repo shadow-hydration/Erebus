@@ -83,12 +83,33 @@ class CameraPage(Page):
         oc, ol = card(t("orbit.title"))
         oc.setMinimumWidth(MIN_COL)
         self.orbit_card = oc
+        # v1.1.3: in-combat freecam mode (Free | Spectator orbit), selectable only while the client is in a duel
+        from PyQt6.QtWidgets import QButtonGroup, QPushButton
+        mode_lbl = QLabel(t("orbit.combat_mode")); mode_lbl.setObjectName("Section")
+        ol.addWidget(mode_lbl)
+        modes = QWidget(); modes.setObjectName("Bare")
+        from src.ui.widgets.common import FlowLayout as _Flow
+        mrow = _Flow(modes, hspacing=6, vspacing=6); mrow.setContentsMargins(0, 0, 0, 0)
+        self.mode_group = QButtonGroup(self); self.mode_group.setExclusive(True)
+        self.mode_btns: dict[str, QPushButton] = {}
+        for key in orb.COMBAT_MODES:
+            b = QPushButton(str(t(f"orbit.mode.{key}"))); b.setCheckable(True)
+            b.clicked.connect(lambda _=False, k=key: self.pick_combat_mode(k))
+            self.mode_group.addButton(b); self.mode_btns[key] = b
+            mrow.addWidget(b)
+        self.mode_btns["free"].setChecked(True)
+        ol.addWidget(modes)
+        self.mode_status = QLabel(); self.mode_status.setObjectName("Muted"); self.mode_status.setWordWrap(True)
+        ol.addWidget(self.mode_status)
+        self.combat = {"in_battle": False, "client": "", "mode": "free", "orbit": False, "can_select": False}
+        self.on_combat_status(self.combat)
+        if hasattr(ctl, "combat_cam_changed"):
+            ctl.combat_cam_changed.connect(self.on_combat_status)
         self.orbit_btn = button(t("orbit.toggle"), "view", primary=True)
         self.orbit_btn.setCheckable(True)
         self.orbit_btn.clicked.connect(lambda _=False: ctl.toggle_orbit())
         ol.addWidget(self.orbit_btn)
         # cinematic presets (1 click) + Auto-Orbit
-        from PyQt6.QtWidgets import QButtonGroup, QPushButton
         from src.ui.widgets.common import FlowLayout
         presets = QWidget(); presets.setObjectName("Bare")
         grid = FlowLayout(presets, hspacing=6, vspacing=6)            # wraps instead of cutting "Arena ..." in half
@@ -109,21 +130,33 @@ class CameraPage(Page):
         ol.addWidget(self.auto_orbit_btn)
         self.orbit_sliders: dict[str, QSlider] = {}
         self.orbit_labels: dict[str, QLabel] = {}
+        try:
+            prefs = ctl.orbit_prefs()                           # v1.1.3: radius / height / speed / reverse saved
+        except Exception:
+            prefs = {}
         for key, lo, hi, val in (("radius", int(orb.MIN_RADIUS), int(orb.MAX_RADIUS), int(orb.DEFAULT_RADIUS)),
                                  ("height", int(orb.MIN_HEIGHT), int(orb.MAX_HEIGHT), int(orb.DEFAULT_HEIGHT)),
                                  ("angle", 0, 359, 0),
-                                 ("speed", 0, 60, int(orb.DEFAULT_SPEED_DEG))):
+                                 ("speed", int(orb.MIN_SPEED), int(orb.MAX_SPEED), int(orb.DEFAULT_SPEED_DEG))):
+            val = int(round(prefs.get(key, val)))
             lbl = QLabel(); lbl.setObjectName("Muted")
             s = QSlider(Qt.Orientation.Horizontal); s.setRange(lo, hi); s.setValue(val)
             s.valueChanged.connect(lambda v, k=key: self._orbit_changed(k, v))
             self.orbit_sliders[key] = s; self.orbit_labels[key] = lbl
             ol.addWidget(lbl); ol.addWidget(s)
             self._orbit_label(key, val)
+        self.orbit_sliders["angle"].setToolTip(str(t("orbit.angle_tip")))
+        self.orbit_sliders["speed"].setToolTip(str(t("orbit.speed_tip")))
+        self.orbit_reverse = QCheckBox(t("orbit.reverse")); self.orbit_reverse.setChecked(bool(prefs.get("reverse")))
+        self.orbit_reverse.toggled.connect(lambda v: self._orbit_changed("reverse", bool(v)))
         self.orbit_auto = QCheckBox(t("orbit.auto_rotate")); self.orbit_auto.setChecked(True)
         self.orbit_auto.toggled.connect(lambda v: ctl.set_orbit_config({"auto_rotate": bool(v)}))
         self.orbit_off = QCheckBox(t("orbit.auto_off")); self.orbit_off.setChecked(False)
         self.orbit_off.toggled.connect(lambda v: ctl.set_orbit_config({"auto_off": bool(v)}))
-        ol.addWidget(self.orbit_auto); ol.addWidget(self.orbit_off)
+        ol.addWidget(self.orbit_reverse); ol.addWidget(self.orbit_auto); ol.addWidget(self.orbit_off)
+        from PyQt6.QtCore import QTimer
+        self._prefs_timer = QTimer(self); self._prefs_timer.setSingleShot(True); self._prefs_timer.setInterval(400)
+        self._prefs_timer.timeout.connect(self.save_orbit_prefs)
         hl_ = QLabel(t("orbit.hint")); hl_.setObjectName("Muted"); hl_.setWordWrap(True)
         ol.addWidget(hl_); ol.addStretch(1)
         if hasattr(ctl, "orbit_changed"):
@@ -143,7 +176,44 @@ class CameraPage(Page):
     def layout_keys(self) -> dict:
         return {"camera": self.camera_card, "utilities": self.utilities_card, "combat_orbit_cam": self.orbit_card,
                 "orbit_presets": self.preset_btns["free"], "auto_orbit": self.auto_orbit_btn,
-                "auto_rotate": self.orbit_auto}
+                "auto_rotate": self.orbit_auto, "combat_mode": self.mode_btns["spectator"],
+                "orbit_reverse": self.orbit_reverse}
+
+    # ---- v1.1.3: in-combat freecam mode ----
+    def pick_combat_mode(self, mode: str):
+        if not self.combat.get("can_select"):
+            self._show_mode(self.combat.get("mode", "free"))      # outside a duel the click changes nothing
+            return
+        self.ctl.set_combat_cam_mode(mode)
+
+    def _show_mode(self, mode: str):
+        b = self.mode_btns.get(mode if mode in self.mode_btns else "free")
+        if b is not None and not b.isChecked():
+            b.setChecked(True)
+
+    def on_combat_status(self, d: dict):
+        """CombatCamStatus: enable the selector only in a duel, mirror the running mode, explain why it is locked."""
+        self.combat = {**self.combat, **dict(d or {})}
+        fight = bool(self.combat.get("can_select", self.combat.get("in_battle")))
+        tip = "" if fight else str(t("orbit.mode_locked_tip"))
+        for key, b in self.mode_btns.items():
+            b.setEnabled(fight)
+            b.setToolTip(tip or str(t(f"orbit.mode.{key}_tip")))
+        self._show_mode(str(self.combat.get("mode") or "free"))
+        client = str(self.combat.get("client") or "")
+        if fight:
+            key = "orbit.mode_status_spectator" if self.combat.get("mode") == "spectator" else "orbit.mode_status_free"
+            self.mode_status.setText(str(t(key, client=client or "-")))
+        else:
+            self.mode_status.setText(str(t("orbit.mode_status_idle", client=client or "-")))
+
+    def save_orbit_prefs(self):
+        prefs = {k: self.orbit_sliders[k].value() for k in ("radius", "height", "speed")}
+        prefs["reverse"] = self.orbit_reverse.isChecked()
+        try:
+            self.ctl.save_orbit_prefs(prefs)
+        except Exception:
+            pass
 
     def apply_preset(self, key: str):
         """Send the preset and move the sliders to its values (silently: the backend glides there itself)."""
@@ -164,9 +234,12 @@ class CameraPage(Page):
         unit = {"angle": "°", "speed": "°/s"}.get(key, "")
         self.orbit_labels[key].setText(f"{t('orbit.' + key)}: {v}{unit}")
 
-    def _orbit_changed(self, key: str, v: int):
-        self._orbit_label(key, v)
+    def _orbit_changed(self, key: str, v):
+        if key in self.orbit_labels:
+            self._orbit_label(key, v)
         self.ctl.set_orbit_config({key: v})
+        if key in orb.PREF_KEYS:
+            self._prefs_timer.start()                        # debounced: a slider drag is one write
 
     def on_orbit_status(self, on: bool):
         self.orbit_btn.blockSignals(True); self.orbit_btn.setChecked(bool(on)); self.orbit_btn.blockSignals(False)

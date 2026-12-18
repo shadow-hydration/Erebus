@@ -20,6 +20,12 @@ PAINT_MS = 100                     # 10 FPS is plenty for a corner map
 SAVE_DELAY_MS = 500
 
 
+def minimap_zoom(ctl) -> int:
+    """Saved Mini-Map zoom index on the v1.1.3 table (`minimap_zoom_index`; a v1.1.1/1.1.2 `minimap_zoom` is migrated
+    to the same scale), always clamped."""
+    return R.saved_zoom_index(ctl.setting("minimap_zoom_index", None), ctl.setting("minimap_zoom", None))
+
+
 class MinimapOverlay(QWidget):
     FEED_USER = "minimap"
 
@@ -67,7 +73,7 @@ class MinimapOverlay(QWidget):
     def apply_settings(self, initial: bool = False):
         c = self.ctl
         self.setWindowOpacity(OP.clamp_opacity(c.setting("minimap_opacity", 0.85)))
-        self.canvas.zoom = OP.clamp_zoom(c.setting("minimap_zoom", 3), len(R.ZOOM_LEVELS))
+        self.canvas.zoom = minimap_zoom(c)
         from src.ui.pages.radar import social_toggles          # v1.1.2: same Other clients / Other players toggles
         clients, players = social_toggles(c)
         self.canvas.visible_cats = R.visible_categories("", show_clients=clients, show_players=players)
@@ -124,8 +130,10 @@ class MinimapOverlay(QWidget):
                     ents.append(R.RadarEntity.from_dict(snap["quest"]))
                 ents += [R.RadarEntity.from_dict(d) for d in snap.get("entities") or []]
                 self.canvas.set_snapshot(player, ents)
+                self.canvas.orbit_info = snap.get("orbit") if isinstance(snap.get("orbit"), dict) else None
             elif snap.get("code") == "no_client":
                 self.canvas.set_snapshot(None, [])
+                self.canvas.orbit_info = None
             self.has_client = ok or (self.has_client and snap.get("code") != "no_client")
         except Exception:
             self.has_client = False

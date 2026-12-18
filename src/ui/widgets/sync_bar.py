@@ -36,6 +36,11 @@ def status_text(d: dict) -> str:
     if action == "potion":
         rows = d.get("rows") or []
         return " · ".join(potion_line(r) for r in rows) or str(t("sync.state.no_client"))
+    if action == "sigil_exit":
+        if state == "done":
+            return str(t("sync.sigil_exit_done", leader=d.get("leader", ""), moved=d.get("moved", 0),
+                         total=d.get("total", 0)))
+        return str(t("sync.sigil_exit_on" if state == "on" else "sync.sigil_exit_off"))
     if action == "join":
         if state == "running":
             return str(t("sync.join_running", client=d.get("client", ""), index=d.get("index", 0),
@@ -44,6 +49,13 @@ def status_text(d: dict) -> str:
         joined = sum(1 for _k, r in res if r in ("joined", "already"))
         return str(t("sync.join_done", joined=joined, total=len(res)))
     return ""
+
+
+def sigil_exit_on(ctl) -> bool:
+    try:
+        return bool(ctl.sigil_exit_sync())
+    except Exception:
+        return False
 
 
 def hooked_count(clients) -> int:
@@ -79,6 +91,9 @@ class SyncBar(QFrame):
         self.delay.setDecimals(1); self.delay.setValue(1.2); self.delay.setSuffix(" s"); self.delay.setMinimumWidth(84)
         self.stop_btn = button(t("sync.stop"), "stop")
         self.delay_label = QLabel(str(t("sync.delay"))); self.delay_label.setObjectName("Muted")
+        # v1.1.3: a preference, not an action: always editable (it simply waits for a 2nd hooked client)
+        self.sigil_exit = QCheckBox(str(t("sync.sigil_exit")))
+        self.sigil_exit.setToolTip(str(t("sync.sigil_exit_tip")))
 
         actions = QWidget(); actions.setObjectName("Bare")
         flow = FlowLayout(actions, hspacing=8, vspacing=8)             # wraps on narrow windows: nothing is cut
@@ -89,7 +104,7 @@ class SyncBar(QFrame):
         join = QWidget(); join.setObjectName("Bare")
         flow2 = FlowLayout(join, hspacing=8, vspacing=8)
         flow2.setContentsMargins(0, 0, 0, 0)
-        for w in (self.join_btn, self.delay_label, self.delay, self.stop_btn):
+        for w in (self.join_btn, self.delay_label, self.delay, self.stop_btn, self.sigil_exit):
             flow2.addWidget(w)
         lay.addWidget(join)
         self.status = QLabel(str(t("sync.idle"))); self.status.setObjectName("Muted"); self.status.setWordWrap(True)
@@ -104,6 +119,10 @@ class SyncBar(QFrame):
         self.join_btn.clicked.connect(lambda: ctl.sync_action("join", delay=round(self.delay.value(), 1),
                                                              order=self.join_order()))
         self.stop_btn.clicked.connect(lambda: ctl.sync_action("stop"))
+        self.sigil_exit.setChecked(sigil_exit_on(ctl))
+        self.sigil_exit.toggled.connect(lambda on: ctl.set_sigil_exit_sync(bool(on)))
+        if hasattr(ctl, "settings_changed"):
+            ctl.settings_changed.connect(self._on_settings)
         ctl.sync_status.connect(self.on_status)
         if hasattr(ctl, "clients_changed"):
             ctl.clients_changed.connect(self.set_clients)
@@ -111,6 +130,12 @@ class SyncBar(QFrame):
             self.set_clients(ctl.clients())
         except Exception:
             self.set_client_count(0)
+
+    def _on_settings(self, ch: dict):
+        if "sync_sigil_exit" in ch and self.sigil_exit.isChecked() != bool(ch["sync_sigil_exit"]):
+            self.sigil_exit.blockSignals(True)
+            self.sigil_exit.setChecked(bool(ch["sync_sigil_exit"]))
+            self.sigil_exit.blockSignals(False)
 
     def set_clients(self, clients):
         self.set_client_count(hooked_count(clients))

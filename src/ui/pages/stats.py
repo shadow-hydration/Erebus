@@ -169,6 +169,15 @@ class StatsPage(Page):
         self.body_cols = ResponsiveColumns([cc, dc_, calc], min_col=250, spacing=16)
         self.root.addWidget(self.body_cols)
 
+        # v1.1.3: Stats 3D of the selected participant (or Caster vs Target); text panels / calculators stay as they are
+        from src.ui.widgets.stats3d_view import Stats3DPanel
+        s3c, s3l = card(t("stats3d.title"))
+        self.stats3d = Stats3DPanel()
+        self.stats3d.setMinimumHeight(330)
+        s3l.addWidget(self.stats3d, 1)
+        self.stats3d_card = s3c
+        self.root.addWidget(s3c)
+
         from src.ui.widgets.tactical import BossNotes, KillCalculator
         kc, kcl = card(t("calc.title"))
         self.kill_calc = KillCalculator()
@@ -189,7 +198,8 @@ class StatsPage(Page):
         if hasattr(ctl, "roster_changed"):
             ctl.roster_changed.connect(self._on_roster)
         from src import i18n as _i18n
-        _i18n.on_change(lambda *_: (self.roster.retranslate(), self.detail.retranslate(), self._refresh_detail()))
+        _i18n.on_change(lambda *_: (self.roster.retranslate(), self.detail.retranslate(), self.stats3d.retranslate(),
+                                    self._refresh_detail()))
 
         self.duel_circle.casterSelected.connect(lambda i: self._on_slot_changed('caster', i))
         self.duel_circle.targetSelected.connect(lambda i: self._on_slot_changed('target', i))
@@ -258,6 +268,20 @@ class StatsPage(Page):
         side = self._role_side(self._sel_role)
         self.roster.set_selected(side, idx)
         self.detail.set_member(self.roster.member(side, idx), side)
+        self._refresh_stats3d()
+
+    def _refresh_stats3d(self):
+        """Stats 3D: the selected participant first, the opposite circle slot as the comparison (Caster vs Target)."""
+        try:
+            dc = self.duel_circle
+            other = 'target' if self._sel_role == 'caster' else 'caster'
+            sel = (dc.selected_caster() if self._sel_role == 'caster' else dc.selected_target()) - 1
+            opp = (dc.selected_caster() if other == 'caster' else dc.selected_target()) - 1
+            self.stats3d.set_selection(getattr(self, "_roster_data", None) or {},
+                                       (self._role_side(self._sel_role), sel), (self._role_side(other), opp))
+        except Exception as e:                    # slot: a malformed roster must never take the page down
+            from loguru import logger
+            logger.debug(f"stats3d: skipped: {type(e).__name__}: {e}")
 
     def _on_roster(self, roster: dict):
         self._roster_data = roster or {}
@@ -338,6 +362,9 @@ class StatsPage(Page):
     def update_stat_popup_rows(self, stats: list):
         if self._popup is not None:
             self._popup.set_rows(stats)
+
+    def layout_keys(self) -> dict:
+        return {"stats3d": self.stats3d_card, "kill_calculator": self.kill_card}
 
     def exports(self) -> dict:
         return {'duel_circle': self.duel_circle, 'swapped': self.swapped,

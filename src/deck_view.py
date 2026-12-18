@@ -410,6 +410,20 @@ async def find_deck(client_object):
     return None, None
 
 
+async def deck_display_key(item) -> str:
+    """Lang key of the deck item's name ('Items_00027822'). Equipment items are plain `CoreObject`s whose
+    `object_template()` is a `CoreTemplate` without `display_name` (v1.1.2 read '' on every IT client): the template is
+    re-read as a `DynamicWizGameObjectTemplate` (display name at +168, verified live on two IT clients)."""
+    from src.erebus_core.memory.memory_objects.game_object_template import DynamicWizGameObjectTemplate
+    core = await item.object_template()
+    if core is None:
+        return ""
+    if not hasattr(core, "display_name"):
+        core = DynamicWizGameObjectTemplate(core.hook_handler, await core.read_base_address())
+    key = await core.display_name()
+    return key if isinstance(key, str) and key.isprintable() else ""
+
+
 async def loaded_pip_costs(client_object) -> dict[str, tuple[int, bool]]:
     """{template m_name: (pips, xpip)} from the SpellTemplates the spellbook keeps loaded (trained spells)."""
     from src.duel_roster import _rank_pips
@@ -442,8 +456,7 @@ async def read_deck(client, catalog: SpellCatalog, locale: str) -> dict:
         main_rows = group_entries(await _spell_rows(deck))
         sections["main"] = "ok" if main_rows else "empty"
         try:
-            tmpl = await item.object_template()
-            key = await tmpl.display_name() if tmpl is not None else ""
+            key = await deck_display_key(item)
             deck_name = (await asyncio.to_thread(catalog.lang, key, locale)) if key else ""
         except Exception:
             deck_name = ""

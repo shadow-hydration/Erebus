@@ -104,6 +104,12 @@ class SettingsPage(Page):
         c, l = self._card(tl('settings_sigil'))
         self._check(l, 'use_team_up', tl('setting_use_team_up'))
         self._client(l, 'client_to_follow', tl('setting_client_to_follow'))
+        # v1.1.3 mirror of the Sync Bar toggle: applied live (GUI-local setting + backend runner), not by Save
+        self.sigil_exit = QCheckBox(t("sync.sigil_exit")); self.sigil_exit.setToolTip(t("sync.sigil_exit_tip"))
+        self.sigil_exit.setChecked(bool(ctl.sigil_exit_sync()))
+        self.sigil_exit.toggled.connect(lambda on: ctl.set_sigil_exit_sync(bool(on)))
+        l.addWidget(self.sigil_exit)
+        ctl.settings_changed.connect(self._sync_sigil_exit_box)
         body.addWidget(c)
 
         c, l = self._card(tl('settings_questing'))
@@ -176,6 +182,12 @@ class SettingsPage(Page):
         ctl.settings_changed.connect(lambda ch: self._refresh_overlay_key() if "overlay_hotkey" in ch else None)
         ctl.update_checked.connect(self._on_checked)
         ctl.update_status.connect(self.update_status.setText)
+
+    def _sync_sigil_exit_box(self, ch: dict):
+        if "sync_sigil_exit" in ch and self.sigil_exit.isChecked() != bool(ch["sync_sigil_exit"]):
+            self.sigil_exit.blockSignals(True)
+            self.sigil_exit.setChecked(bool(ch["sync_sigil_exit"]))
+            self.sigil_exit.blockSignals(False)
 
     # ---- builders ----
     def _card(self, title):
