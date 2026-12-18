@@ -82,7 +82,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.0.2", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.0", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")
