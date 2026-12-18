@@ -247,8 +247,12 @@ class StatsPage(Page):
     def _on_roster(self, roster: dict):
         self.roster.set_roster(roster)
         self._refresh_detail()
-        self.kill_calc.set_roster(roster)
-        self.boss_notes.set_enemies([m.get("name", "") for m in (roster or {}).get("enemies") or []])
+        try:                                      # slot: a malformed roster must never take the app down
+            self.kill_calc.set_roster(roster)
+            self.boss_notes.set_enemies([m.get("name", "") for m in (roster or {}).get("enemies") or []])
+        except Exception as e:
+            from loguru import logger
+            logger.debug(f"stats: tactical panels skipped a roster: {type(e).__name__}: {e}")
 
     def _on_roster_click(self, side: str, idx: int):
         m = self.roster.member(side, idx)

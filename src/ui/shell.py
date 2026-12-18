@@ -48,6 +48,10 @@ class Shell(QObject):
     def attach_controller(self, ctl):
         """Mount the storyline badge in the top-centre header (called once the real controller exists)."""
         from src.ui.widgets.quest_badge import QuestProgressBadge
+        if getattr(self, "update_banner", None) is None:
+            from src.ui.widgets.update_banner import UpdateBanner
+            self.update_banner = UpdateBanner(ctl)
+            self.right_layout.insertWidget(2, self.update_banner)      # under the top header, above the page
         if self.quest_badge is None:
             self.quest_badge = QuestProgressBadge(ctl)
             self._hl.addStretch(1); self._hl.addWidget(self.quest_badge, 3); self._hl.addStretch(2)

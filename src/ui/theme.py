@@ -227,6 +227,11 @@ QFrame#Group QLabel {{ background: transparent; }}
 /* list rows (client cards): the only boxed surface */
 QFrame#Card {{ background: {CARD}; border: 1px solid {CARD_BORDER}; border-radius: {RADIUS}px; }}
 QFrame#Card QLabel {{ background: transparent; }}
+QFrame#HealthTile {{ background: {INPUT_BG}; border: 1px solid {CARD_BORDER}; border-radius: 8px; }}
+QFrame#HealthTile QLabel {{ background: transparent; }}
+QFrame#UpdateBanner {{ background: {ACTIVE_BG}; border-bottom: 1px solid {ACCENT}; }}
+QFrame#UpdateBanner QLabel {{ background: transparent; }}
+QLabel#Strong {{ font-weight: 600; color: {TEXT}; }}
 QFrame#Card QLineEdit, QFrame#Card QComboBox, QFrame#Card QSpinBox, QFrame#Card QDoubleSpinBox {{ background: {INPUT_BG}; }}
 QFrame#CopyRow {{ background: {CARD}; border: 1px solid {CARD_BORDER}; border-radius: 5px; }}
 QFrame#CopyRow QLabel {{ background: transparent; }}

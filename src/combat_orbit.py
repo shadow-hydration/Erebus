@@ -19,6 +19,16 @@ MIN_RADIUS, MAX_RADIUS = 200.0, 4000.0
 MIN_HEIGHT, MAX_HEIGHT = 100.0, 4000.0
 DEFAULT_RADIUS, DEFAULT_HEIGHT = 900.0, 700.0
 DEFAULT_SPEED_DEG = 12.0                 # auto-rotate, degrees / second
+MIN_LIFT, MAX_LIFT = -200.0, 600.0       # aim point above the circle centre (Low Hero looks up at the duelists)
+BLEND_RATE = 3.5                         # 1/s: preset changes glide instead of snapping (~95% after 0.85 s)
+
+# Cinematic presets: radius / height / aim lift / auto-rotate speed. "free" leaves the freecam to the user.
+PRESETS: dict[str, dict] = {
+    "arena":   {"radius": 900.0, "height": 700.0, "lift": 0.0, "speed": 12.0, "auto_rotate": True},
+    "topdown": {"radius": 200.0, "height": 2200.0, "lift": 0.0, "speed": 0.0, "auto_rotate": False},
+    "lowhero": {"radius": 650.0, "height": 110.0, "lift": 230.0, "speed": 6.0, "auto_rotate": True},
+    "free":    {},
+}
 TICK = 0.02
 CENTER_EVERY = 1.5
 MAX_FAILS = 25
@@ -60,15 +70,51 @@ class OrbitState:
     height: float = DEFAULT_HEIGHT        # above the centre
     speed_deg: float = DEFAULT_SPEED_DEG  # auto-rotate (deg/s)
     auto_rotate: bool = True
+    lift: float = 0.0                     # aim point height above the centre
+    preset: str = ""
+    targets: dict = field(default_factory=dict)   # radius / height / lift the state glides to (preset change)
 
     def __post_init__(self):
         self.radius = _clamp(float(self.radius), MIN_RADIUS, MAX_RADIUS)
         self.height = _clamp(float(self.height), MIN_HEIGHT, MAX_HEIGHT)
+        self.lift = _clamp(float(self.lift), MIN_LIFT, MAX_LIFT)
         self.angle = float(self.angle) % math.tau
 
     def step(self, dt: float):
         if self.auto_rotate:
             self.angle = (self.angle + math.radians(self.speed_deg) * dt) % math.tau
+        if self.targets and dt > 0:
+            k = 1.0 - math.exp(-BLEND_RATE * dt)
+            for name, goal in list(self.targets.items()):
+                cur = getattr(self, name)
+                nxt = cur + (goal - cur) * k
+                if abs(goal - nxt) < 0.5:
+                    nxt = goal
+                    del self.targets[name]
+                setattr(self, name, nxt)
+
+    def apply_preset(self, name: str, *, snap: bool = False) -> bool:
+        """Glide to a cinematic preset (unknown -> False). 'free' only stops the auto rotation."""
+        cfg = PRESETS.get(name)
+        if cfg is None:
+            return False
+        self.preset = name
+        if not cfg:
+            self.auto_rotate = False
+            self.targets.clear()
+            return True
+        goals = {"radius": _clamp(cfg["radius"], MIN_RADIUS, MAX_RADIUS),
+                 "height": _clamp(cfg["height"], MIN_HEIGHT, MAX_HEIGHT),
+                 "lift": _clamp(cfg["lift"], MIN_LIFT, MAX_LIFT)}
+        if snap:
+            for k, v in goals.items():
+                setattr(self, k, v)
+            self.targets.clear()
+        else:
+            self.targets.update(goals)
+        self.speed_deg = float(cfg["speed"])
+        self.auto_rotate = bool(cfg["auto_rotate"])
+        return True
 
     def set_angle_deg(self, deg: float):
         self.angle = math.radians(float(deg)) % math.tau
@@ -83,11 +129,13 @@ class OrbitState:
         for key, fn in (("radius", lambda v: setattr(self, "radius", _clamp(float(v), MIN_RADIUS, MAX_RADIUS))),
                         ("height", lambda v: setattr(self, "height", _clamp(float(v), MIN_HEIGHT, MAX_HEIGHT))),
                         ("angle", lambda v: self.set_angle_deg(v)),
+                        ("lift", lambda v: setattr(self, "lift", _clamp(float(v), MIN_LIFT, MAX_LIFT))),
                         ("speed", lambda v: setattr(self, "speed_deg", _clamp(float(v), -180.0, 180.0))),
                         ("auto_rotate", lambda v: setattr(self, "auto_rotate", bool(v)))):
             if key in cfg:
                 try:
                     fn(cfg[key])
+                    self.targets.pop(key, None)            # a live slider wins over a running preset glide
                 except (TypeError, ValueError):
                     pass
 
@@ -98,7 +146,8 @@ def pose_for(center, state: OrbitState):
     y = center.y + state.radius * math.cos(state.angle)
     z = center.z + state.height
     cam = _P(x, y, z)
-    return x, y, z, calculate_yaw(cam, center), calculate_pitch(cam, center)
+    aim = _P(center.x, center.y, center.z + getattr(state, "lift", 0.0))
+    return x, y, z, calculate_yaw(cam, aim), calculate_pitch(cam, aim)
 
 
 class CombatOrbit:
@@ -126,6 +175,34 @@ class CombatOrbit:
 
     async def toggle(self, source: str = "gui") -> bool:
         return await (self.stop(source) if self.on else self.start(source))
+
+    async def apply_preset(self, name: str, source: str = "gui") -> bool:
+        """Cinematic preset in one click: starts the orbit if needed and glides to the preset. 'free' stops the
+        orbit but keeps the freecam on, so the user can fly from where the orbit left the camera."""
+        if not self.state.apply_preset(name, snap=not self.on):
+            logger.warning(f"[orbit] unknown preset {name!r}")
+            return self.on
+        if name == "free":
+            if self.on:
+                await self.stop(f"{source}-free", restore=False)
+            logger.info("[orbit] preset free: freecam left to the user")
+            return False
+        logger.info(f"[orbit] preset {name}")
+        return await self.start(f"{source}-{name}")
+
+    async def set_auto_orbit(self, on: bool, source: str = "gui") -> bool:
+        """Auto-Orbit: slow 360 degrees rotation around the circle. Off always hands back the elastic camera, even
+        when the freecam was already on before the orbit started."""
+        if on:
+            self.state.auto_rotate = True
+            if not self.state.speed_deg:
+                self.state.speed_deg = DEFAULT_SPEED_DEG
+            return await self.start(f"{source}-auto")
+        self.state.auto_rotate = False
+        await self.stop(f"{source}-auto", restore=True)
+        if self.freecam.on:
+            await self.freecam.toggle(f"orbit-{source}-auto-off")     # FreecamController restores ElasticCamController
+        return False
 
     async def start(self, source: str = "gui") -> bool:
         if self.on:

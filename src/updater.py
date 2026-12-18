@@ -26,7 +26,9 @@ from typing import Callable, Optional
 
 from src.version import APP_VERSION
 
-DEFAULT_REPO = ""      # no built-in source: set "owner/repo" in Settings -> Updates
+DEFAULT_REPO = ""             # empty = the official Erebus repository (by id); Settings -> Updates: owner/repo
+DEFAULT_REPO_ID = 1501155626  # official Erebus GitHub repository: stable across owner / repo renames
+RELEASES_PAGE = "https://github.com/{repo}/releases/latest"
 API_BASE = "https://api.github.com"
 TOKEN_FILE = "updater_token.local"
 TOKEN_ENV = "EREBUS_GH_TOKEN"
@@ -173,12 +175,38 @@ def parse_release(data: dict) -> ReleaseInfo:
 
 def fetch_latest(repo: str = DEFAULT_REPO, token: str = "", timeout: float = CHECK_TIMEOUT, opener=None) -> ReleaseInfo:
     import json
-    if not (repo or "").strip():
-        raise UpdateError("no update source configured (Settings -> Updates: owner/repo)")
-    if not valid_repo(repo):
+    repo = (repo or "").strip()
+    if repo and not valid_repo(repo):
         raise UpdateError(f"invalid repo {repo!r} (expected owner/repo)")
-    with _open(f"{API_BASE}/repos/{repo}/releases/latest", token, "application/vnd.github+json", timeout, opener) as r:
+    # /releases/latest only ever returns the newest published release: drafts and pre-releases are excluded
+    url = f"{API_BASE}/repos/{repo}/releases/latest" if repo else f"{API_BASE}/repositories/{DEFAULT_REPO_ID}/releases/latest"
+    with _open(url, token, "application/vnd.github+json", timeout, opener) as r:
         return parse_release(json.loads(r.read().decode("utf-8")))
+
+
+def download_page(rel: Optional["ReleaseInfo"], repo: str = DEFAULT_REPO) -> str:
+    """Page the update banner opens: the release page itself, else the repo's latest-release page."""
+    url = str(getattr(rel, "html_url", "") or "")
+    if url.startswith("https://github.com/"):
+        return url
+    repo = (repo or "").strip()
+    return RELEASES_PAGE.format(repo=repo) if valid_repo(repo) else ""
+
+
+def changelog_excerpt(notes: str, max_lines: int = 8, max_chars: int = 600) -> str:
+    """First non-empty lines of the release notes (markdown headings / bullets kept readable), trimmed."""
+    out, size = [], 0
+    for raw in (notes or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("<!--"):
+            continue
+        line = line.lstrip("#").strip() if line.startswith("#") else line
+        if size + len(line) > max_chars or len(out) >= max_lines:
+            out.append("…")
+            break
+        out.append(line)
+        size += len(line)
+    return "\n".join(out)
 
 
 def check_for_update(repo: str = DEFAULT_REPO, token: str = "", current: str = APP_VERSION,

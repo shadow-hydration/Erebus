@@ -146,6 +146,10 @@ class GUICommandType(Enum):
     RadarAction = auto()       # Backend -> GUI: data = dict(action, code, name)
     SyncAction = auto()        # GUI -> Backend: data = dict(action: follow|teleport|interact|potion|join, ...)
     SyncStatus = auto()        # Backend -> GUI: data = dict(action, state, ...) multi-client sync bar
+    GetEngineHealth = auto()   # GUI -> Backend: engine health dashboard request
+    EngineHealth = auto()      # Backend -> GUI: data = dict(tiles, overall, report)
+    OrbitPreset = auto()       # GUI -> Backend: data = str preset (arena | topdown | lowhero | free)
+    OrbitAuto = auto()         # GUI -> Backend: data = bool Auto-Orbit on / off (off restores the elastic camera)
 
 
 

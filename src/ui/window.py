@@ -143,6 +143,9 @@ class MainWindow(QWidget):
         self.titlebar.close_clicked.connect(self.close)
         self.titlebar.hide()                              # the OS title bar replaces the custom one
         rl.addWidget(self.titlebar)
+        from src.ui.widgets.update_banner import UpdateBanner
+        self.update_banner = UpdateBanner(ctl)
+        rl.addWidget(self.update_banner)
         self.stack = QStackedWidget()
         rl.addWidget(self.stack, 1)
         outer.addWidget(right, 1)

@@ -97,6 +97,7 @@ class Controller(QObject):
     radar_changed = pyqtSignal(dict)                 # radar snapshot: {ok, code, zone, player, allies, quest, entities}
     radar_action = pyqtSignal(dict)                  # radar teleport / freecam outcome: {action, code, name}
     sync_status = pyqtSignal(dict)                   # multi-client sync bar: {action, state, ...}
+    engine_health_changed = pyqtSignal(dict)         # engine health dashboard: {tiles, overall, report}
 
     def __init__(self):
         super().__init__()
@@ -251,6 +252,9 @@ class Controller(QObject):
     def radar_teleport(self, entity: dict): ...                        # -> radar_action
     def radar_freecam(self, entity: dict): ...                         # -> radar_action
     def sync_action(self, action: str, **opts): ...                    # -> sync_status
+    def request_engine_health(self): ...                               # -> engine_health_changed
+    def set_orbit_preset(self, name: str): ...                         # arena | topdown | lowhero | free
+    def set_auto_orbit(self, on: bool): ...                            # off restores the elastic camera
     def request_worlds(self): ...                                      # -> worlds_changed
     def toggle_orbit(self): ...                                        # Combat Orbit Cam on / off
     def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
@@ -543,6 +547,17 @@ class MockController(Controller):
         state = {"follow": "off" if getattr(self, "_following", False) else "on"}.get(action, "done")
         self._following = state == "on" if action == "follow" else getattr(self, "_following", False)
         self.sync_status.emit({"action": action, "state": state, **dict(getattr(self, "mock_sync", {}).get(action, {}))})
+    def request_engine_health(self):
+        self.log.append(("engine_health",))
+        from src import engine_health as EH
+        d = getattr(self, "mock_health", None)
+        if d is None:
+            tiles = EH.aggregate(profile=None, hooks=None, hook_errors=None, rows=None, worlds=None)
+            d = {"ok": False, "code": "no_client", "tiles": tiles, "overall": EH.overall(tiles),
+                 "report": EH.report_text(tiles, None)}
+        self.engine_health_changed.emit(dict(d))
+    def set_orbit_preset(self, name): self.log.append(("orbit_preset", name))
+    def set_auto_orbit(self, on): self.log.append(("auto_orbit", bool(on)))
     def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
     def cancel_travel(self): self.log.append(("cancel_travel",))
     def delete_waypoint(self, name):
@@ -625,6 +640,9 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.RadarSnapshot:
             self.radar_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.EngineHealth:
+            self.engine_health_changed.emit(dict(com.data or {}))
             return
         if com.com_type is GUICommandType.SyncStatus:
             self.sync_status.emit(dict(com.data or {}))
@@ -891,6 +909,18 @@ class QueueController(Controller):
     def sync_action(self, action, **opts):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.SyncAction, {"action": action, **opts})
+
+    def request_engine_health(self):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.GetEngineHealth, {})
+
+    def set_orbit_preset(self, name):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.OrbitPreset, str(name))
+
+    def set_auto_orbit(self, on):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.OrbitAuto, bool(on))
 
     def toggle_orbit(self):
         from src.gui.commands import GUICommandType

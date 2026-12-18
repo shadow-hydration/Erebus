@@ -3483,6 +3483,16 @@ async def main():
                             asyncio.create_task(services.radar_teleport(dict(com.data or {})))
                         case shadowgui.GUICommandType.RadarFreecam:
                             asyncio.create_task(services.radar_freecam(dict(com.data or {})))
+                        case shadowgui.GUICommandType.GetEngineHealth:
+                            asyncio.create_task(services.engine_health(dict(com.data or {})))
+                        case shadowgui.GUICommandType.OrbitPreset:
+                            _t = asyncio.create_task(combat_orbit.apply_preset(str(com.data or "arena"), "gui"))
+                            _bg_tasks.add(_t)
+                            _t.add_done_callback(_bg_tasks.discard)
+                        case shadowgui.GUICommandType.OrbitAuto:
+                            _t = asyncio.create_task(combat_orbit.set_auto_orbit(bool(com.data), "gui"))
+                            _bg_tasks.add(_t)
+                            _t.add_done_callback(_bg_tasks.discard)
                         case shadowgui.GUICommandType.SyncAction:
                             _sync_dispatch(dict(com.data or {}))
                         case shadowgui.GUICommandType.GetZonePOIs:

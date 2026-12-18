@@ -347,6 +347,14 @@ class RadarPage(Page):
 
     # ---- data ----
     def _on_snapshot(self, snap: dict):
+        try:                                      # slot: a malformed snapshot must never take the app down
+            self._apply_snapshot(snap)
+        except Exception as e:
+            from loguru import logger
+            logger.debug(f"radar: bad snapshot: {type(e).__name__}: {e}")
+            self._apply_snapshot({"ok": False, "code": "error"})
+
+    def _apply_snapshot(self, snap: dict):
         self._pending_since = 0.0
         self._snap = snap
         if not snap.get("ok"):

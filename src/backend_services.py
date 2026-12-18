@@ -431,6 +431,46 @@ class ShellServices:
             self._log("error", f"radar freecam failed: {type(e).__name__}: {e}")
             reply("error")
 
+    # -- engine health dashboard -----------------------------------------------------------------
+    async def engine_health(self, ctx: dict | None = None):
+        from src import engine_health as EH
+        c = self._get_target()
+        if c is None:
+            tiles = EH.aggregate(profile=None, hooks=None, hook_errors=None, rows=None, worlds=None)
+            self._to_gui(GUICommandType.EngineHealth, {"ok": False, "code": "no_client", "tiles": tiles,
+                                                       "overall": EH.overall(tiles), "report": EH.report_text(tiles, None)})
+            return
+        profile = hooks = errors = rows = worlds = None
+        worlds_err = ""
+        try:
+            from src.erebus_core import discovery
+            prof = discovery.profile_for_process(getattr(c.hook_handler, "process", None))
+            profile = prof.summary() if prof is not None else None
+        except Exception as e:
+            self._log("warn", f"engine health: build profile: {type(e).__name__}: {e}")
+        try:
+            from src.erebus_core.hooks import HookManager
+            hm = HookManager(c.hook_handler)
+            hooks, errors = hm.status(), dict(getattr(c.hook_handler, "hook_errors", {}) or {})
+        except Exception as e:
+            errors = {"HookManager": f"{type(e).__name__}"}
+        try:
+            from src.re_studio import readers
+            rows = await asyncio.wait_for(readers.health_check(c, False), 25)
+        except Exception as e:
+            self._log("warn", f"engine health: offset check: {type(e).__name__}: {e}")
+            rows = []
+        try:
+            from src import worlds as W
+            worlds = len(await asyncio.wait_for(W.read_live_worlds(c), 8) or [])
+        except Exception as e:
+            worlds_err = f"{type(e).__name__}: {e}"[:120]
+        tiles = EH.aggregate(profile=profile, hooks=hooks, hook_errors=errors, rows=rows, worlds=worlds,
+                             worlds_error=worlds_err)
+        label = f"({getattr(c, 'title', '')} pid {getattr(c, 'process_id', '?')})"
+        self._to_gui(GUICommandType.EngineHealth, {"ok": True, "tiles": tiles, "overall": EH.overall(tiles),
+                                                   "report": EH.report_text(tiles, rows, label)})
+
     # -- storyline progress: raw quest identifiers only; counting happens in the GUI (src.quest_progress) ------
     async def quest_progress(self, ctx: dict | None = None):
         c = self._get_target()

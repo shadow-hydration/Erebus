@@ -86,11 +86,29 @@ class CameraPage(Page):
         self.orbit_btn.setCheckable(True)
         self.orbit_btn.clicked.connect(lambda _=False: ctl.toggle_orbit())
         ol.addWidget(self.orbit_btn)
+        # cinematic presets (1 click) + Auto-Orbit
+        from PyQt6.QtWidgets import QButtonGroup, QGridLayout, QPushButton
+        grid = QGridLayout(); grid.setSpacing(6)
+        self.preset_group = QButtonGroup(self); self.preset_group.setExclusive(True)
+        self.preset_btns: dict[str, QPushButton] = {}
+        for i, key in enumerate(("arena", "topdown", "lowhero", "free")):
+            b = QPushButton(str(t(f"orbit.preset.{key}"))); b.setCheckable(True)
+            b.setToolTip(str(t(f"orbit.preset.{key}_tip")))
+            b.clicked.connect(lambda _=False, k=key: self.apply_preset(k))
+            self.preset_group.addButton(b); self.preset_btns[key] = b
+            grid.addWidget(b, i // 2, i % 2)
+        ol.addLayout(grid)
+        self.auto_orbit_btn = button(t("orbit.auto_orbit"), "rotate")
+        self.auto_orbit_btn.setCheckable(True)
+        self.auto_orbit_btn.setToolTip(str(t("orbit.auto_orbit_tip")))
+        self.auto_orbit_btn.clicked.connect(lambda on: ctl.set_auto_orbit(bool(on)))
+        ol.addWidget(self.auto_orbit_btn)
         self.orbit_sliders: dict[str, QSlider] = {}
         self.orbit_labels: dict[str, QLabel] = {}
         for key, lo, hi, val in (("radius", int(orb.MIN_RADIUS), int(orb.MAX_RADIUS), int(orb.DEFAULT_RADIUS)),
                                  ("height", int(orb.MIN_HEIGHT), int(orb.MAX_HEIGHT), int(orb.DEFAULT_HEIGHT)),
-                                 ("angle", 0, 359, 0)):
+                                 ("angle", 0, 359, 0),
+                                 ("speed", 0, 60, int(orb.DEFAULT_SPEED_DEG))):
             lbl = QLabel(); lbl.setObjectName("Muted")
             s = QSlider(Qt.Orientation.Horizontal); s.setRange(lo, hi); s.setValue(val)
             s.valueChanged.connect(lambda v, k=key: self._orbit_changed(k, v))
@@ -116,8 +134,23 @@ class CameraPage(Page):
         area.setWidget(holder)
         self.root.addWidget(area, 1)
 
+    def apply_preset(self, key: str):
+        """Send the preset and move the sliders to its values (silently: the backend glides there itself)."""
+        cfg = orb.PRESETS.get(key, {})
+        for name in ("radius", "height", "speed"):
+            if name in cfg and name in self.orbit_sliders:
+                s = self.orbit_sliders[name]
+                s.blockSignals(True); s.setValue(int(cfg[name])); s.blockSignals(False)
+                self._orbit_label(name, int(cfg[name]))
+        if "auto_rotate" in cfg:
+            self.orbit_auto.blockSignals(True); self.orbit_auto.setChecked(bool(cfg["auto_rotate"]))
+            self.orbit_auto.blockSignals(False)
+        if key in self.preset_btns:
+            self.preset_btns[key].setChecked(True)
+        self.ctl.set_orbit_preset(key)
+
     def _orbit_label(self, key: str, v: int):
-        unit = "°" if key == "angle" else ""
+        unit = {"angle": "°", "speed": "°/s"}.get(key, "")
         self.orbit_labels[key].setText(f"{t('orbit.' + key)}: {v}{unit}")
 
     def _orbit_changed(self, key: str, v: int):
@@ -126,6 +159,9 @@ class CameraPage(Page):
 
     def on_orbit_status(self, on: bool):
         self.orbit_btn.blockSignals(True); self.orbit_btn.setChecked(bool(on)); self.orbit_btn.blockSignals(False)
+        if not on:
+            self.auto_orbit_btn.blockSignals(True); self.auto_orbit_btn.setChecked(False)
+            self.auto_orbit_btn.blockSignals(False)
 
     def values(self) -> dict:
         return {k: e.text() for k, e in self.inputs.items()}

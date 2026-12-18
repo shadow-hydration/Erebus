@@ -81,6 +81,12 @@ class DevUtilsPage(Page):
         self.diag_btn.clicked.connect(lambda _=False: ctl.diagnose_name())
         dl.addWidget(d); dl.addWidget(self.diag_btn)
 
+        # ---- engine health dashboard (native engine of the selected client) ----
+        from src.ui.widgets.engine_health import EngineHealthPanel
+        self.health_card, hcl = card(t("health.title"))
+        self.engine_health = EngineHealthPanel(ctl)
+        hcl.addWidget(self.engine_health)
+
         # ---- RE tools: empty extensible slot ----
         self.re_card, self.re_layout = card(t("ui.reverse_engineering_tools"))
         self.re_empty = QLabel(t("ui.no_tools_installed_add_one_with_devutilspage"))
@@ -100,7 +106,7 @@ class DevUtilsPage(Page):
 
         holder = QWidget(); holder.setObjectName("Bare")
         hl = QVBoxLayout(holder); hl.setContentsMargins(0, 0, 8, 0); hl.setSpacing(14)
-        hl.addLayout(cols); hl.addWidget(self.re_card); hl.addStretch(1)
+        hl.addWidget(self.health_card); hl.addLayout(cols); hl.addWidget(self.re_card); hl.addStretch(1)
         area = QScrollArea(); area.setWidgetResizable(True); area.setWidget(holder)
         self.root.addWidget(area, 1)
 
