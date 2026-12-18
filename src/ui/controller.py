@@ -96,6 +96,7 @@ class Controller(QObject):
     roster_changed = pyqtSignal(dict)                # duel roster: {allies: [member], enemies: [member]}
     radar_changed = pyqtSignal(dict)                 # radar snapshot: {ok, code, zone, player, allies, quest, entities}
     radar_action = pyqtSignal(dict)                  # radar teleport / freecam outcome: {action, code, name}
+    sync_status = pyqtSignal(dict)                   # multi-client sync bar: {action, state, ...}
 
     def __init__(self):
         super().__init__()
@@ -249,6 +250,7 @@ class Controller(QObject):
     def request_radar(self, full: bool = True): ...                    # -> radar_changed
     def radar_teleport(self, entity: dict): ...                        # -> radar_action
     def radar_freecam(self, entity: dict): ...                         # -> radar_action
+    def sync_action(self, action: str, **opts): ...                    # -> sync_status
     def request_worlds(self): ...                                      # -> worlds_changed
     def toggle_orbit(self): ...                                        # Combat Orbit Cam on / off
     def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
@@ -536,6 +538,11 @@ class MockController(Controller):
     def radar_freecam(self, entity):
         self.log.append(("radar_cam", entity.get("name")))
         self.radar_action.emit({"action": "freecam", "code": "ok", "name": entity.get("name", "")})
+    def sync_action(self, action, **opts):
+        self.log.append(("sync", action, dict(opts)))
+        state = {"follow": "off" if getattr(self, "_following", False) else "on"}.get(action, "done")
+        self._following = state == "on" if action == "follow" else getattr(self, "_following", False)
+        self.sync_status.emit({"action": action, "state": state, **dict(getattr(self, "mock_sync", {}).get(action, {}))})
     def travel_to_zone(self, zone, mass=False): self.log.append(("travel", zone, mass))
     def cancel_travel(self): self.log.append(("cancel_travel",))
     def delete_waypoint(self, name):
@@ -618,6 +625,9 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.RadarSnapshot:
             self.radar_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.SyncStatus:
+            self.sync_status.emit(dict(com.data or {}))
             return
         if com.com_type is GUICommandType.RadarAction:
             self.radar_action.emit(dict(com.data or {}))
@@ -877,6 +887,10 @@ class QueueController(Controller):
     def radar_freecam(self, entity):
         from src.gui.commands import GUICommandType
         self._send(GUICommandType.RadarFreecam, dict(entity))
+
+    def sync_action(self, action, **opts):
+        from src.gui.commands import GUICommandType
+        self._send(GUICommandType.SyncAction, {"action": action, **opts})
 
     def toggle_orbit(self):
         from src.gui.commands import GUICommandType

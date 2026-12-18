@@ -447,6 +447,7 @@ async def _publish_roster(client, members, parts, ally_map, enemy_map, member, t
 				entries.append(await DR.build_member(client, side, name, m, p, oid, local=oid in (local_ids or ()), dead=ent is None,
 													  selected=m is not None and id(m) in picked))
 		_last_roster = DR.group_sides(entries)
+		_last_roster["round"] = await DR.duel_round(client)
 	except asyncio.CancelledError:
 		raise
 	except Exception as e:

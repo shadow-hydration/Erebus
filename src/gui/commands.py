@@ -144,6 +144,8 @@ class GUICommandType(Enum):
     RadarTeleport = auto()     # GUI -> Backend: data = RadarEntity dict (guarded safe teleport)
     RadarFreecam = auto()      # GUI -> Backend: data = RadarEntity dict (freecam looks at the entity)
     RadarAction = auto()       # Backend -> GUI: data = dict(action, code, name)
+    SyncAction = auto()        # GUI -> Backend: data = dict(action: follow|teleport|interact|potion|join, ...)
+    SyncStatus = auto()        # Backend -> GUI: data = dict(action, state, ...) multi-client sync bar
 
 
 

@@ -1,0 +1,5 @@
+{
+ "schema": 1,
+ "about": "Boss notes shown on the Stats page when a duel enemy with this name is detected. Keys are boss names as the game shows them (case-insensitive). Notes written in the app are saved to %APPDATA%/erebus/boss_cheats.json and take precedence over entries here.",
+ "bosses": {}
+}

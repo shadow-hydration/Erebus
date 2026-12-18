@@ -36,6 +36,13 @@ class WorkspacePage(Page):
         pl.addLayout(sr)
         self.root.addWidget(pc)
 
+        # ---- multi-client sync bar ----
+        from src.ui.widgets.sync_bar import SyncBar
+        sc, sl = card(t("sync.title"))
+        self.sync_bar = SyncBar(ctl)
+        sl.addWidget(self.sync_bar)
+        self.root.addWidget(sc)
+
         # ---- waypoints ----
         wc, wl = card(t("ui.waypoints"))
         self.table = QTableWidget(0, 3)

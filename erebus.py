@@ -3483,6 +3483,8 @@ async def main():
                             asyncio.create_task(services.radar_teleport(dict(com.data or {})))
                         case shadowgui.GUICommandType.RadarFreecam:
                             asyncio.create_task(services.radar_freecam(dict(com.data or {})))
+                        case shadowgui.GUICommandType.SyncAction:
+                            _sync_dispatch(dict(com.data or {}))
                         case shadowgui.GUICommandType.GetZonePOIs:
                             asyncio.create_task(services.zone_pois(dict(com.data or {})))
                         case shadowgui.GUICommandType.GetQuestProgress:
@@ -4175,6 +4177,45 @@ async def main():
         get_target=lambda: freecam_ctl.resolve_target(),      # focused -> last active -> first hooked client
     )
     services.freecam = freecam_ctl                     # Radar: "look at in freecam"
+    from src.multi_sync import MultiSync
+    from src.utils import use_potion as _use_potion
+
+    async def _sync_teleport(c, xyz):
+        await c.teleport(XYZ(*xyz))
+
+    async def _sync_travel(c, zone):
+        try:
+            await toZone([c], zone)
+        except Exception as e:
+            logger.warning(f"[sync] travel {c.title} -> {zone}: {type(e).__name__}: {e}")
+
+    async def _sync_press_x(clients):
+        fg = foreground_client if foreground_client in clients else clients[0]
+        await mass_key_press(fg, [c for c in clients if c is not fg], "X Press", Keycode.X, duration=0.1, debug=True)
+
+    multi_sync = MultiSync(
+        get_clients=lambda: walker.clients, get_leader=lambda: freecam_ctl.resolve_target(),
+        notify=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.SyncStatus, d)),
+        log=lambda lvl, msg: getattr(logger, {"warn": "warning"}.get(lvl, lvl))(msg),
+        teleport=_sync_teleport, travel=_sync_travel, press_x=_sync_press_x, drink=_use_potion)
+
+    def _sync_dispatch(d: dict):
+        act = d.get("action")
+        if act == "follow":
+            multi_sync.toggle_follow()
+        elif act == "teleport":
+            _t = asyncio.create_task(multi_sync.sync_teleport()); _bg_tasks.add(_t); _t.add_done_callback(_bg_tasks.discard)
+        elif act == "interact":
+            _t = asyncio.create_task(multi_sync.mass_interact()); _bg_tasks.add(_t); _t.add_done_callback(_bg_tasks.discard)
+        elif act == "potion":
+            _t = asyncio.create_task(multi_sync.potion_check(bool(d.get("drink"))))
+            _bg_tasks.add(_t); _t.add_done_callback(_bg_tasks.discard)
+        elif act == "join":
+            multi_sync.start_join(d.get("order") or None, float(d.get("delay") or 1.2))
+        elif act == "stop":
+            multi_sync.stop()
+            gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.SyncStatus, {"action": "follow", "state": "off"}))
+
     from src.re_studio.service import REService
     re_service = REService(
         lambda: walker.clients,

@@ -328,10 +328,14 @@ def test_backend_freecam_turns_on_and_aims(monkeypatch):
 
 
 # ------------------------------------------------------------------ page
+_KEEP = []
+
+
 def _app():
     from PyQt6.QtWidgets import QApplication
     from src.ui import theme
     app = QApplication.instance() or QApplication([])
+    _KEEP[:] = [app]                      # a QApplication nobody references is destroyed at once
     app.setStyleSheet(theme.build_qss())
     return app
 

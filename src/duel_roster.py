@@ -179,11 +179,142 @@ async def build_member(client, side: str, name: str, member, participant, owner,
         e["pierce"] = top_stats(await _safe(stats.ap_bonus_percent(), [], "pierce"))
         e["crit"] = top_stats(await _safe(stats.critical_hit_rating_by_school(), [], "crit"), pct=False)
         e["block"] = top_stats(await _safe(stats.block_rating_by_school(), [], "block"), pct=False)
+    e["calc"] = await read_calc(client, stats, participant)
     if participant is not None:
         if local:
             e["cards"], e["cards_kind"] = await read_hand(client, participant), "hand"
+            e["spells"] = await read_hand_spells(client, participant)
         await observe_effects(client, participant, owner)
     e["history"] = HISTORY.get(owner)
     if not e["cards_kind"]:
         e["cards_kind"] = "history"
     return e
+
+
+# ---------------------------------------------------------------- live damage calculator inputs (src.combat_calc)
+DAMAGE_EFFECTS = (1, 2)                 # SpellEffects.damage, damage_no_crit
+DOT_EFFECTS = (76,)                     # damage_over_time
+OUTGOING_DAMAGE, INCOMING_DAMAGE = 28, 23
+SPELL_EFFECT_LIMIT = 8
+
+
+async def _opt(obj, name: str, default, what: str = ""):
+    """`await obj.name()` through `_safe`; a reader the object does not have gives `default`."""
+    from src.stat_viewer import _safe
+    fn = getattr(obj, name, None) if obj is not None else None
+    if fn is None:
+        return default
+    try:
+        coro = fn()
+    except Exception:
+        return default
+    return await _safe(coro, default, what or name)
+
+
+def school_map(values, *, pct: bool = True, universal=None, skip: Iterable[str] = SKIP_SCHOOLS) -> dict:
+    """{school: value} (percent when `pct`) for non-zero values in the game's school order; universal under ''."""
+    out = {}
+    for name, v in zip(school_names, list(values or [])):
+        try:
+            v = float(v) * (100 if pct else 1)
+        except (TypeError, ValueError):
+            continue
+        if name not in skip and abs(v) >= 0.01:
+            out[name] = round(v, 2)
+    try:
+        if universal is not None and abs(float(universal)) >= 1e-4:
+            out[""] = round(float(universal) * (100 if pct else 1), 2)
+    except (TypeError, ValueError):
+        pass
+    return out
+
+
+def school_of(damage_type) -> str:
+    from src.combat_objects import school_to_str
+    try:
+        return school_to_str.get(int(damage_type), "") if damage_type else ""
+    except (TypeError, ValueError):
+        return ""
+
+
+async def read_calc(client, stats, participant) -> dict:
+    """Per-school damage / pierce / crit / resist / block + charms and wards visible on the participant."""
+    out = {"damage": {}, "pierce": {}, "crit": {}, "resist": {}, "block": {}, "mods": []}
+    if stats is not None:
+        out["damage"] = school_map(await _opt(stats, "dmg_bonus_percent", [], "damage"),
+                                   universal=await _opt(stats, "dmg_bonus_percent_all", 0, "damage all"))
+        out["pierce"] = school_map(await _opt(stats, "ap_bonus_percent", [], "pierce"),
+                                   universal=await _opt(stats, "ap_bonus_percent_all", 0, "pierce all"))
+        out["resist"] = school_map(await _opt(stats, "dmg_reduce_percent", [], "resist"),
+                                   universal=await _opt(stats, "dmg_reduce_percent_all", 0, "resist all"))
+        out["crit"] = school_map(await _opt(stats, "critical_hit_rating_by_school", [], "crit"), pct=False,
+                                 universal=await _opt(stats, "critical_hit_rating_all", 0, "crit all"))
+        out["block"] = school_map(await _opt(stats, "block_rating_by_school", [], "block"), pct=False,
+                                  universal=await _opt(stats, "block_rating_all", 0, "block all"))
+    if participant is not None:
+        out["mods"] = await read_modifiers(client, participant)
+    return out
+
+
+async def read_modifiers(client, participant) -> list[dict]:
+    """Blades / traps / shields (and auras) on the participant: {kind, percent, school, name, stack_key}."""
+    mods = []
+    for getter in ("hanging_effects", "aura_effects"):
+        effects = await _opt(participant, getter, [], getter)
+        for e in (effects or [])[:EFFECT_SCAN_LIMIT * 2]:
+            et = await _opt(e, "effect_type", None, "effect type")
+            code = getattr(et, "value", et)
+            if code not in (OUTGOING_DAMAGE, INCOMING_DAMAGE):
+                continue
+            pct = await _opt(e, "effect_param", 0, "effect param")
+            tid = await _opt(e, "spell_template_id", 0, "effect template")
+            name = await _template_name(client, tid) if tid else ""
+            mods.append({"kind": "outgoing" if code == OUTGOING_DAMAGE else "incoming", "percent": float(pct or 0),
+                         "school": school_of(await _opt(e, "damage_type", 0, "effect school")), "name": name,
+                         "stack_key": f"{tid}" if tid else "", "aura": getter == "aura_effects"})
+    return mods
+
+
+async def _damage_effects(effect) -> list[dict]:
+    """Damage parts of one spell effect; random / variable compounds become a min..max range."""
+    et = await _opt(effect, "effect_type", None, "spell effect type")
+    code = getattr(et, "value", et)
+    if code in DAMAGE_EFFECTS or code in DOT_EFFECTS:
+        v = await _opt(effect, "effect_param", 0, "spell damage")
+        rounds = int(await _opt(effect, "num_rounds", 0, "rounds") or 0) if code in DOT_EFFECTS else 0
+        return [{"school": school_of(await _opt(effect, "damage_type", 0, "spell school")), "min": float(v or 0),
+                 "max": None, "rounds": rounds}] if v else []
+    subs = await _opt(effect, "maybe_effect_list", [], "compound effect")
+    parts = []
+    for s in (subs or [])[:SPELL_EFFECT_LIMIT]:
+        parts += await _damage_effects(s)
+    hits = [p for p in parts if not p["rounds"]]
+    if len(hits) > 1 and len({p["school"] for p in hits}) == 1:   # random: one of them, as a range
+        return [{"school": hits[0]["school"], "min": min(p["min"] for p in hits),
+                 "max": max(p["min"] for p in hits), "rounds": 0}]
+    return parts
+
+
+async def read_hand_spells(client, participant) -> list[dict]:
+    """Hand cards with their damage effects (local clients only): {name, pips, effects: [{school, min, max, rounds}]}."""
+    hand = await _opt(participant, "hand", None, "hand")
+    if hand is None:
+        return []
+    out = []
+    for sp in (await _opt(hand, "spell_list", [], "hand cards") or [])[:HAND_LIMIT]:
+        effects = []
+        for eff in (await _opt(sp, "spell_effects", [], "spell effects") or [])[:SPELL_EFFECT_LIMIT]:
+            effects += await _damage_effects(eff)
+        if not effects:
+            continue
+        tid = await _opt(sp, "template_id", 0, "card template")
+        tpl = await _opt(sp, "spell_template", None, "card template obj")
+        rank = await _opt(sp, "rank", None, "spell rank")
+        pips = await _opt(rank, "spell_rank", 0, "pips") if rank is not None else 0
+        out.append({"name": await card_name(client, tpl, tid), "pips": int(pips or 0), "effects": effects})
+    return out
+
+
+async def duel_round(client) -> int:
+    duel = getattr(client, "duel", None)
+    return int(await _opt(duel, "round_num", 0, "round") or 0) if duel is not None else 0

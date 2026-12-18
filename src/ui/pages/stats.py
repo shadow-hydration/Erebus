@@ -155,6 +155,18 @@ class StatsPage(Page):
         body.addWidget(calc, 0, Qt.AlignmentFlag.AlignTop)
         self.root.addLayout(body)
 
+        from src.ui.widgets.tactical import BossNotes, KillCalculator
+        tac = QHBoxLayout(); tac.setSpacing(16)
+        kc, kcl = card(t("calc.title"))
+        self.kill_calc = KillCalculator()
+        kcl.addWidget(self.kill_calc)
+        tac.addWidget(kc, 3)
+        bc, bcl = card(t("boss.title"))
+        self.boss_notes = BossNotes()
+        bcl.addWidget(self.boss_notes); bcl.addStretch(1)
+        tac.addWidget(bc, 2)
+        self.root.addLayout(tac)
+
         rc, rl = card(t("roster.title"))
         self.roster = RosterPanel()
         rl.addWidget(self.roster)
@@ -235,6 +247,8 @@ class StatsPage(Page):
     def _on_roster(self, roster: dict):
         self.roster.set_roster(roster)
         self._refresh_detail()
+        self.kill_calc.set_roster(roster)
+        self.boss_notes.set_enemies([m.get("name", "") for m in (roster or {}).get("enemies") or []])
 
     def _on_roster_click(self, side: str, idx: int):
         m = self.roster.member(side, idx)
