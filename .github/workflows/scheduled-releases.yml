@@ -1,0 +1,75 @@
+# Publishes the prepared draft releases on their scheduled dates (17:00 UTC = 18:00 Europe/Rome).
+# GitHub runs `schedule` triggers only from the default branch (main).
+name: Scheduled releases
+
+on:
+  schedule:
+    - cron: '0 17 20 12 *'   # v1.0.1 - 20 Dec 2026
+    - cron: '0 17 24 12 *'   # v1.0.2 - 24 Dec 2026
+    - cron: '0 17 31 12 *'   # v1.1.0 - 31 Dec 2026
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to publish now (v1.0.1, v1.0.2 or v1.1.0). Empty = the one scheduled for today (UTC).'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scheduled-releases
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EVENT_NAME: ${{ github.event_name }}
+      INPUT_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Publish the draft release scheduled for today
+        shell: bash
+        run: |
+          set -euo pipefail
+          year="$(date -u +%Y)"
+          day="$(date -u +%m-%d)"
+          if [ "$year" != "2026" ]; then
+            echo "Year $year is not 2026: nothing to publish."
+            exit 0
+          fi
+
+          case "$day" in
+            12-20) scheduled="v1.0.1" ;;
+            12-24) scheduled="v1.0.2" ;;
+            12-31) scheduled="v1.1.0" ;;
+            *)     scheduled="" ;;
+          esac
+
+          tag="$scheduled"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          fi
+          if [ -z "$tag" ]; then
+            echo "No release scheduled for $day (UTC)."
+            exit 0
+          fi
+          case "$tag" in
+            v1.0.1|v1.0.2|v1.1.0) ;;
+            *) echo "::error::'$tag' is not one of the scheduled releases."; exit 1 ;;
+          esac
+
+          if ! is_draft="$(gh release view "$tag" --json isDraft --jq '.isDraft')"; then
+            echo "::error::Release $tag does not exist."
+            exit 1
+          fi
+          if [ "$is_draft" != "true" ]; then
+            echo "Release $tag is already public: nothing to do."
+            exit 0
+          fi
+
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json tagName,isDraft,url
