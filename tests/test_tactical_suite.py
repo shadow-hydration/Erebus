@@ -424,6 +424,7 @@ def test_sync_bar_routes_actions_and_shows_status():
     ctl.mock_sync = {"potion": {"rows": [{"client": "P1", "hp_pct": 50, "mana_pct": 20, "potions": 2.0, "needs": True,
                                           "drank": True}]}}
     bar = SyncBar(ctl)
+    ctl._set(0x3C4D, hook_state="ok")                  # sync needs 2 hooked clients (locked with 1)
     bar.follow_btn.click()
     assert ctl.log[-1] == ("sync", "follow", {}) and bar.follow_btn.isChecked()
     bar.follow_btn.click()

@@ -1,11 +1,17 @@
 """Multi-client sync bar (Workspace page): one-click actions over every hooked client, led by the selected client.
-The work runs on the backend (`src.multi_sync.MultiSync`); this widget only sends `SyncAction` and shows `SyncStatus`."""
+The work runs on the backend (`src.multi_sync.MultiSync`); this widget only sends `SyncAction` and shows `SyncStatus`.
+
+The bar is a boxed, accent-edged frame mounted at the very top of the Workspace page. It always shows how many clients
+are hooked: with fewer than 2 the actions are locked and the bar says why; the moment a 2nd client is hooked every
+control unlocks (driven by `Controller.clients_changed`). Buttons wrap onto new rows instead of being cut."""
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QCheckBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from src.i18n import t
-from src.ui.widgets.common import button
+from src.ui.widgets.common import FlowLayout, button
+
+MIN_CLIENTS = 2
 
 
 def potion_line(row: dict) -> str:
@@ -40,12 +46,24 @@ def status_text(d: dict) -> str:
     return ""
 
 
-class SyncBar(QWidget):
+def hooked_count(clients) -> int:
+    return sum(1 for c in clients or [] if getattr(c, "hook_state", "") == "ok")
+
+
+class SyncBar(QFrame):
     def __init__(self, ctl):
         super().__init__()
         self.ctl = ctl
-        lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(8)
-        row = QHBoxLayout(); row.setSpacing(8)
+        self.setObjectName("SyncBar")
+        self.hooked = 0
+        lay = QVBoxLayout(self); lay.setContentsMargins(14, 10, 14, 12); lay.setSpacing(8)
+
+        head = QHBoxLayout(); head.setSpacing(8)
+        self.title = QLabel(str(t("sync.title")).upper()); self.title.setObjectName("Section")
+        self.count = QLabel(); self.count.setObjectName("SyncCount")
+        head.addWidget(self.title); head.addStretch(1); head.addWidget(self.count)
+        lay.addLayout(head)
+
         self.follow_btn = button(t("sync.follow"), "user")
         self.follow_btn.setCheckable(True)
         self.follow_btn.setToolTip(str(t("sync.follow_tip")))
@@ -55,22 +73,29 @@ class SyncBar(QWidget):
         self.potion_btn = button(t("sync.potion"), "check")
         self.potion_btn.setToolTip(str(t("sync.potion_tip")))
         self.drink = QCheckBox(str(t("sync.drink")))
-        for w in (self.follow_btn, self.teleport_btn, self.interact_btn, self.potion_btn, self.drink):
-            row.addWidget(w)
-        row.addStretch(1)
-        lay.addLayout(row)
-        row2 = QHBoxLayout(); row2.setSpacing(8)
         self.join_btn = button(t("sync.join"), "combat")
         self.join_btn.setToolTip(str(t("sync.join_tip")))
         self.delay = QDoubleSpinBox(); self.delay.setRange(0.5, 6.0); self.delay.setSingleStep(0.1)
-        self.delay.setDecimals(1); self.delay.setValue(1.2); self.delay.setSuffix(" s"); self.delay.setFixedWidth(84)
+        self.delay.setDecimals(1); self.delay.setValue(1.2); self.delay.setSuffix(" s"); self.delay.setMinimumWidth(84)
         self.stop_btn = button(t("sync.stop"), "stop")
-        lab = QLabel(str(t("sync.delay"))); lab.setObjectName("Muted")
-        row2.addWidget(self.join_btn); row2.addWidget(lab); row2.addWidget(self.delay); row2.addWidget(self.stop_btn)
-        row2.addStretch(1)
-        lay.addLayout(row2)
+        self.delay_label = QLabel(str(t("sync.delay"))); self.delay_label.setObjectName("Muted")
+
+        actions = QWidget(); actions.setObjectName("Bare")
+        flow = FlowLayout(actions, hspacing=8, vspacing=8)             # wraps on narrow windows: nothing is cut
+        flow.setContentsMargins(0, 0, 0, 0)
+        for w in (self.follow_btn, self.teleport_btn, self.interact_btn, self.potion_btn, self.drink):
+            flow.addWidget(w)
+        lay.addWidget(actions)
+        join = QWidget(); join.setObjectName("Bare")
+        flow2 = FlowLayout(join, hspacing=8, vspacing=8)
+        flow2.setContentsMargins(0, 0, 0, 0)
+        for w in (self.join_btn, self.delay_label, self.delay, self.stop_btn):
+            flow2.addWidget(w)
+        lay.addWidget(join)
         self.status = QLabel(str(t("sync.idle"))); self.status.setObjectName("Muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
+        self.locked = (self.follow_btn, self.teleport_btn, self.interact_btn, self.potion_btn, self.drink,
+                       self.join_btn, self.delay)
 
         self.follow_btn.clicked.connect(lambda _=False: ctl.sync_action("follow"))
         self.teleport_btn.clicked.connect(lambda: ctl.sync_action("teleport"))
@@ -80,6 +105,30 @@ class SyncBar(QWidget):
                                                              order=self.join_order()))
         self.stop_btn.clicked.connect(lambda: ctl.sync_action("stop"))
         ctl.sync_status.connect(self.on_status)
+        if hasattr(ctl, "clients_changed"):
+            ctl.clients_changed.connect(self.set_clients)
+        try:
+            self.set_clients(ctl.clients())
+        except Exception:
+            self.set_client_count(0)
+
+    def set_clients(self, clients):
+        self.set_client_count(hooked_count(clients))
+
+    def set_client_count(self, n: int):
+        """Lock the actions below 2 hooked clients (with the reason on the bar), unlock them at once from 2 up."""
+        was_ready = self.hooked >= MIN_CLIENTS
+        self.hooked = max(0, int(n))
+        ready = self.hooked >= MIN_CLIENTS
+        for w in self.locked:
+            w.setEnabled(ready)
+        self.count.setText(str(t("sync.count", n=self.hooked)))
+        self.count.setProperty("ready", "true" if ready else "false")
+        self.count.style().unpolish(self.count); self.count.style().polish(self.count)
+        if not ready:
+            self.status.setText(str(t("sync.need_two", n=self.hooked)))
+        elif not was_ready:
+            self.status.setText(str(t("sync.ready", n=self.hooked)))
 
     def join_order(self) -> list[str]:
         """Clients in the order shown in the sidebar list (the leader is skipped by the backend)."""

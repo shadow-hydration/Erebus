@@ -607,6 +607,14 @@ class MockController(Controller):
         QTimer.singleShot(1200, lambda: self._set(hwnd, hook_state="ok", character="Merlin"))
 
 
+UI_EVENTS = ("UpdateHookedClients", "REResult", "ClientStatus", "CurrentPosReply", "TeleportResult", "QuestProgress",
+             "RadarSnapshot", "RadarAction", "EngineHealth", "SyncStatus", "ZonePOIs", "TravelStatus", "Worlds",
+             "OrbitStatus", "DuelRoster", "FreecamSpeed")
+"""Backend -> UI command types `QueueController.on_backend` turns into signals. The GUI queue pump (src.gui.main)
+forwards exactly this list: a type handled here but missing from the pump is silently dropped (v1.1.0: Radar stuck on
+"Waiting for a hooked client...", Engine Health stuck on "Checking...", Sync Bar status never updated)."""
+
+
 class QueueController(Controller):
     """Adapter over the existing queues. Backend -> UI: feed `on_backend(command)`."""
 

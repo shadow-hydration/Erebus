@@ -64,6 +64,7 @@ def _update_tracking(tracked, alive_map, alive_order):
 		try:
 			from src import duel_roster as _dr
 			_dr.HISTORY.reset()
+			_dr.ROUNDS.reset()                       # new duel: the round counter starts again
 		except Exception:
 			pass
 		tracked.clear()

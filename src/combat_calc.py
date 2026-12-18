@@ -220,6 +220,35 @@ def spells_from_member(m: dict) -> list[SpellInfo]:
     return out
 
 
+def calculator_estimate(roster: dict, caster_side: str, caster_index: int, target_side: str, target_index: int, *,
+                        base: float | None = None, school: str = "") -> dict | None:
+    """Damage Calculator readout on exactly the Kill Calculator's model (same roster stats, wards, pierce, crit formula),
+    so the two Stats panels can no longer disagree (v1.1.0: 1199 vs 2,148 for the same Frost Giant).
+
+    base given  -> a hit of `base` in `school` ('' = the caster's school);
+    no base     -> the caster's best hand card vs that target (the first Kill Calculator row of that caster).
+    None when the roster has no calc data for the pair (remote caster without hand and no base, dead / missing slot)."""
+    casters, targets = roster.get(caster_side) or [], roster.get(target_side) or []
+    if not (0 <= caster_index < len(casters) and 0 <= target_index < len(targets)):
+        return None
+    cm, tm = casters[caster_index], targets[target_index]
+    if cm.get("dead") or tm.get("dead") or "calc" not in cm:
+        return None
+    cs, ts = caster_from_member(cm), target_from_member(tm)
+    if base:
+        sch = school or str(cm.get("school") or "")
+        est = estimate(SpellInfo("", 0, [DamageEffect(sch, float(base))]), cs, ts)
+        source = "base"
+    else:
+        spells = spells_from_member(cm)
+        if not spells:
+            return None
+        est = rank(estimate(sp, cs, ts) for sp in spells)[0]
+        source = "hand"
+    return {"caster": str(cm.get("name", "")), "target": ts.name, "target_hp": ts.hp, "source": source,
+            "base": float(base or 0), **est.to_dict()}
+
+
 def kill_table(roster: dict, target_side: str = "enemies", target_index: int = 0) -> dict:
     """{target, rows: [{caster, ...Estimate}]} for every local caster with readable spells vs the chosen target."""
     targets = [m for m in roster.get(target_side) or [] if not m.get("dead")]

@@ -12,24 +12,72 @@ from shapely.geometry import MultiPoint, Point, Polygon
 from shapely.ops import unary_union
 from src.erebus_core.utils import get_wiz_install
 
-# katsuba + kinif + wiztype are best-effort: if any is missing we degrade to
-# bounding-box entity collision rather than breaking collision TP entirely.
+# katsuba + wiztype are best-effort: if either is missing we degrade to bounding-box entity collision rather than
+# breaking collision TP entirely. NIF geometry comes from the native `kinif` wheel when installed, else from the
+# pure-Python port (src.erebus_core.file_readers.nif): v1.1.0 required kinif, which is a Rust extension never built in
+# this tree, so the precise resolver was always off ("katsuba/kinif/wiztype not available"), in source and in the exe.
 try:
-    import kinif
+    from kinif import geometry_vertices as _nif_vertices
+    NIF_BACKEND = "kinif"
+except Exception:  # pragma: no cover - depends on the optional native wheel
+    from src.erebus_core.file_readers.nif import geometry_vertices as _nif_vertices
+    NIF_BACKEND = "python"
+
+try:
     import wiztype
     from katsuba.op import (
         STATEFUL_FLAGS,
-        LazyList,
-        LazyObject,
         Serializer,
         SerializerOptions,
         TypeList,
     )
     from katsuba.wad import Archive
 
+    try:                                   # katsuba 0.4-0.6: lazy wrappers
+        from katsuba.op import LazyList, LazyObject
+    except ImportError:                    # katsuba >= 0.7 (the pinned >=0.4 resolves to 0.7.3): Object is a dict,
+        from katsuba.op import Object as LazyObject     # containers are plain lists. v1.1.0 imported LazyList
+        LazyList = list                                  # unconditionally: ImportError -> resolver always off.
+
     _PRECISE_AVAILABLE = True
-except Exception:  # pragma: no cover - import-time capability probe
+    _PRECISE_ERROR = ""
+except Exception as _e:  # pragma: no cover - import-time capability probe
     _PRECISE_AVAILABLE = False
+    _PRECISE_ERROR = f"{type(_e).__name__}: {_e}"
+
+
+class _Vec3(tuple):
+    """(x, y, z) with attribute access, from a katsuba Vector3D: an object with .x/.y/.z (katsuba <= 0.6) or a dict
+    with 'x'/'y'/'z' keys (katsuba >= 0.7)."""
+    x = property(lambda s: s[0])
+    y = property(lambda s: s[1])
+    z = property(lambda s: s[2])
+
+
+def _vec3(v) -> _Vec3:
+    if isinstance(v, dict):
+        return _Vec3((float(v.get("x", 0.0)), float(v.get("y", 0.0)), float(v.get("z", 0.0))))
+    return _Vec3((float(v.x), float(v.y), float(v.z)))
+
+
+def _deserialize(archive, path: str, serializer):
+    """`archive.deserialize` that leaves the serializer as it found it. katsuba >= 0.7 adapts the serializer to a file's
+    `BINd` header (flags |= STATEFUL) and keeps the change: after TemplateManifest.xml every gamedata.bin read with the
+    same serializer failed with "root object must not be null" (no static objects, no zone names)."""
+    flags = getattr(serializer, "flags", None)
+    try:
+        return archive.deserialize(path, serializer)
+    finally:
+        if flags is not None:
+            try:
+                serializer.flags = flags
+            except Exception:
+                pass
+
+
+def capability() -> dict:
+    """Which precise-collision pieces this build can import (logged by `--smoke-test`, checked by the tests)."""
+    return {"precise": _PRECISE_AVAILABLE, "nif": NIF_BACKEND, "error": _PRECISE_ERROR}
 
 # WADs to search for a model whose asset path has no |Source| prefix.
 _FALLBACK_WADS = [
@@ -431,7 +479,7 @@ class _Resolver:
     def _do_initialize(self) -> bool:
         try:
             if not _PRECISE_AVAILABLE:
-                raise RuntimeError("katsuba/kinif/wiztype not available")
+                raise RuntimeError(f"katsuba/wiztype not importable: {_PRECISE_ERROR}")
             install = Path(get_wiz_install())
             self._gamedata = install / "Data" / "GameData"
             revision = (install / "Bin" / "revision.dat").read_text().strip()
@@ -445,7 +493,7 @@ class _Resolver:
             self._load_footprint_cache()
 
             logger.info(
-                f"[entity_collision] precise resolver ready (revision {revision}, "
+                f"[entity_collision] precise resolver ready (NIF reader: {NIF_BACKEND}, revision {revision}, "
                 f"{len(self._template_paths)} templates, "
                 f"{len(self._hull_cache)} cached hulls)"
             )
@@ -572,7 +620,7 @@ class _Resolver:
         except StopIteration:
             return False
         try:
-            return self._root.deserialize(path, self._serializer) is not None
+            return _deserialize(self._root, path, self._serializer) is not None
         except Exception:
             return False
 
@@ -663,7 +711,7 @@ class _Resolver:
             path = self._template_paths.get(name)
             if path:
                 try:
-                    template = self._root.deserialize(path, self._serializer)
+                    template = _deserialize(self._root, path, self._serializer)
                     asset = _extract_nif_asset(template)
                     collidable = _has_solid_collision(template)
                 except Exception:
@@ -704,7 +752,7 @@ class _Resolver:
             data = self._read_nif(asset, zone_name)
             if data:
                 try:
-                    verts = kinif.geometry_vertices(data)
+                    verts = _nif_vertices(data)
                 except Exception:
                     verts = None
                 if verts:
@@ -723,7 +771,7 @@ class _Resolver:
             path = self._template_paths.get(name)
             if path:
                 try:
-                    template = self._root.deserialize(path, self._serializer)
+                    template = _deserialize(self._root, path, self._serializer)
                     fn = _solid_collision_filename(template)
                 except Exception:
                     fn = None
@@ -838,8 +886,8 @@ class _Resolver:
             return
         id2name: dict[int, str] = {}
         try:
-            manifest = self._root.deserialize(
-                "TemplateManifest.xml", self._world_serializer
+            manifest = _deserialize(
+                self._root, "TemplateManifest.xml", self._world_serializer
             )
             for entry in manifest["m_serializedTemplates"]:
                 if entry is None:
@@ -883,14 +931,14 @@ class _Resolver:
                     self._zone_static_cache[zone_name] = placed
                     return placed
 
-                zone_data = archive.deserialize("gamedata.bin", self._world_serializer)
+                zone_data = _deserialize(archive, "gamedata.bin", self._world_serializer)
                 for inst in zone_data["m_objectList"]:
                     if inst is None:  # a CoreObjectInfo subtype not in the TypeList
                         continue
                     try:
                         tid = inst["m_templateID.m_full"]
-                        loc = inst["m_location"]
-                        ori = inst["m_orientation"]
+                        loc = _vec3(inst["m_location"])
+                        ori = _vec3(inst["m_orientation"])
                         obj_scale = inst["m_fScale"] or 1.0
                     except Exception:
                         continue
@@ -1018,7 +1066,7 @@ class _Resolver:
             archive = self._open_wad(path.replace("/", "-") + ".wad")
             if archive is None:
                 return None
-            zone_data = archive.deserialize("gamedata.bin", self._world_serializer)
+            zone_data = _deserialize(archive, "gamedata.bin", self._world_serializer)
             token = zone_data["m_zoneDisplayName"]
             if isinstance(token, (bytes, bytearray)):
                 token = token.decode("latin-1", "replace")

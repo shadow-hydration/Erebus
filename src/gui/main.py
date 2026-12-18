@@ -787,6 +787,8 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     _hooking_handles = launcher.get('hooking_handles', set())
     _last_hooked_data = launcher.get('last_hooked_data', {})
     account_list = launcher.get('account_list')
+    from src.ui.controller import UI_EVENTS
+    _ui_events = frozenset(GUICommandType[n] for n in UI_EVENTS) - {GUICommandType.UpdateHookedClients}
 
     def poll_queue():
         try:
@@ -979,10 +981,7 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
                     case GUICommandType.SelfTestResult:
                         scripts_exports['on_selftest'](com.data)
 
-                    case (GUICommandType.ClientStatus | GUICommandType.FreecamSpeed | GUICommandType.CurrentPosReply
-                          | GUICommandType.TeleportResult | GUICommandType.ZonePOIs | GUICommandType.TravelStatus
-                          | GUICommandType.QuestProgress | GUICommandType.Worlds | GUICommandType.OrbitStatus
-                          | GUICommandType.DuelRoster):
+                    case ev if ev in _ui_events:     # every type QueueController.on_backend handles (single list)
                         if ui_ctl is not None:
                             ui_ctl.on_backend(com)
 

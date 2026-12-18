@@ -4456,6 +4456,13 @@ if __name__ == "__main__":
         backtrace=True,
     )
 
+    if _smoke_seconds is not None:             # bundle self-check: the precise collision stack must be importable
+        try:
+            from src.entity_collision import capability as _collision_capability
+            logger.info(f"[smoke] entity_collision {_collision_capability()}")
+        except Exception as _e:
+            logger.warning(f"[smoke] entity_collision probe failed: {type(_e).__name__}: {_e}")
+
     # Set up GUI queues before starting anything
     gui_send_queue = queue.Queue()
     recv_queue = queue.Queue()

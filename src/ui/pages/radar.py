@@ -18,7 +18,7 @@ from src import radar as R
 from src.i18n import t
 from src.ui import theme
 from src.ui.pages.base import Page
-from src.ui.widgets.common import button, card
+from src.ui.widgets.common import FlowLayout, button, card
 
 PAINT_MS = 50                 # 20 FPS
 POLL_MS = 250                 # snapshot request rate
@@ -44,7 +44,7 @@ class RadarCanvas(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(320, 320)
+        self.setMinimumSize(280, 280)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMouseTracking(True)
         self.zoom = R.DEFAULT_ZOOM
@@ -282,11 +282,13 @@ class RadarPage(Page):
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         fl.addWidget(self.table, 1)
-        acts = QHBoxLayout(); acts.setSpacing(8)
+        acts_w = QWidget(); acts_w.setObjectName("Bare")
+        acts = FlowLayout(acts_w, hspacing=8, vspacing=8)              # wraps instead of squeezing the labels
+        acts.setContentsMargins(0, 0, 0, 0)
         self.tp_btn = button(t("radar.tp"), "teleport", primary=True)
         self.cam_btn = button(t("radar.freecam"), "camera")
-        acts.addWidget(self.tp_btn); acts.addWidget(self.cam_btn); acts.addStretch(1)
-        fl.addLayout(acts)
+        acts.addWidget(self.tp_btn); acts.addWidget(self.cam_btn)
+        fl.addWidget(acts_w)
         opts = QHBoxLayout(); opts.setSpacing(10)
         self.rotate = QCheckBox(str(t("radar.rotate")))
         self.zoom_label = QLabel(); self.zoom_label.setObjectName("PageSub")
@@ -295,7 +297,8 @@ class RadarPage(Page):
         self.status = QLabel(); self.status.setObjectName("PageSub"); self.status.setWordWrap(True)
         fl.addWidget(self.status)
         side.addWidget(fc, 1)
-        holder = QWidget(); holder.setLayout(side); holder.setMinimumWidth(330); holder.setMaximumWidth(460)
+        holder = QWidget(); holder.setLayout(side); holder.setMinimumWidth(300); holder.setMaximumWidth(460)
+        self.scanner_panel = holder
         body.addWidget(holder, 2)
         self.root.addLayout(body, 1)
 
@@ -478,6 +481,9 @@ class RadarPage(Page):
         self.status.setText(str(t(key, name=d.get("name", ""))))
         self.status.setProperty("sticky", True)
         self._sticky.start()
+
+    def layout_keys(self) -> dict:
+        return {"canvas": self.canvas, "entity_scanner": self.table, "teleport": self.tp_btn}
 
     def exports(self) -> dict:
         return {"canvas": self.canvas, "table": self.table}

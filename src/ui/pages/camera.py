@@ -5,14 +5,17 @@ through UpdateWindow, the entity popup reads/writes them."""
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSlider, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QSlider, QVBoxLayout,
+                             QWidget)
 
 from src import combat_orbit as orb
 
 from src.ui.controller import Controller
 from src.ui.pages.base import Page
-from src.ui.widgets.common import advanced_header, button, card, icon_button, icon_label
+from src.ui.widgets.common import ResponsiveColumns, advanced_header, button, card, icon_button, icon_label
 from src.i18n import t
+
+MIN_COL = 280            # narrowest column: 3 columns need ~870 px, 2 columns ~574 px, below that one column
 
 
 class CameraPage(Page):
@@ -35,10 +38,8 @@ class CameraPage(Page):
             ("min", tl('dist_min'), "CamMinInput", "locate", "150"),
             ("max", tl('dist_max'), "CamMaxInput", "monitor", "450"),
         ]
-        body = QHBoxLayout(); body.setSpacing(14)
-
         left, ll = card(t("ui.camera"))
-        left.setFixedWidth(360)
+        left.setMinimumWidth(MIN_COL)
         self.inputs: dict[str, QLineEdit] = {}
         self.reset_btns: dict[str, QWidget] = {}
         for key, ph, tag, ico, default in fields:
@@ -63,10 +64,10 @@ class CameraPage(Page):
         self.set_btn.clicked.connect(self.update_camera)
         ctl.bind(self.set_btn, tl('set_camera_position'), self.update_camera)
         ll.addWidget(self.set_btn)
-        body.addWidget(left)
+        ll.addStretch(1)
 
         right, rl = card(t("ui.utilities"))
-        right.setFixedWidth(280)
+        right.setMinimumWidth(MIN_COL)
         self.populate_btn = button(tl('populate_camera'), "download")
         self.copy_btn = button(tl('copy_camera_position'), "copy")
         self.collision_btn = button(tl('toggle_camera_collision'), "combat")
@@ -77,27 +78,30 @@ class CameraPage(Page):
             ctl.bind(b, label, cb)
             rl.addWidget(b)
         rl.addStretch(1)
-        body.addWidget(right)
 
         # ---- Combat Orbit Cam (arena view) ----
         oc, ol = card(t("orbit.title"))
-        oc.setFixedWidth(320)
+        oc.setMinimumWidth(MIN_COL)
+        self.orbit_card = oc
         self.orbit_btn = button(t("orbit.toggle"), "view", primary=True)
         self.orbit_btn.setCheckable(True)
         self.orbit_btn.clicked.connect(lambda _=False: ctl.toggle_orbit())
         ol.addWidget(self.orbit_btn)
         # cinematic presets (1 click) + Auto-Orbit
-        from PyQt6.QtWidgets import QButtonGroup, QGridLayout, QPushButton
-        grid = QGridLayout(); grid.setSpacing(6)
+        from PyQt6.QtWidgets import QButtonGroup, QPushButton
+        from src.ui.widgets.common import FlowLayout
+        presets = QWidget(); presets.setObjectName("Bare")
+        grid = FlowLayout(presets, hspacing=6, vspacing=6)            # wraps instead of cutting "Arena ..." in half
+        grid.setContentsMargins(0, 0, 0, 0)
         self.preset_group = QButtonGroup(self); self.preset_group.setExclusive(True)
         self.preset_btns: dict[str, QPushButton] = {}
-        for i, key in enumerate(("arena", "topdown", "lowhero", "free")):
+        for key in ("arena", "topdown", "lowhero", "free"):
             b = QPushButton(str(t(f"orbit.preset.{key}"))); b.setCheckable(True)
             b.setToolTip(str(t(f"orbit.preset.{key}_tip")))
             b.clicked.connect(lambda _=False, k=key: self.apply_preset(k))
             self.preset_group.addButton(b); self.preset_btns[key] = b
-            grid.addWidget(b, i // 2, i % 2)
-        ol.addLayout(grid)
+            grid.addWidget(b)
+        ol.addWidget(presets)
         self.auto_orbit_btn = button(t("orbit.auto_orbit"), "rotate")
         self.auto_orbit_btn.setCheckable(True)
         self.auto_orbit_btn.setToolTip(str(t("orbit.auto_orbit_tip")))
@@ -122,17 +126,24 @@ class CameraPage(Page):
         ol.addWidget(self.orbit_auto); ol.addWidget(self.orbit_off)
         hl_ = QLabel(t("orbit.hint")); hl_.setObjectName("Muted"); hl_.setWordWrap(True)
         ol.addWidget(hl_); ol.addStretch(1)
-        body.addWidget(oc)
         if hasattr(ctl, "orbit_changed"):
             ctl.orbit_changed.connect(self.on_orbit_status)
-        body.addStretch(1)
 
-        area = QScrollArea(); area.setWidgetResizable(True)
+        # 3 columns when they fit, else 2 (Orbit packed under Utilities), else 1: never clipped, no horizontal scroll
+        self.columns = ResponsiveColumns([left, right, oc], min_col=MIN_COL)
+        self.camera_card, self.utilities_card = left, right
+        area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         holder = QWidget(); holder.setObjectName("Bare")
         hl = QVBoxLayout(holder); hl.setContentsMargins(0, 0, 8, 0)
-        hl.addLayout(body); hl.addStretch(1)
+        hl.addWidget(self.columns); hl.addStretch(1)
         area.setWidget(holder)
         self.root.addWidget(area, 1)
+
+    def layout_keys(self) -> dict:
+        return {"camera": self.camera_card, "utilities": self.utilities_card, "combat_orbit_cam": self.orbit_card,
+                "orbit_presets": self.preset_btns["free"], "auto_orbit": self.auto_orbit_btn,
+                "auto_rotate": self.orbit_auto}
 
     def apply_preset(self, key: str):
         """Send the preset and move the sliders to its values (silently: the backend glides there itself)."""

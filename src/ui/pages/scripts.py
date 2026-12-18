@@ -7,13 +7,13 @@ from html import escape
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
-                             QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout)
+                             QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from src.ui import theme
 from src.ui.controller import ClientInfo, Controller
 from src.ui.icons import icon
 from src.ui.pages.base import Page
-from src.ui.widgets.common import button
+from src.ui.widgets.common import FlowLayout, button
 from src import i18n
 from src.i18n import t
 
@@ -49,7 +49,7 @@ class ScriptsPage(Page):
         top = QFrame(); top.setObjectName("Card")
         tl_ = QHBoxLayout(top); tl_.setContentsMargins(14, 10, 14, 10); tl_.setSpacing(10)
         self.hook_icon = QLabel(); self.hook_icon.setFixedWidth(20)
-        self.hook_lbl = QLabel(); self.hook_lbl.setObjectName("Muted")
+        self.hook_lbl = QLabel(); self.hook_lbl.setObjectName("Muted"); self.hook_lbl.setWordWrap(True)
         tl_.addWidget(self.hook_icon); tl_.addWidget(self.hook_lbl, 1)
         self.test_btn = button(t("ui.hook_test"), "hook")
         self.test_btn.setToolTip(t("scripts.probe_tip"))
@@ -81,7 +81,8 @@ class ScriptsPage(Page):
         self.root.addWidget(self.preview)
 
         # ---- actions ----
-        row = QHBoxLayout(); row.setSpacing(8)
+        self.actions_box = QWidget(); self.actions_box.setObjectName("Bare")   # wraps: one row forced ~984 px (v1.1.0)
+        row = FlowLayout(self.actions_box, hspacing=8, vspacing=8); row.setContentsMargins(0, 0, 0, 0)
         self.run_btn = button(t("ui.run"), "play", primary=True)
         self.pause_btn = button(t("ui.pause"), "pause")
         self.stop_btn = button(t("ui.stop"), "stop")
@@ -93,11 +94,10 @@ class ScriptsPage(Page):
         self.reload_btn.setToolTip(t("scripts.reload_tip"))
         for b in (self.run_btn, self.pause_btn, self.stop_btn, self.import_btn, self.reload_btn):
             row.addWidget(b)
-        row.addStretch(1)
         self.show_bad = QCheckBox(t("ui.show_unrecognized_invalid"))
         self.show_bad.setChecked(ctl.show_invalid())
         row.addWidget(self.show_bad)
-        self.root.addLayout(row)
+        self.root.addWidget(self.actions_box)
 
         self.status = QLabel(t("ui.bot_idle")); self.status.setObjectName("Mono")
         self.root.addWidget(self.status)

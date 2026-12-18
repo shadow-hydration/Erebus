@@ -6,6 +6,7 @@ backend fills them through UpdateWindow and the entity popup writes `EntityTPGID
 legacy ones, so hotkey ids (slug of the label) are unchanged."""
 from __future__ import annotations
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit, QScrollArea, QVBoxLayout, QWidget)
 
 from src.ui import theme
@@ -97,18 +98,19 @@ class DevUtilsPage(Page):
         self.re_studio_btn.clicked.connect(lambda _=False: ctl.navigate.emit("restudio"))
         self.re_layout.addWidget(self.re_studio_btn)
 
-        left = QVBoxLayout(); left.setSpacing(14)
-        left.addWidget(tp); left.addWidget(nav); left.addStretch(1)
-        right = QVBoxLayout(); right.setSpacing(14)
-        right.addWidget(misc); right.addWidget(mass); right.addWidget(diag); right.addStretch(1)
-        cols = QHBoxLayout(); cols.setSpacing(14)
-        cols.addLayout(left, 1); cols.addLayout(right, 1)
+        from src.ui.widgets.common import ResponsiveColumns
+        cols = ResponsiveColumns([tp, nav, misc, mass, diag], min_col=320, max_cols=2)   # 2 columns, 1 when narrow
 
         holder = QWidget(); holder.setObjectName("Bare")
         hl = QVBoxLayout(holder); hl.setContentsMargins(0, 0, 8, 0); hl.setSpacing(14)
-        hl.addWidget(self.health_card); hl.addLayout(cols); hl.addWidget(self.re_card); hl.addStretch(1)
+        hl.addWidget(self.health_card); hl.addWidget(cols); hl.addWidget(self.re_card); hl.addStretch(1)
         area = QScrollArea(); area.setWidgetResizable(True); area.setWidget(holder)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.root.addWidget(area, 1)
+
+    def layout_keys(self) -> dict:
+        return {"engine_health": self.engine_health, "check_now": self.engine_health.check_btn,
+                "copy_report": self.engine_health.copy_btn}
 
     # ---- builders ----
     @staticmethod

@@ -25,6 +25,27 @@ DEFAULT_PROFILES = {
 }
 
 
+HOOK_WAIT_ERRORS = ("HookNotActive", "HookNotReady")
+READY_ATTEMPTS, READY_DELAY_S = 5, 0.8          # ~4 s: covers the 1.5 s gap seen before _auto_hook_client finishes
+
+
+def hook_not_ready(e: BaseException) -> bool:
+    """A read raced the hook installation (client still hooking): wait / retry, not an error to log."""
+    return type(e).__name__ in HOOK_WAIT_ERRORS
+
+
+async def when_hooked(read, attempts: int = READY_ATTEMPTS, delay: float = READY_DELAY_S):
+    """Run `read()` once the client's hooks are installed: HookNotActive / HookNotReady -> short sleep and retry.
+    Re-raises the last hook error when the hooks never came up (the caller answers `not_ready`, silently)."""
+    for i in range(attempts):
+        try:
+            return await read()
+        except Exception as e:
+            if not hook_not_ready(e) or i == attempts - 1:
+                raise
+            await asyncio.sleep(delay)
+
+
 def script_to_dict(i: ScriptInfo) -> dict[str, Any]:
     return {"path": str(i.path), "name": i.name, "kind": i.kind, "origin": i.origin, "valid": i.valid,
             "status": i.status, "error": i.error, "error_line": i.error_line, "mtime": i.mtime,
@@ -237,7 +258,7 @@ class ShellServices:
             self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "no_client", "zone": "", "pois": []})
             return
         try:
-            zone = await c.zone_name() or ""
+            zone = await when_hooked(c.zone_name) or ""
             pos = None
             try:
                 p = await c.body.position()
@@ -256,6 +277,10 @@ class ShellServices:
             self._to_gui(GUICommandType.ZonePOIs, {"ok": True, "zone": zone, "live": live_ok, "pos": pos,
                                                    "pois": [p.to_dict() for p in pois]})
         except Exception as e:
+            if hook_not_ready(e):                    # still hooking: the page retries on the next zone / status tick
+                logger.debug(f"zone POIs deferred: {type(e).__name__}: {e}")
+                self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "not_ready", "zone": "", "pois": []})
+                return
             self._log("error", f"zone POI read failed: {type(e).__name__}: {e}")
             self._to_gui(GUICommandType.ZonePOIs, {"ok": False, "code": "error", "zone": "", "pois": []})
 
@@ -312,17 +337,35 @@ class ShellServices:
                 continue
         return out
 
+    @staticmethod
+    async def _body_yaw(c) -> float:
+        """Heading of a client's body. `orientation()` resolves the IT layout (fields shifted after the position, the
+        same read the status bar uses); the fixed-offset `yaw()` is only a fallback. Non-finite values become 0."""
+        import math
+        yaw = None
+        try:
+            yaw = float((await c.body.orientation()).yaw)
+        except Exception:
+            try:
+                yaw = float(await c.body.yaw())
+            except Exception:
+                yaw = None
+        return yaw if yaw is not None and math.isfinite(yaw) else 0.0
+
     async def radar_snapshot(self, ctx: dict | None = None):
         from src import radar as R
         ctx = ctx or {}
-        c = self._get_target()
+        try:
+            c = self._get_target()
+        except Exception:
+            c = None
         if c is None:
             self._to_gui(GUICommandType.RadarSnapshot, {"ok": False, "code": "no_client"})
             return
         try:
             zone = await c.zone_name() or ""
             p = await c.body.position()
-            yaw = float(await c.body.yaw())
+            yaw = await self._body_yaw(c)
             title = str(getattr(c, "title", "") or "")
             player = R.RadarEntity("player", title or "player", R.PLAYER, float(p.x), float(p.y), float(p.z), yaw, zone)
             allies = []
@@ -335,7 +378,7 @@ class ShellServices:
                     op = await other.body.position()
                     allies.append(R.RadarEntity(f"client:{getattr(other, 'process_id', id(other))}",
                                                 str(getattr(other, "title", "") or "client"), R.ALLY, float(op.x),
-                                                float(op.y), float(op.z), float(await other.body.yaw()), zone))
+                                                float(op.y), float(op.z), await self._body_yaw(other), zone))
                 except Exception:
                     continue
             quest = None
@@ -432,19 +475,45 @@ class ShellServices:
             reply("error")
 
     # -- engine health dashboard -----------------------------------------------------------------
+    HEALTH_BUDGET_S = 20.0          # whole Engine Health check; the dashboard watchdog (UI) gives up a bit later
+    HEALTH_ROWS_S = 15.0            # offset / AOB rows
+    HEALTH_WORLDS_S = 6.0           # OrderedWorlds read
+
     async def engine_health(self, ctx: dict | None = None):
+        """Always answers exactly once: a result, or a timeout / error reply carrying the partial rows, so the
+        dashboard can never stay on "Checking..." (v1.1.0 bug) and the diagnostic report is always copyable."""
         from src import engine_health as EH
-        c = self._get_target()
+        try:
+            c = self._get_target()
+        except Exception:
+            c = None
         if c is None:
             tiles = EH.aggregate(profile=None, hooks=None, hook_errors=None, rows=None, worlds=None)
             self._to_gui(GUICommandType.EngineHealth, {"ok": False, "code": "no_client", "tiles": tiles,
                                                        "overall": EH.overall(tiles), "report": EH.report_text(tiles, None)})
             return
-        profile = hooks = errors = rows = worlds = None
-        worlds_err = ""
+        label = f"({getattr(c, 'title', '')} pid {getattr(c, 'process_id', '?')})"
+        partial: list = []
         try:
+            reply = await asyncio.wait_for(self._engine_health(c, partial, label), self.HEALTH_BUDGET_S)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            code = "timeout" if isinstance(e, TimeoutError) else "error"
+            err = f"{type(e).__name__}: {e}"[:200] if code == "error" else f"no result within {self.HEALTH_BUDGET_S:g} s"
+            self._log("warn", f"engine health {code}: {err}")
+            rows = list(partial) or None
+            tiles = EH.aggregate(profile=None, hooks=None, hook_errors=None, rows=rows, worlds=None)
+            reply = {"ok": False, "code": code, "error": err, "tiles": tiles, "overall": EH.overall(tiles),
+                     "report": EH.report_text(tiles, rows, label) + f"\n\n{code}: {err}"}
+        self._to_gui(GUICommandType.EngineHealth, reply)
+
+    async def _engine_health(self, c, partial: list, label: str) -> dict:
+        from src import engine_health as EH
+        profile = hooks = errors = None
+        try:                                     # exe hash + profile file: blocking I/O, off the event loop
             from src.erebus_core import discovery
-            prof = discovery.profile_for_process(getattr(c.hook_handler, "process", None))
+            prof = await asyncio.to_thread(discovery.profile_for_process, getattr(c.hook_handler, "process", None))
             profile = prof.summary() if prof is not None else None
         except Exception as e:
             self._log("warn", f"engine health: build profile: {type(e).__name__}: {e}")
@@ -454,22 +523,27 @@ class ShellServices:
             hooks, errors = hm.status(), dict(getattr(c.hook_handler, "hook_errors", {}) or {})
         except Exception as e:
             errors = {"HookManager": f"{type(e).__name__}"}
-        try:
+
+        async def _rows():
             from src.re_studio import readers
-            rows = await asyncio.wait_for(readers.health_check(c, False), 25)
-        except Exception as e:
-            self._log("warn", f"engine health: offset check: {type(e).__name__}: {e}")
-            rows = []
-        try:
+            try:
+                return await asyncio.wait_for(readers.health_check(c, False, on_rows=lambda r: partial.__setitem__(
+                    slice(None), list(r))), self.HEALTH_ROWS_S)
+            except Exception as e:
+                self._log("warn", f"engine health: offset check: {type(e).__name__}: {e}")
+                return list(partial)
+
+        async def _worlds():
             from src import worlds as W
-            worlds = len(await asyncio.wait_for(W.read_live_worlds(c), 8) or [])
-        except Exception as e:
-            worlds_err = f"{type(e).__name__}: {e}"[:120]
+            try:
+                return len(await asyncio.wait_for(W.read_live_worlds(c), self.HEALTH_WORLDS_S) or []), ""
+            except Exception as e:
+                return None, f"{type(e).__name__}: {e}"[:120]
+
+        rows, (worlds, worlds_err) = await asyncio.gather(_rows(), _worlds())   # concurrent: worst case = slowest one
         tiles = EH.aggregate(profile=profile, hooks=hooks, hook_errors=errors, rows=rows, worlds=worlds,
                              worlds_error=worlds_err)
-        label = f"({getattr(c, 'title', '')} pid {getattr(c, 'process_id', '?')})"
-        self._to_gui(GUICommandType.EngineHealth, {"ok": True, "tiles": tiles, "overall": EH.overall(tiles),
-                                                   "report": EH.report_text(tiles, rows, label)})
+        return {"ok": True, "tiles": tiles, "overall": EH.overall(tiles), "report": EH.report_text(tiles, rows, label)}
 
     # -- storyline progress: raw quest identifiers only; counting happens in the GUI (src.quest_progress) ------
     async def quest_progress(self, ctx: dict | None = None):
@@ -478,8 +552,8 @@ class ShellServices:
             self._to_gui(GUICommandType.QuestProgress, {"ok": False, "code": "no_client", "zone": "", "tracked": None, "active": []})
             return
         try:
-            zone = await c.zone_name() or ""
-            qid = await c.quest_id()
+            zone = await when_hooked(c.zone_name) or ""
+            qid = await when_hooked(c.quest_id)
             if getattr(self, "_qp_last", None) == (id(c), zone, qid) and getattr(self, "_qp_cache", None):
                 self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
                 return
@@ -493,6 +567,10 @@ class ShellServices:
             self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active}
             self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
         except Exception as e:
+            if hook_not_ready(e):                    # still hooking: the badge polls again in 5 s
+                logger.debug(f"quest progress deferred: {type(e).__name__}: {e}")
+                self._to_gui(GUICommandType.QuestProgress, {"ok": False, "code": "not_ready", "zone": "", "tracked": None, "active": []})
+                return
             self._log("error", f"quest progress read failed: {type(e).__name__}: {e}")
             self._to_gui(GUICommandType.QuestProgress, {"ok": False, "code": "error", "zone": "", "tracked": None, "active": []})
 

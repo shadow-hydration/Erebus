@@ -9,7 +9,7 @@ from src.ui.controller import ClientInfo, Controller
 from src.ui.icons import icon
 from src.ui.pages.base import Page
 from src.ui.widgets.client_card import ClientCard
-from src.ui.widgets.common import Segmented, button, hairline
+from src.ui.widgets.common import FlowLayout, Segmented, button, hairline
 from src.i18n import t
 
 def _modes():
@@ -50,12 +50,16 @@ class LauncherPage(Page):
         top.addWidget(self.title_label)
         self.hooked_badge = QLabel(t("sidebar.hooked", n=0)); self.hooked_badge.setObjectName("StatusBadge")
         top.addWidget(self.hooked_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        top.addStretch(1)
         self.refresh_btn = button(t("ui.refresh"), "retry")
         self.hook_all_btn = button(t("ui.hook_all"), "hook", primary=True)
         self.unhook_all_btn = button(t("ui.unhook_all"), "eject")
+        # actions wrap (right-aligned) instead of forcing the page wider: 932 px in Italian at v1.1.0
+        self.actions = QWidget(); self.actions.setObjectName("Bare")
+        self.actions.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        flow = FlowLayout(self.actions, hspacing=10, vspacing=8, align_right=True); flow.setContentsMargins(0, 0, 0, 0)
         for b in (self.refresh_btn, self.hook_all_btn, self.unhook_all_btn):
-            top.addWidget(b)
+            flow.addWidget(b)
+        top.addWidget(self.actions, 1)
         self.refresh_btn.clicked.connect(lambda _=False: self.refresh())
         self.hook_all_btn.clicked.connect(lambda _=False: self.hook_all())
         self.unhook_all_btn.clicked.connect(lambda _=False: self.unhook_all())
@@ -70,7 +74,7 @@ class LauncherPage(Page):
         ico = QLabel(); ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ico.setPixmap(icon("monitor", theme.TEXT_FAINT, 22).pixmap(QSize(22, 22)))
         msg = QLabel(t("ui.no_wizard101_windows_found")); msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sub = QLabel(t("ui.start_the_game_or_launch_a_saved_account_bel")); sub.setObjectName("Hint")
+        sub = QLabel(t("ui.start_the_game_or_launch_a_saved_account_bel")); sub.setObjectName("Hint"); sub.setWordWrap(True)
         sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scan_btn = button(t("ui.scan_again"), "retry")
         self.scan_btn.clicked.connect(lambda _=False: self.refresh())

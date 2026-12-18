@@ -4,12 +4,12 @@ from __future__ import annotations
 import os
 
 from PyQt6.QtCore import QSize
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QTextEdit
+from PyQt6.QtWidgets import QFileDialog, QMenu, QTextEdit, QWidget
 
 from src.ui.controller import Controller
 from src.ui.icons import icon
 from src.ui.pages.base import Page
-from src.ui.widgets.common import advanced_header, button
+from src.ui.widgets.common import FlowLayout, advanced_header, button
 from src.i18n import t
 
 CATEGORY = "flythrough"
@@ -28,16 +28,15 @@ class FlythroughPage(Page):
             widget_tags['flythrough_creator'] = self.editor
         self.root.addWidget(self.editor, 1)
 
-        row = QHBoxLayout(); row.setSpacing(8)
+        self.row_box = QWidget(); self.row_box.setObjectName("Bare")      # wraps: one row forced 1072 px (v1.1.0)
+        row = FlowLayout(self.row_box, hspacing=8, vspacing=8); row.setContentsMargins(0, 0, 0, 0)
         self.recent_btn = button(tl('recent_imports'), "recent")
         self.import_btn = button(tl('import_flythrough'), "import")
         self.export_btn = button(tl('export_flythrough'), "export")
         self.toggle_btn = button(tl('execute_flythrough'), "play", primary=True)
-        row.addStretch(1)
         for b in (self.recent_btn, self.import_btn, self.export_btn, self.toggle_btn):
             row.addWidget(b)
-        row.addStretch(1)
-        self.root.addLayout(row)
+        self.root.addWidget(self.row_box)
 
         self.recent_btn.clicked.connect(self.show_recent)
         self.import_btn.clicked.connect(self.import_file)

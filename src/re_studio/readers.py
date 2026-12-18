@@ -465,6 +465,35 @@ async def combat_ui_chain_rows(client, max_children: int = 24) -> list[dict]:
     return rows
 
 
+AOB_SOURCES = {"US AOB": "US AOB", "IT AOB": "IT AOB", "AOB": "AOB", "profile": "build profile (offline AOB)"}
+
+
+def classify_offset(name: str, cached, source: str | None, fallbacks=(), rtti_layout=None) -> tuple[str, str, str]:
+    """(level, how, note) of one GameClient offset, shared by the `camera offset` and `build match` rows so the report
+    can no longer say OK and WARN about the same resolved offset.
+
+    v1.1.0 counted only live-scan sources as OK: on the IT client the offsets come from the build profile (the same AOBs
+    run offline on this exact exe), so every `build match` row said "AOB missing: static US fallback" while the
+    `camera offset` rows of the very same offsets said OK (AOB)."""
+    if cached is None:
+        return "WARN", "unresolved", "offset not resolved yet"
+    if rtti_layout and name in rtti_layout:
+        return "OK", "RTTI scan", ""
+    if source in AOB_SOURCES:
+        return "OK", AOB_SOURCES[source], ""
+    if source == "fallback" or name in set(fallbacks or ()):
+        return "WARN", "static US fallback", "AOB missing and no RTTI layout: static US offset in use"
+    return "OK", "resolved", ""            # value cached by a path that does not tag its source (e.g. a direct read)
+
+
+def _rtti_layout(client) -> dict:
+    try:
+        from src.erebus_core.memory import resolve as R
+        return (R._layout_cache.get(R._pid(client.hook_handler)) or (0, None, ""))[1] or {}
+    except Exception:
+        return {}
+
+
 async def build_match_rows(client, base: int = 0) -> list[dict]:
     """Which AOB variant (US / IT) resolved every camera offset + the set_camera vtable slot, and how client.duel is
     reached (manager global, std::map entries, their RTTI). Read-only."""
@@ -472,16 +501,17 @@ async def build_match_rows(client, base: int = 0) -> list[dict]:
     from src.erebus_core.memory.memory_object import Primitive
     rows: list[dict] = []
     gc = client.game_client
+    lay = _rtti_layout(client)
     for nm, label in (("elastic_camera_controller", "ElasticCamController"), ("free_camera_controller", "FreeCamController"),
                       ("selected_camera_controller", "selected controller"), ("is_freecam", "is_freecam"),
                       ("root_client_object", "root client object")):
         off, err = await _try(getattr(gc, nm)() if nm != "is_freecam" else gc.is_freecam())
         cached = getattr(gc, "_offset_lookup_cache", {}).get(nm)
-        src = getattr(gc, "_offset_sources", {}).get(nm, "?")
-        ok = cached is not None and src in ("US AOB", "IT AOB", "AOB")
-        rows.append(_row(f"build match {label}", "OK" if ok else "WARN", 0,
-                         f"GameClient+0x{cached:X} via {src}" if cached is not None else "unresolved",
-                         err or ("" if ok else "AOB missing: static US fallback / RTTI layout in use"), base))
+        level, how, note = classify_offset(nm, cached, getattr(gc, "_offset_sources", {}).get(nm),
+                                           getattr(gc, "_offset_fallbacks", ()), lay)
+        rows.append(_row(f"build match {label}", level, 0,
+                         f"GameClient+0x{cached:X} via {how}" if cached is not None else "unresolved",
+                         err or note, base))
     vfn, err = await _try(gc.set_camera_vfn_offset())
     rows.append(_row("build match GameClient set_camera vtable slot", "OK" if vfn else "WARN", 0,
                      f"+0x{vfn:X} via {getattr(gc, '_offset_sources', {}).get('set_camera_vfn', '?')}" if vfn else "",
@@ -658,14 +688,16 @@ async def health_check(client, scan: bool = True, on_rows=None) -> list[dict]:
                              "freecam allowed" if ok else "freecam is blocked on this build (incompatible IT camera offset/hook)", base))
             for name, cok, detail in checks:
                 rows.append(_row(f"  camera: {name}", "OK" if cok else "FAIL", 0, detail, "", base))
-            gcache = getattr(client.game_client, "_offset_lookup_cache", {})
-            lay = (R._layout_cache.get(R._pid(client.hook_handler)) or (0, None, ""))[1] or {}
+            gc = client.game_client
+            gcache = getattr(gc, "_offset_lookup_cache", {})
+            lay = _rtti_layout(client)
             for nm, label in (("elastic_camera_controller", "ElasticCameraController"), ("free_camera_controller", "FreeCameraController"),
                               ("is_freecam", "is_freecam")):
                 off = gcache.get(nm)
-                src = "RTTI scan" if nm in lay else ("US fallback" if nm in getattr(client.game_client, "_offset_fallbacks", ()) else "AOB")
-                rows.append(_row(f"camera offset {label}", "OK" if off is not None else "WARN", 0,
-                                 f"GameClient+0x{off:X} ({src})" if off is not None else "not resolved yet",
+                level, how, _note = classify_offset(nm, off, getattr(gc, "_offset_sources", {}).get(nm),
+                                                    getattr(gc, "_offset_fallbacks", ()), lay)
+                rows.append(_row(f"camera offset {label}", level, 0,
+                                 f"GameClient+0x{off:X} ({how})" if off is not None else "not resolved yet",
                                  "differs from US 0x%X" % R.US_CAM[nm] if off is not None and off != R.US_CAM[nm] else "", base))
 
 

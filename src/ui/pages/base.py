@@ -19,11 +19,16 @@ class Page(QWidget):
             return
         self.root.setContentsMargins(28, 22, 28, 22)
         self.root.setSpacing(12)
+        t.setWordWrap(True)                # a long title / subtitle (Italian) must never set the page's minimum width
         self.root.addWidget(t)
         if subtitle:
-            s = QLabel(subtitle); s.setObjectName("PageSub")
+            s = QLabel(subtitle); s.setObjectName("PageSub"); s.setWordWrap(True)
             self.root.addWidget(s)
         self.root.addSpacing(6)
+
+    def layout_keys(self) -> dict:
+        """Panels that must stay visible / unclipped at compact window sizes (checked by `src.ui.layout_audit`)."""
+        return {}
 
 
 class PlaceholderPage(Page):

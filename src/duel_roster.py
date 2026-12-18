@@ -309,12 +309,104 @@ async def read_hand_spells(client, participant) -> list[dict]:
             continue
         tid = await _opt(sp, "template_id", 0, "card template")
         tpl = await _opt(sp, "spell_template", None, "card template obj")
-        rank = await _opt(sp, "rank", None, "spell rank")
-        pips = await _opt(rank, "spell_rank", 0, "pips") if rank is not None else 0
-        out.append({"name": await card_name(client, tpl, tid), "pips": int(pips or 0), "effects": effects})
+        pips, xpip = await spell_pips(sp, tpl)
+        out.append({"name": await card_name(client, tpl, tid), "pips": pips, "xpip": xpip, "effects": effects})
     return out
 
 
-async def duel_round(client) -> int:
+MAX_PIPS = 14                           # no card costs more (regular + school pips); anything above is a misread
+SCHOOL_PIP_READERS = ("balance_pips", "death_pips", "fire_pips", "ice_pips", "life_pips", "myth_pips", "storm_pips")
+
+
+async def _rank_pips(rank) -> tuple[int, bool] | None:
+    """(pip cost, is X-pip) from a SpellRank (regular + school-specific pips), None when unreadable / implausible."""
+    if rank is None:
+        return None
+    regular = await _opt(rank, "spell_rank", None, "pips")
+    if not isinstance(regular, int) or isinstance(regular, bool):
+        return None
+    total = regular
+    for reader in SCHOOL_PIP_READERS:
+        v = await _opt(rank, reader, 0, "school pips")
+        total += v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= MAX_PIPS else 0
+    xpip = bool(await _opt(rank, "is_xpip_spell", False, "x pip"))
+    if not 0 <= total <= MAX_PIPS:
+        return None
+    return total, xpip
+
+
+async def spell_pips(sp, tpl=None) -> tuple[int, bool]:
+    """Pip cost of a hand card. v1.1.0 read the deprecated `Spell.rank()`, a RankStruct with no `spell_rank`, so every
+    card showed `Pips: 0`. Order now: the card's own SpellRank (`pip_cost`, includes enchant / adjust), its template's
+    SpellRank, then the legacy inline rank struct. Never raises; (0, False) when nothing is readable."""
+    for owner, getter in ((sp, "pip_cost"), (tpl, "spell_rank")):
+        if owner is None:
+            continue
+        got = await _rank_pips(await _opt(owner, getter, None, "spell rank"))
+        if got is not None and (got[0] > 0 or got[1]):
+            return got
+    legacy = await _opt(sp, "rank", None, "spell rank")
+    if legacy is not None:
+        got = await _rank_pips(legacy)                          # older fakes / readers exposing spell_rank()
+        if got is not None:
+            return got
+        regular = getattr(legacy, "regular_rank", None)          # RankStruct(regular_rank, shadow_rank)
+        if isinstance(regular, int) and 0 <= regular <= MAX_PIPS:
+            return regular, False
+    return 0, False
+
+
+MAX_ROUND = 1000
+ROUND_OFFSET, PARTICIPANT_VECTOR = 192, 80      # Duel.round_num / participant vector on the reference (US) layout
+
+
+class RoundTracker:
+    """Round counter shown by the Kill Calculator: never goes backwards inside one duel (a transient misread is
+    ignored), keeps the last good value over an unreadable poll, restarts at a new duel (`reset`, called with the
+    duel-history reset, or a fresh round 1)."""
+
+    def __init__(self):
+        self.value = 0
+
+    def reset(self):
+        self.value = 0
+
+    def update(self, raw: int) -> int:
+        if 0 < raw < MAX_ROUND and (raw >= self.value or raw == 1):
+            self.value = raw
+        return self.value
+
+
+ROUNDS = RoundTracker()
+
+
+async def _shifted_round(duel) -> int:
+    """Round read at the shift of the participant vector (IT duel layout); 0 when the layout is not shifted."""
+    try:
+        from src.erebus_core.memory import resolve
+        from src.erebus_core.memory.memory_object import Primitive
+        off = await resolve.participant_offset(duel, PARTICIPANT_VECTOR)
+        if off == PARTICIPANT_VECTOR:
+            return 0
+        return int(await duel.read_value_from_offset(ROUND_OFFSET + off - PARTICIPANT_VECTOR, Primitive.int32) or 0)
+    except Exception:
+        return 0
+
+
+async def read_round(client) -> int:
+    """Raw duel round: `Duel.round_num` when plausible, else the same field at the IT shift; 0 when unreadable."""
     duel = getattr(client, "duel", None)
-    return int(await _opt(duel, "round_num", 0, "round") or 0) if duel is not None else 0
+    if duel is None:
+        return 0
+    v = await _opt(duel, "round_num", 0, "round")
+    v = v if isinstance(v, int) and not isinstance(v, bool) else 0
+    if 0 < v < MAX_ROUND:
+        return v
+    v = await _shifted_round(duel)
+    return v if 0 < v < MAX_ROUND else 0
+
+
+async def duel_round(client) -> int:
+    if getattr(client, "duel", None) is None:
+        return 0                                    # no duel object: not in combat
+    return ROUNDS.update(await read_round(client))

@@ -53,6 +53,22 @@ def readout_text(stats: list, school: str, base_text: str, crit: bool) -> str:
             f'{parts[1].strip()}, assuming {phrase}{" critical" if crit else ""} hit.')
 
 
+def _rng(lo: int, hi: int) -> str:
+    return f"{lo:,}" if lo == hi else f"{lo:,}–{hi:,}"
+
+
+def calc_readout_text(est: dict, crit: bool) -> str:
+    """Sentence under the Damage Calculator from `combat_calc.calculator_estimate` (the Kill Calculator's model)."""
+    import html
+    main = _rng(est["crit_min"], est["crit_max"]) if crit else _rng(est["min_damage"], est["max_damage"])
+    other = _rng(est["min_damage"], est["max_damage"]) if crit else _rng(est["crit_min"], est["crit_max"])
+    kw = dict(caster=html.escape(est.get("caster") or "?"), target=html.escape(est.get("target") or "?"),
+              dmg=main, other=other, school=html.escape(est.get("school") or ""),
+              spell=html.escape(est.get("spell") or ""), pips=est.get("pips", 0), base=f"{int(est.get('base') or 0):,}")
+    key = "calc.readout_hand" if est.get("source") == "hand" else "calc.readout_base"
+    return str(t(key, **kw)) + " " + str(t("calc.readout_no_crit" if crit else "calc.readout_crit", other=other))
+
+
 class StatsPopup(QDialog):
     """Non-modal combat stats list: icon / label / value (click value to copy)."""
 
@@ -136,36 +152,33 @@ class StatsPage(Page):
         self.widget_tags['SchoolInput'] = self.school
         self.widget_tags['CritStatus'] = self.crit
 
+        from src.ui.widgets.common import ResponsiveColumns
         from src.ui.widgets.roster_panel import DetailPanel, RosterPanel
-        body = QHBoxLayout(); body.setSpacing(16)
         cc, cl = card(t("ui.duel"))
-        cc.setFixedWidth(270)
+        cc.setMinimumWidth(250)
         cl.addWidget(self.duel_circle, 0, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
         cl.addStretch(1)
-        body.addWidget(cc, 0, Qt.AlignmentFlag.AlignTop)
         dc_, dl = card(t("roster.detail_title"))
-        dc_.setMinimumWidth(240)
         self.detail = DetailPanel()
         dl.addWidget(self.detail, 1)
-        body.addWidget(dc_, 1, Qt.AlignmentFlag.AlignTop)
         calc, kl = card(t("ui.damage_calculator"))
-        calc.setFixedWidth(250)
         kl.addWidget(self.damage_input); kl.addWidget(self.school); kl.addWidget(self.crit); kl.addWidget(self.readout)
         kl.addStretch(1)
-        body.addWidget(calc, 0, Qt.AlignmentFlag.AlignTop)
-        self.root.addLayout(body)
+        self.calc_card = calc
+        # duel circle | detail | damage calculator: 3 columns when they fit, re-packed (never clipped) when narrow
+        self.body_cols = ResponsiveColumns([cc, dc_, calc], min_col=250, spacing=16)
+        self.root.addWidget(self.body_cols)
 
         from src.ui.widgets.tactical import BossNotes, KillCalculator
-        tac = QHBoxLayout(); tac.setSpacing(16)
         kc, kcl = card(t("calc.title"))
         self.kill_calc = KillCalculator()
         kcl.addWidget(self.kill_calc)
-        tac.addWidget(kc, 3)
         bc, bcl = card(t("boss.title"))
         self.boss_notes = BossNotes()
         bcl.addWidget(self.boss_notes); bcl.addStretch(1)
-        tac.addWidget(bc, 2)
-        self.root.addLayout(tac)
+        self.kill_card = kc
+        self.tac_cols = ResponsiveColumns([kc, bc], min_col=330, spacing=16)
+        self.root.addWidget(self.tac_cols)
 
         rc, rl = card(t("roster.title"))
         self.roster = RosterPanel()
@@ -185,6 +198,8 @@ class StatsPage(Page):
         self.duel_circle.swapClicked.connect(self._swap)
         self.crit.stateChanged.connect(lambda _s: self.update_damage_readout())
         self.damage_input.textChanged.connect(lambda _t: self.update_damage_readout())
+        self.school.currentTextChanged.connect(lambda _t: self.update_damage_readout())
+        self._roster_data: dict = {}
 
         self.timer = QTimer(self)
         self.timer.setInterval(refresh_ms)
@@ -245,14 +260,39 @@ class StatsPage(Page):
         self.detail.set_member(self.roster.member(side, idx), side)
 
     def _on_roster(self, roster: dict):
+        self._roster_data = roster or {}
         self.roster.set_roster(roster)
         self._refresh_detail()
-        try:                                      # slot: a malformed roster must never take the app down
+        try:                                     # slot: a malformed roster must never take the app down
             self.kill_calc.set_roster(roster)
             self.boss_notes.set_enemies([m.get("name", "") for m in (roster or {}).get("enemies") or []])
+            self.update_damage_readout()
         except Exception as e:
             from loguru import logger
             logger.debug(f"stats: tactical panels skipped a roster: {type(e).__name__}: {e}")
+
+    def calc_estimate(self) -> dict | None:
+        """Damage Calculator estimate for the circle's caster / target on the Kill Calculator model (None: no data)."""
+        from src import combat_calc as CC
+        roster = getattr(self, "_roster_data", None) or {}
+        if not roster:
+            return None
+        dc = self.duel_circle
+        c_side, t_side = self._role_side('caster'), self._role_side('target')
+        base = re.sub(r'[^0-9]', '', self.damage_input.text())
+        pick = self.school.currentText()
+        school = ''
+        if pick == 'Target':
+            targets = roster.get(t_side) or []
+            ti = dc.selected_target() - 1
+            school = str(targets[ti].get("school") or "") if 0 <= ti < len(targets) else ''
+        elif pick != 'Caster':
+            school = pick
+        try:
+            return CC.calculator_estimate(roster, c_side, dc.selected_caster() - 1, t_side, dc.selected_target() - 1,
+                                          base=float(base) if base else None, school=school)
+        except Exception:
+            return None
 
     def _on_roster_click(self, side: str, idx: int):
         m = self.roster.member(side, idx)
@@ -269,6 +309,7 @@ class StatsPage(Page):
     def _on_slot_changed(self, role, _idx):
         self._sel_role = role
         self._refresh_detail()
+        self.update_damage_readout()
         if self.selection_valid():
             self.send_request()
 
@@ -277,6 +318,7 @@ class StatsPage(Page):
         self.duel_circle.swap_sides()
         self._sel_role = 'target' if self._sel_role == 'caster' else 'caster'   # same participant stays selected
         self._refresh_detail()
+        self.update_damage_readout()
         if self.selection_valid():
             self.send_request()
 
@@ -286,6 +328,10 @@ class StatsPage(Page):
 
     # ---- backend -> UI ----
     def update_damage_readout(self):
+        est = self.calc_estimate()
+        if est is not None:                       # same numbers as the Kill Calculator row
+            self.readout.setText(calc_readout_text(est, self.crit.isChecked()))
+            return
         self.readout.setText(readout_text(self.last_stat_response[0], self.last_calc_school[0],
                                           self.damage_input.text(), self.crit.isChecked()))
 

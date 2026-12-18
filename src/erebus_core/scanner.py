@@ -41,11 +41,35 @@ def compile_pattern(pattern: PatternLike) -> "re.Pattern[bytes]":
     return re.compile(bytes(pattern), re.DOTALL)
 
 
+SCAN_CHUNK = 1 << 20            # bytes searched per C call
+SCAN_OVERLAP = 4096             # window past the chunk so a match starting near its end is still found whole
+
+
+def iter_match_starts(rx: "re.Pattern[bytes]", buf, chunk: int = SCAN_CHUNK, overlap: int = SCAN_OVERLAP):
+    """Start offsets of `rx.finditer(buf)` (same non-overlapping hits), searched in `chunk`-sized windows.
+
+    `re` holds the GIL for a whole finditer step, so one search over a 40-200 MB region kept the asyncio backend
+    thread frozen even from an executor thread (v1.1.0: "[loop] event loop stalled for 2.2s / 3.6s" while two
+    clients hooked). Windows bound each C call to ~1 MB: the interpreter can switch threads between them. pos/endpos
+    slice without copying. A match is owned by the window where it starts; matches longer than `overlap` (never true
+    for AOB signatures) are the only case that can differ from a single pass."""
+    n = len(buf)
+    start, next_pos = 0, 0
+    while start < n:
+        own_end = min(start + chunk, n)
+        for m in rx.finditer(buf, max(start, next_pos), min(own_end + overlap, n)):
+            if m.start() >= own_end:
+                break
+            yield m.start()
+            next_pos = m.end() if m.end() > m.start() else m.start() + 1
+        start = own_end
+
+
 def find_all(data: bytes, pattern: PatternLike, base: int = 0, limit: int | None = None) -> list[int]:
     rx = compile_pattern(pattern)
     out = []
-    for m in rx.finditer(data):
-        out.append(base + m.start())
+    for s in iter_match_starts(rx, data):
+        out.append(base + s)
         if limit is not None and len(out) >= limit:
             break
     return out
@@ -249,7 +273,7 @@ def scan_process_module(process, module_name: str, pattern: PatternLike, return_
             buf = process.read_bytes(r.BaseAddress, r.RegionSize)
         except Exception:
             continue
-        found.extend(r.BaseAddress + m.start() for m in rx.finditer(buf))
+        found.extend(r.BaseAddress + s for s in iter_match_starts(rx, buf))
         if not return_multiple and len(found) > 1:
             break
     return found

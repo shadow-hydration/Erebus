@@ -15,7 +15,17 @@ hiddenimports = (
     collect_submodules('src.erebus_core')
     + collect_submodules('lark')
     + ['wizlaunch']
+    # Precise entity collision (src/entity_collision.py). katsuba is a Rust extension (katsuba/katsuba.pyd) that
+    # registers `katsuba.op` / `katsuba.wad` itself at import: there are no .py files for PyInstaller's import graph
+    # to follow, so v1.1.0 shipped without the package ("missing module named 'katsuba.op'") and the resolver fell
+    # back to bounding boxes. wiztype pulls memobj (+ iced_x86 / regex). NIF geometry: pure-Python reader when the
+    # native kinif wheel is absent (it is never built here), so kinif is not required.
+    + ['katsuba', 'katsuba.katsuba']
+    + collect_submodules('wiztype')
+    + collect_submodules('memobj')
+    + ['iced_x86', 'regex']
 )
+PRECISE_COLLISION_PKGS = ('katsuba', 'wiztype', 'memobj', 'iced_x86')
 LEGACY_RUNTIME = ['wizwalker', 'wizsprinter', 'pymem', 'janus', 'appdirs', 'aiofiles', 'pefile']
 
 datas = [
@@ -98,6 +108,11 @@ def _render_version_info():
 
 
 _version_file = _render_version_info()
+
+import importlib.util as _ilu
+for _pkg in PRECISE_COLLISION_PKGS:          # the .pyd extensions travel through hiddenimports (not dynamic libs)
+    if _ilu.find_spec(_pkg) is None:
+        print(f"WARNING: {_pkg} not installed: precise entity collision will fall back to bounding boxes.")
 
 a = Analysis(
     ['erebus.py'],

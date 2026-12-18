@@ -231,6 +231,12 @@ QFrame#HealthTile {{ background: {INPUT_BG}; border: 1px solid {CARD_BORDER}; bo
 QFrame#HealthTile QLabel {{ background: transparent; }}
 QFrame#UpdateBanner {{ background: {ACTIVE_BG}; border-bottom: 1px solid {ACCENT}; }}
 QFrame#UpdateBanner QLabel {{ background: transparent; }}
+/* multi-client sync bar (Workspace): boxed, accent edge, always at the top of the page */
+QFrame#SyncBar {{ background: {CARD}; border: 1px solid {CARD_BORDER}; border-left: 3px solid {ACCENT}; border-radius: {RADIUS}px; }}
+QFrame#SyncBar QLabel {{ background: transparent; }}
+QFrame#SyncBar QWidget#Bare {{ background: transparent; }}
+QLabel#SyncCount {{ color: {TEXT_MUTED}; border: 1px solid {CARD_BORDER}; border-radius: {RADIUS_SM}px; padding: 1px 8px; }}
+QLabel#SyncCount[ready="true"] {{ color: {TEXT}; border-color: {ACCENT}; }}
 QLabel#Strong {{ font-weight: 600; color: {TEXT}; }}
 QFrame#Card QLineEdit, QFrame#Card QComboBox, QFrame#Card QSpinBox, QFrame#Card QDoubleSpinBox {{ background: {INPUT_BG}; }}
 QFrame#CopyRow {{ background: {CARD}; border: 1px solid {CARD_BORDER}; border-radius: 5px; }}

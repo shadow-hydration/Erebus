@@ -241,8 +241,9 @@ class REStudioPage(Page):
         self.mem_table.setFont(self._mono_font())
         mem_body = QWidget(); ml = QVBoxLayout(mem_body); ml.setContentsMargins(0, 0, 0, 0); ml.setSpacing(0)
         self.target_lbl = QLabel(t("ui.select_an_entity_or_enter_an_address")); self.target_lbl.setObjectName("Muted")
-        self.target_lbl.setContentsMargins(12, 6, 12, 6)
+        self.target_lbl.setContentsMargins(12, 6, 12, 6); self.target_lbl.setWordWrap(True)
         legend = QLabel(t("ui.cyan_changed_vs_previous_frame_amber_changed")); legend.setObjectName("Muted")
+        legend.setWordWrap(True)                       # long legend (IT) must not widen the splitter past the window
         legend.setContentsMargins(12, 4, 12, 4)
         ml.addWidget(self.target_lbl); ml.addWidget(self.mem_table, 1); ml.addWidget(legend)
         split = QSplitter(Qt.Orientation.Horizontal); split.setChildrenCollapsible(False); split.setHandleWidth(1)

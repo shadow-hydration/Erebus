@@ -8,7 +8,6 @@ Data and rules live in `src.teleports` / `src.zone_poi`; the actual teleport run
 from __future__ import annotations
 
 from PyQt6.QtCore import QPoint, Qt
-
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                              QCompleter, QHeaderView, QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QWidget)
 
@@ -21,6 +20,7 @@ from src.i18n import t
 
 
 _CAT_LABEL = {}
+NOT_READY_RETRY_MS = 3000   # zone POIs answered `not_ready` (client still hooking): retry after this
 POPUP_MIN_ROWS = 4
 POPUP_MARGIN = 14          # px left between the popup and the bottom edge of the window
 POPUP_ROW_FALLBACK = 26    # px, when the view cannot report a row height
@@ -362,7 +362,10 @@ class TeleportsPage(Page):
     def on_pois(self, d: dict):
         if not d.get("ok"):
             self._pois, self._poi_zone = [], ""
-            self.status.setText(str(t("tp.msg_no_client" if d.get("code") == "no_client" else "tp.msg_error")))
+            self.status.setText(str(t("tp.msg_no_client" if d.get("code") in ("no_client", "not_ready") else "tp.msg_error")))
+            if d.get("code") == "not_ready" and self.isVisible():     # client still hooking: ask again shortly
+                from PyQt6.QtCore import QTimer
+                QTimer.singleShot(NOT_READY_RETRY_MS, self.refresh_live)
         else:
             self._pois = [Poi.from_dict(p) for p in d.get("pois", [])]
             self._poi_zone = d.get("zone", "")

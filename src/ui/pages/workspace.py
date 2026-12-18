@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFile
 from src.ui import theme
 from src.ui.controller import Controller
 from src.ui.pages.base import Page
-from src.ui.widgets.common import button, card, icon_button
+from src.ui.widgets.common import FlowLayout, button, card, icon_button, wrap_in_vscroll
 from src import i18n
 from src.i18n import t
 
@@ -18,6 +18,11 @@ class WorkspacePage(Page):
     def __init__(self, ctl: Controller):
         super().__init__(t("page.workspace.title"), t("page.workspace.subtitle"))
         self.ctl = ctl
+
+        # ---- multi-client sync bar: first thing on the page, boxed + accent edge (never buried below the fold) ----
+        from src.ui.widgets.sync_bar import SyncBar
+        self.sync_bar = SyncBar(ctl)
+        self.root.addWidget(self.sync_bar)
 
         # ---- profile ----
         pc, pl = card(t("ui.profile"))
@@ -36,13 +41,6 @@ class WorkspacePage(Page):
         pl.addLayout(sr)
         self.root.addWidget(pc)
 
-        # ---- multi-client sync bar ----
-        from src.ui.widgets.sync_bar import SyncBar
-        sc, sl = card(t("sync.title"))
-        self.sync_bar = SyncBar(ctl)
-        sl.addWidget(self.sync_bar)
-        self.root.addWidget(sc)
-
         # ---- waypoints ----
         wc, wl = card(t("ui.waypoints"))
         self.table = QTableWidget(0, 3)
@@ -56,7 +54,7 @@ class WorkspacePage(Page):
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setMinimumHeight(110)
+        self.table.setMinimumHeight(150)
         wl.addWidget(self.table, 1)
         wr = QHBoxLayout()
         self.name_edit = QLineEdit(); self.name_edit.setPlaceholderText(t("workspace.name_ph"))
@@ -67,20 +65,24 @@ class WorkspacePage(Page):
             w.setEnabled(w is self.save_btn)
         wr.addWidget(self.name_edit, 1); wr.addWidget(self.save_btn); wr.addWidget(self.tp_btn); wr.addWidget(self.del_btn)
         wl.addLayout(wr)
-        self.root.addWidget(wc, 1)
+        self.root.addWidget(wc)
 
         # ---- tiling ----
         tc, tl_ = card(t("ui.tiling"))
-        row = QHBoxLayout()
+        tiles = QWidget(); tiles.setObjectName("Bare")
+        row = FlowLayout(tiles, hspacing=8, vspacing=8)                  # wraps on narrow windows
+        row.setContentsMargins(0, 0, 0, 0)
         self.tile_btns = {}
         for label, preset, ico in TILES:
             b = button(t(label), ico); self.tile_btns[preset] = b
             b.clicked.connect(lambda _=False, p=preset: ctl.tile_clients(p, self.monitor.currentIndex()))
             row.addWidget(b)
         self.monitor = QComboBox(); self.monitor.addItems([t("workspace.monitor", n=1), t("workspace.monitor", n=2), t("workspace.monitor", n=3)])
-        row.addStretch(1); row.addWidget(self.monitor)
-        tl_.addLayout(row)
+        row.addWidget(self.monitor)
+        tl_.addWidget(tiles)
         self.root.addWidget(tc)
+        self.root.addStretch(1)
+        wrap_in_vscroll(self)                    # compact windows scroll vertically; nothing is cut at the bottom
 
         # ---- wiring ----
         self.profile.currentTextChanged.connect(lambda _t: self.load_profile())
@@ -171,6 +173,10 @@ class WorkspacePage(Page):
         n = self._cur()
         if n:
             self.ctl.delete_waypoint(n)
+
+    def layout_keys(self) -> dict:
+        return {"sync_bar": self.sync_bar, "sync_follow": self.sync_bar.follow_btn, "sync_stop": self.sync_bar.stop_btn,
+                "profile": self.apply_btn, "waypoints": self.table}
 
     def exports(self) -> dict:
         return {'set_waypoints': self.ctl.set_waypoints, 'apply_profile': self.apply_profile,

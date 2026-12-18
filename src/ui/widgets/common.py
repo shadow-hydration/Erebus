@@ -133,13 +133,104 @@ def advanced_header(ctl, wiki_page: str) -> QHBoxLayout:
     return row
 
 
+class ResponsiveColumns(QWidget):
+    """Cards side by side while they fit, re-packed into fewer columns when the page gets narrow (never clipped, never a
+    horizontal scroll bar). Packing is masonry-like: each card goes to the currently shortest column, in order, so a
+    short card (e.g. Combat Orbit Cam) sits next to / under a tall one instead of being pushed off the right edge.
+
+    min_col: narrowest width a column may get; max_cols: upper bound (default: one column per card)."""
+
+    def __init__(self, widgets, min_col: int = 280, spacing: int = 14, max_cols: int | None = None,
+                 stretch_last: bool = True):
+        super().__init__()
+        self.setObjectName("Bare")
+        self._widgets = [w for w in widgets if w is not None]
+        self.min_col, self.spacing = int(min_col), int(spacing)
+        self.max_cols = max(1, int(max_cols or len(self._widgets) or 1))
+        self._stretch_last = stretch_last
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(0, 0, 0, 0)
+        self._row.setSpacing(self.spacing)
+        self._cols: list[QVBoxLayout] = []
+        self.columns = 0
+        for w in self._widgets:
+            w.setParent(self)
+            sp = w.sizePolicy()
+            sp.setHorizontalPolicy(QSizePolicy.Policy.Expanding)
+            w.setSizePolicy(sp)
+            w.setMinimumWidth(min(max(w.minimumWidth(), 0), self.min_col))
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._relayout(self.max_cols)
+
+    def columns_for(self, width: int) -> int:
+        n = (max(0, width) + self.spacing) // (self.min_col + self.spacing)
+        return int(max(1, min(self.max_cols, n)))
+
+    def _relayout(self, n: int):
+        if n == self.columns:
+            return
+        for col in self._cols:
+            while col.count():
+                col.takeAt(0)
+        while self._row.count():
+            it = self._row.takeAt(0)
+            if it.layout() is not None:
+                it.layout().setParent(None)
+        self._cols = []
+        heights = [0] * n
+        for _ in range(n):
+            col = QVBoxLayout(); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(self.spacing)
+            self._cols.append(col)
+            self._row.addLayout(col, 1)
+        for w in self._widgets:
+            i = heights.index(min(heights))
+            self._cols[i].addWidget(w)
+            heights[i] += max(1, w.sizeHint().height()) + self.spacing
+        for col in self._cols:
+            col.addStretch(1)
+        self.columns = n
+
+    def minimumSizeHint(self) -> QSize:
+        sz = super().minimumSizeHint()
+        return QSize(min(sz.width(), self.min_col), sz.height())
+
+    def resizeEvent(self, e):
+        self._relayout(self.columns_for(e.size().width()))
+        super().resizeEvent(e)
+
+
+def wrap_in_vscroll(page) -> "QWidget":
+    """Move everything in `page.root` into a vertical-only QScrollArea (title / subtitle scroll with it); `page.root`
+    becomes the inner layout. Horizontal overflow is impossible by construction: content must be fluid."""
+    from PyQt6.QtWidgets import QScrollArea
+    outer = page.root
+    items = [outer.takeAt(0) for _ in range(outer.count())]
+    inner = QWidget(); inner.setObjectName("Bare")
+    lay = QVBoxLayout(inner)
+    m = outer.contentsMargins()
+    lay.setContentsMargins(m.left(), m.top(), m.right(), m.bottom()); lay.setSpacing(outer.spacing())
+    for it in items:
+        w = it.widget()
+        lay.addWidget(w) if w is not None else lay.addItem(it)
+    outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+    area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    area.setWidget(inner)
+    outer.addWidget(area)
+    page.root = lay
+    page.scroll = area
+    return area
+
+
 class FlowLayout(QLayout):
     """Left-to-right layout that wraps to a new row when the width runs out (no clipped toolbar buttons)."""
 
-    def __init__(self, parent=None, hspacing: int = 16, vspacing: int = 6):
+    def __init__(self, parent=None, hspacing: int = 16, vspacing: int = 6, align_right: bool = False):
         super().__init__(parent)
         self._items: list = []
         self._h, self._v = hspacing, vspacing
+        self._right = bool(align_right)              # rows packed against the right edge (toolbar actions)
 
     def addItem(self, item): self._items.append(item)
     def count(self): return len(self._items)
@@ -165,12 +256,26 @@ class FlowLayout(QLayout):
         m = self.contentsMargins()
         r = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
         x, y, line_h = r.x(), r.y(), 0
+        line: list = []                              # (item, x, hint) of the current row
+
+        def place(row, row_y):
+            if test or not row:
+                return
+            shift = 0
+            if self._right:
+                last_item, last_x, last_hint = row[-1]
+                shift = max(0, r.right() + 1 - (last_x + last_hint.width()))
+            for item, ix, hint in row:
+                item.setGeometry(QRect(QPoint(ix + shift, row_y), hint))
+
         for it in self._items:
             hint = it.sizeHint()
             if x + hint.width() > r.right() + 1 and line_h > 0:
+                place(line, y)
+                line = []
                 x, y, line_h = r.x(), y + line_h + self._v, 0
-            if not test:
-                it.setGeometry(QRect(QPoint(x, y), hint))
+            line.append((it, x, hint))
             x += hint.width() + self._h
             line_h = max(line_h, hint.height())
+        place(line, y)
         return y + line_h - rect.y() + m.bottom()

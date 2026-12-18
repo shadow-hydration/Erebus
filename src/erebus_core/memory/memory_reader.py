@@ -15,7 +15,7 @@ from src.erebus_core import (
     utils,
 )
 from src.erebus_core.process import ProcessReadError, ProcessWriteError, is_user_ptr
-from src.erebus_core.scanner import PEImage, compile_pattern, scan_process_module
+from src.erebus_core.scanner import PEImage, compile_pattern, iter_match_starts, scan_process_module
 
 
 class MemoryReader:
@@ -62,7 +62,7 @@ class MemoryReader:
                 page = self.process.read_bytes(region.BaseAddress, region.RegionSize)
             except Exception:
                 continue
-            found.extend(region.BaseAddress + m.start() for m in rx.finditer(page))
+            found.extend(region.BaseAddress + s for s in iter_match_starts(rx, page))   # GIL-friendly windows
             if found and not return_multiple:
                 break
         return found

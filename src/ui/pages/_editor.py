@@ -4,12 +4,12 @@ from __future__ import annotations
 import os
 
 from PyQt6.QtCore import QSize
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QTextEdit
+from PyQt6.QtWidgets import QFileDialog, QMenu, QTextEdit, QWidget
 
 from src.ui.controller import Controller
 from src.ui.icons import icon
 from src.ui.pages.base import Page
-from src.ui.widgets.common import advanced_header, button
+from src.ui.widgets.common import FlowLayout, advanced_header, button
 
 
 class EditorPage(Page):
@@ -30,8 +30,10 @@ class EditorPage(Page):
         if widget_tags is not None:
             widget_tags[self.TAG] = self.editor
         self.root.addWidget(self.editor, 1)
-        self.row = QHBoxLayout(); self.row.setSpacing(8)
-        self.root.addLayout(self.row)
+        # action buttons wrap: 6 long labels in one QHBoxLayout forced the window to 1284 px (v1.1.0, clipped at 1100)
+        self.row_box = QWidget(); self.row_box.setObjectName("Bare")
+        self.row = FlowLayout(self.row_box, hspacing=8, vspacing=8); self.row.setContentsMargins(0, 0, 0, 0)
+        self.root.addWidget(self.row_box)
 
     def _action(self, text: str, icon_name: str, cb, primary: bool = False, action_id: str | None = None):
         b = button(text, icon_name, primary=primary)
@@ -40,10 +42,11 @@ class EditorPage(Page):
         return b
 
     def _fill_row(self, buttons):
-        self.row.addStretch(1)
         for b in buttons:
             self.row.addWidget(b)
-        self.row.addStretch(1)
+
+    def layout_keys(self) -> dict:
+        return {"editor": self.editor, "actions": self.row_box}
 
     # ---- file helpers ----
     def load_file(self, path: str) -> bool:

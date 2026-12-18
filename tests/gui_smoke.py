@@ -11,6 +11,159 @@ settings = SettingsManager()
 to_backend, to_gui = queue.Queue(), queue.Queue()
 errors = []
 
+SMOKE_SIZES = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("SMOKE_SIZES", "1100x700").split(",")]
+# compact window(s): no key panel may be null-sized or overflow sideways (SMOKE_SIZES=1024x680,1280x720 to widen)
+
+
+_invoker = None
+
+
+def on_gui(fn, timeout=20.0):
+    """Run `fn()` on the Qt GUI thread from the driver thread and return its result (exceptions re-raised here)."""
+    global _invoker
+    from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
+    from PyQt6.QtWidgets import QApplication
+    if _invoker is None:
+        class Invoker(QObject):
+            call = pyqtSignal(object)
+
+            def __init__(self):
+                super().__init__()
+                self.call.connect(self.run, Qt.ConnectionType.QueuedConnection)
+
+            @pyqtSlot(object)
+            def run(self, job):
+                try:
+                    job["result"] = job["fn"]()
+                except BaseException as e:
+                    job["error"] = e
+                job["done"].set()
+        _invoker = Invoker()
+        _invoker.moveToThread(QApplication.instance().thread())
+    job = {"fn": fn, "done": threading.Event()}
+    _invoker.call.emit(job)
+    if not job["done"].wait(timeout):
+        raise TimeoutError("GUI thread did not run the smoke check")
+    if "error" in job:
+        raise job["error"]
+    return job.get("result")
+
+
+def check_backend_events():
+    """Radar / Engine Health / Sync Bar get their backend replies through the real queue pump (v1.1.0: dropped)."""
+    from PyQt6.QtWidgets import QApplication
+    from src.ui.pages.radar import RadarPage
+    from src.ui.widgets.engine_health import EngineHealthPanel
+    from src.ui.widgets.sync_bar import SyncBar
+    from src import engine_health as EH
+    to_gui.put(GUICommand(T.RadarSnapshot, {"ok": True, "zone": "Ahmarra/Interiors/AH_Z00I06_TrooperTransport",
+        "player": {"id": "me", "name": "Ana", "category": "player", "x": -198.2, "y": 354.1, "z": 2.2, "yaw": 0.5},
+        "allies": [], "entities": [{"id": "e1", "name": "Soldato Tartaruga", "category": "mob", "x": 10, "y": 20, "z": 0}]}))
+    tiles = EH.aggregate(profile=None, hooks=None, hook_errors=None, rows=None, worlds=None)
+    to_gui.put(GUICommand(T.EngineHealth, {"ok": False, "code": "timeout", "error": "smoke", "tiles": tiles,
+                                           "overall": EH.overall(tiles), "report": "Erebus engine health (smoke)"}))
+    to_gui.put(GUICommand(T.SyncStatus, {"state": "done", "action": "follow", "rows": []}))
+    time.sleep(0.8)
+
+    def probe():
+        ws = QApplication.allWidgets()
+        radar = next(w for w in ws if isinstance(w, RadarPage))
+        health = next(w for w in ws if isinstance(w, EngineHealthPanel))
+        bars = [w for w in ws if isinstance(w, SyncBar)]
+        return (radar.canvas.player is not None, radar.table.rowCount(), health.running, health.report, len(bars))
+    has_player, rows, running, report, bars = on_gui(probe)
+    assert has_player and rows >= 1, "Radar did not receive the RadarSnapshot"
+    assert not running and report == "Erebus engine health (smoke)", "Engine Health did not receive its reply"
+    assert bars == 1, f"Sync Bar mounted {bars} times"
+
+
+def widest_chain(w, depth=12) -> str:
+    """Path of the children with the largest minimum width (what forces the window wider)."""
+    from PyQt6.QtWidgets import QWidget
+    out = []
+    for _ in range(depth):
+        kids = [k for k in w.findChildren(QWidget) if k.parentWidget() is w]
+        if not kids:
+            break
+        w = max(kids, key=lambda k: k.minimumSizeHint().width())
+        out.append(f"{type(w).__name__}({w.objectName()}):{w.minimumSizeHint().width()}")
+    return " > ".join(out)
+
+
+def layout_breakdown(w, depth=3) -> str:
+    """Minimum width of each item of `w`'s layout (nested layouts expanded): which row is too wide."""
+    def walk(lay, d):
+        parts = []
+        for i in range(lay.count()):
+            it = lay.itemAt(i)
+            mw = it.minimumSize().width()
+            if mw < 200:
+                continue
+            if it.widget() is not None:
+                ww = it.widget()
+                inner = f" [{walk(ww.layout(), d - 1)}]" if ww.layout() is not None and d > 1 else ""
+                parts.append(f"{type(ww).__name__}({ww.objectName()}):{mw}{inner}")
+            elif it.layout() is not None:
+                parts.append(f"{type(it.layout()).__name__}:{mw} [{walk(it.layout(), d - 1) if d > 1 else ''}]")
+        return ", ".join(parts)
+    return walk(w.layout(), depth) if w.layout() is not None else ""
+
+
+def check_responsive_layout():
+    """Every native page at a compact window (and its key panels: Combat Orbit Cam, Sync Bar, ...) without clipping or
+    a horizontal scroll bar; the window itself must fit the size."""
+    from PyQt6.QtWidgets import QApplication, QMainWindow, QStackedWidget
+    from src.ui import layout_audit as LA
+    from src.ui.pages.base import Page
+
+    def run():
+        app = QApplication.instance()
+        LA.ensure_real_fonts()
+        app.setStyleSheet(app.styleSheet())                          # re-polish with real font metrics
+        win = next(w for w in app.topLevelWidgets() if isinstance(w, QMainWindow) and w.isVisible())
+        problems, n = [], 0
+        for size in SMOKE_SIZES:
+            k, p = audit_at(app, win, size)
+            n, problems = max(n, k), problems + p
+        return n, problems
+
+    def audit_at(app, win, SMOKE_SIZE):
+        win.resize(*SMOKE_SIZE)
+        for _ in range(3):
+            app.processEvents()
+        problems = []
+        if win.minimumSizeHint().width() > SMOKE_SIZE[0]:
+            problems.append(f"window minimum width {win.minimumSizeHint().width()} > {SMOKE_SIZE[0]}: "
+                            + widest_chain(win))
+            for stack in win.findChildren(QStackedWidget):           # every page (native or legacy) that is too wide
+                for i in range(stack.count()):
+                    pg = stack.widget(i)
+                    if pg.minimumSizeHint().width() > stack.width() + 1:
+                        problems.append(f"  page {type(pg).__name__} min {pg.minimumSizeHint().width()} > "
+                                        f"{stack.width()}: {widest_chain(pg)} | {layout_breakdown(pg)}")
+        pages = [w for w in app.allWidgets() if isinstance(w, Page)]
+        keys_seen = set()
+        for page in pages:
+            child, p = page, page.parentWidget()
+            while p is not None and not isinstance(p, QStackedWidget):
+                child, p = p, p.parentWidget()
+            if p is None:
+                continue
+            p.setCurrentWidget(child)
+            for _ in range(3):
+                app.processEvents()
+            keys = LA.key_widgets(page)
+            keys_seen |= set(keys)
+            problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
+        for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health"):
+            if must not in keys_seen:
+                problems.append(f"key panel {must} not found on any page")
+        return len(pages), problems
+    n, problems = on_gui(run, timeout=60.0)
+    assert n >= 5, f"only {n} native pages found"
+    assert not problems, "responsive layout problems:\n" + "\n".join(problems)
+
+
 def driver():
     try:
         time.sleep(2.0)
@@ -76,6 +229,8 @@ def driver():
         time.sleep(0.6)
         assert badge.result["status"] == "no_data" and "WC_Hub" in badge.toolTip(), (badge.result, badge.toolTip())
         assert "WC_Hub" in badge.label.text() or badge.label.text(), "no World · Zone text"
+        check_backend_events()
+        check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
     except Exception as e:
         errors.append(e)
