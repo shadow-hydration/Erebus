@@ -193,6 +193,13 @@ class StatsPage(Page):
         self.roster = RosterPanel()
         rl.addWidget(self.roster)
         self.root.addWidget(rc)
+        # v1.2.0: Post-Duel Report of the last duel (DPS meter), with Export PNG / Copy image / Copy text
+        from src.ui.widgets.duel_report_card import DuelReportPanel
+        drc, drl = card(t("report.card_title"))
+        self.duel_report = DuelReportPanel(ctl)
+        drl.addWidget(self.duel_report)
+        self.duel_report_card = drc
+        self.root.addWidget(drc)
         self.root.addStretch(1)
         self.roster.memberClicked.connect(self._on_roster_click)
         if hasattr(ctl, "roster_changed"):
@@ -364,7 +371,7 @@ class StatsPage(Page):
             self._popup.set_rows(stats)
 
     def layout_keys(self) -> dict:
-        return {"stats3d": self.stats3d_card, "kill_calculator": self.kill_card}
+        return {"stats3d": self.stats3d_card, "kill_calculator": self.kill_card, "duel_report": self.duel_report_card}
 
     def exports(self) -> dict:
         return {'duel_circle': self.duel_circle, 'swapped': self.swapped,

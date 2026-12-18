@@ -763,9 +763,9 @@ def test_locales_parity_and_new_keys():
         assert set(re.findall(r"\{(\w+)\}", en[k])) == set(re.findall(r"\{(\w+)\}", it[k])), k
 
 
-def test_version_is_113():
+def test_version_is_113_or_later():
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.1.3"
+    assert tuple(int(x) for x in APP_VERSION.split(".")) >= (1, 1, 3)
     assert "1.1.3" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 

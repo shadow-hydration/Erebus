@@ -6,7 +6,9 @@ are hooked: with fewer than 2 the actions are locked and the bar says why; the m
 control unlocks (driven by `Controller.clients_changed`). Buttons wrap onto new rows instead of being cut."""
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QCheckBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QSlider, QVBoxLayout,
+                             QWidget)
 
 from src.i18n import t
 from src.ui.widgets.common import FlowLayout, button
@@ -41,6 +43,9 @@ def status_text(d: dict) -> str:
             return str(t("sync.sigil_exit_done", leader=d.get("leader", ""), moved=d.get("moved", 0),
                          total=d.get("total", 0)))
         return str(t("sync.sigil_exit_on" if state == "on" else "sync.sigil_exit_off"))
+    if action == "formation":
+        return str(t("sync.formation_set", formation=t(f"sync.formation.{d.get('formation', 'stack')}"),
+                     n=int(float(d.get("spacing") or 0))))
     if action == "join":
         if state == "running":
             return str(t("sync.join_running", client=d.get("client", ""), index=d.get("index", 0),
@@ -107,10 +112,32 @@ class SyncBar(QFrame):
         for w in (self.join_btn, self.delay_label, self.delay, self.stop_btn, self.sigil_exit):
             flow2.addWidget(w)
         lay.addWidget(join)
+        # v1.2.0: choreographed formations for Follow / Sync teleport (src.formations)
+        from src import formations as F
+        form = QWidget(); form.setObjectName("Bare")
+        flow3 = FlowLayout(form, hspacing=8, vspacing=8)
+        flow3.setContentsMargins(0, 0, 0, 0)
+        self.formation_label = QLabel(str(t("sync.formation"))); self.formation_label.setObjectName("Muted")
+        self.formation = QComboBox(); self.formation.setMinimumWidth(150)
+        for k in F.FORMATIONS:
+            self.formation.addItem(str(t(f"sync.formation.{k}")), k)
+        self.formation.setToolTip(str(t("sync.formation_tip")))
+        self.spacing_label = QLabel(); self.spacing_label.setObjectName("Muted"); self.spacing_label.setMinimumWidth(96)
+        self.spacing = QSlider(Qt.Orientation.Horizontal)
+        self.spacing.setRange(int(F.MIN_SPACING), int(F.MAX_SPACING)); self.spacing.setSingleStep(10)
+        self.spacing.setMinimumWidth(140); self.spacing.setToolTip(str(t("sync.spacing_tip")))
+        for w in (self.formation_label, self.formation, self.spacing_label, self.spacing):
+            flow3.addWidget(w)
+        lay.addWidget(form)
+        self._load_formation()
+        self._spacing_timer = QTimer(self); self._spacing_timer.setSingleShot(True); self._spacing_timer.setInterval(300)
+        self._spacing_timer.timeout.connect(lambda: ctl.set_formation(spacing=self.spacing.value()))
+        self.formation.currentIndexChanged.connect(lambda _i: ctl.set_formation(kind=self.formation.currentData()))
+        self.spacing.valueChanged.connect(self._spacing_moved)
         self.status = QLabel(str(t("sync.idle"))); self.status.setObjectName("Muted"); self.status.setWordWrap(True)
         lay.addWidget(self.status)
         self.locked = (self.follow_btn, self.teleport_btn, self.interact_btn, self.potion_btn, self.drink,
-                       self.join_btn, self.delay)
+                       self.join_btn, self.delay, self.formation, self.spacing)
 
         self.follow_btn.clicked.connect(lambda _=False: ctl.sync_action("follow"))
         self.teleport_btn.clicked.connect(lambda: ctl.sync_action("teleport"))
@@ -136,6 +163,28 @@ class SyncBar(QFrame):
             self.sigil_exit.blockSignals(True)
             self.sigil_exit.setChecked(bool(ch["sync_sigil_exit"]))
             self.sigil_exit.blockSignals(False)
+        if {"sync_formation", "sync_formation_spacing"} & set(ch):
+            self._load_formation()
+
+    def _load_formation(self):
+        from src import formations as F
+        kind = F.resolve(self.ctl.setting("sync_formation", F.DEFAULT_FORMATION))
+        sp = int(F.clamp_spacing(self.ctl.setting("sync_formation_spacing", F.DEFAULT_SPACING)))
+        for w in (self.formation, self.spacing):
+            w.blockSignals(True)
+        self.formation.setCurrentIndex(max(0, self.formation.findData(kind)))
+        if not self._spacing_dragging():
+            self.spacing.setValue(sp)
+        for w in (self.formation, self.spacing):
+            w.blockSignals(False)
+        self.spacing_label.setText(str(t("sync.spacing", n=self.spacing.value())))
+
+    def _spacing_dragging(self) -> bool:
+        return self.spacing.isSliderDown()
+
+    def _spacing_moved(self, v: int):
+        self.spacing_label.setText(str(t("sync.spacing", n=int(v))))
+        self._spacing_timer.start()                   # debounced: one SyncAction per drag
 
     def set_clients(self, clients):
         self.set_client_count(hooked_count(clients))

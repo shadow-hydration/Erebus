@@ -36,6 +36,7 @@ class _Slider(_NoWheel, QSlider): pass
 
 
 THEME_KEYS = ("ui_theme", "glass_intensity", "glass_tint")
+CHAMELEON_KEYS = ("glass_world_tint", "glass_low_hp")      # v1.2.0: mirrored only (ChameleonController applies them)
 
 
 def _hud_max() -> float:
@@ -310,6 +311,12 @@ class SettingsPage(Page):
         for key in theme.GLASS_TINTS:
             self.glass_tint.addItem(t(f"settings.glass_tint.{key}"), key)
         gl.addLayout(self._labeled(t("settings.glass_tint"), self.glass_tint))
+        # v1.2.0: Dynamic Chameleon + low-HP rim (glass only, applied live, default off)
+        self.world_tint = QCheckBox(t("settings.world_tint")); self.world_tint.setToolTip(t("settings.world_tint_tip"))
+        self.low_hp = QCheckBox(t("settings.low_hp")); self.low_hp.setToolTip(t("settings.low_hp_tip"))
+        gl.addWidget(self.world_tint); gl.addWidget(self.low_hp)
+        self.world_tint.toggled.connect(lambda on: ctl.save_local_setting("glass_world_tint", bool(on)))
+        self.low_hp.toggled.connect(lambda on: ctl.save_local_setting("glass_low_hp", bool(on)))
         rr = QHBoxLayout(); rr.setSpacing(8)
         self.glass_reset_btn = button(t("settings.glass_reset"), "reset")
         self.glass_reset_btn.setToolTip(t("settings.glass_reset_tip"))
@@ -323,7 +330,8 @@ class SettingsPage(Page):
         self.glass_tint.currentIndexChanged.connect(
             lambda _=0: ctl.save_local_setting("glass_tint", self.glass_tint.currentData() or theme.DEFAULT_GLASS_TINT))
         self.glass_reset_btn.clicked.connect(lambda _=False: self.reset_glass())
-        ctl.settings_changed.connect(lambda ch: self.apply_theme() if set(ch) & set(THEME_KEYS) else None)
+        ctl.settings_changed.connect(lambda ch: self.apply_theme() if set(ch) & set(THEME_KEYS) else
+                                     (self._load_theme_controls() if set(ch) & set(CHAMELEON_KEYS) else None))
         self._load_theme_controls()
 
     def _load_theme_controls(self):
@@ -331,12 +339,15 @@ class SettingsPage(Page):
         name = theme.resolve_theme(c.setting("ui_theme", theme.DEFAULT_THEME))
         inten = theme.clamp_glass_intensity(c.setting("glass_intensity", theme.DEFAULT_GLASS_INTENSITY))
         tint = theme.resolve_tint(c.setting("glass_tint", theme.DEFAULT_GLASS_TINT))
-        for w in (self.theme_combo, self.glass_intensity, self.glass_tint):
+        boxes = (self.theme_combo, self.glass_intensity, self.glass_tint, self.world_tint, self.low_hp)
+        for w in boxes:
             w.blockSignals(True)
         self.theme_combo.setCurrentIndex(max(0, self.theme_combo.findData(name)))
         self.glass_intensity.setValue(int(round(inten * 100)))
         self.glass_tint.setCurrentIndex(max(0, self.glass_tint.findData(tint)))
-        for w in (self.theme_combo, self.glass_intensity, self.glass_tint):
+        self.world_tint.setChecked(c.setting("glass_world_tint", False) is True)
+        self.low_hp.setChecked(c.setting("glass_low_hp", False) is True)
+        for w in boxes:
             w.blockSignals(False)
         self.glass_lbl.setText(t("settings.glass_intensity", n=int(round(inten * 100))))
         self.glass_box.setVisible(name == "liquid_glass")

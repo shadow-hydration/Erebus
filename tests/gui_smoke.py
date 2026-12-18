@@ -194,6 +194,69 @@ def check_v113():
     assert series == ["Wizard A"], f"Stats 3D did not follow the roster: {series}"
 
 
+def check_v120():
+    """v1.2.0: DuelLive / DuelReport through the real pump (Stats card + popup), Chameleon world tint on the glass theme,
+    low-HP rim, formation selector in the Sync Bar, PNG export of the card."""
+    import tempfile as _tf
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui import theme
+    from src.ui.pages.stats import StatsPage
+    from src.ui.widgets.sync_bar import SyncBar
+    rep = {"version": 1, "client": "Erebus-1", "zone": "Ahmarra/AH_Z01", "started": 0, "duration_s": 42.5, "rounds": 4,
+           "result": "win", "team_dealt": {"ally": 3200, "enemy": 900}, "unattributed": {"ally": 400, "enemy": 0},
+           "mvp": {"key": "a", "name": "Wizard A", "dealt": 2800}, "record": {"key": "a", "name": "Wizard A",
+                                                                            "side": "ally", "value": 1900},
+           "fighters": [{"key": "a", "name": "Wizard A", "side": "ally", "me": True, "local": True, "dealt": 2800,
+                         "taken": 900, "healed": 300, "max_hit": 1900, "max_taken": 600, "casts": 3, "ko": False,
+                         "dps": 65.9, "per_round": 700, "start_hp": 3000, "end_hp": 2400, "max_hp": 3000},
+                        {"key": "x", "name": "Boss X", "side": "enemy", "me": False, "local": False, "dealt": 900,
+                         "taken": 3200, "healed": 0, "max_hit": 600, "max_taken": 1900, "casts": 2, "ko": True,
+                         "dps": 21.2, "per_round": 225, "start_hp": 3200, "end_hp": 0, "max_hp": 3200}]}
+    to_gui.put(GUICommand(T.DuelLive, {"client": "Erebus-1", "zone": "Ahmarra/AH_Z01", "in_battle": True, "hp": 200,
+                                       "max_hp": 3000}))
+    to_gui.put(GUICommand(T.DuelReport, rep))
+    time.sleep(0.8)
+    png = os.path.join(_tf.mkdtemp(prefix="sh_card_"), "card.png")
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        stats = next(w for w in ws if isinstance(w, StatsPage))
+        bar = next(w for w in ws if isinstance(w, SyncBar))
+        win = next(w for w in QApplication.topLevelWidgets() if hasattr(w, "_chameleon"))
+        cham, pop = win._chameleon, win._report_popup
+        got = stats.duel_report.card.report is not None
+        stats.duel_report.card.grab()
+        saved = stats.duel_report.export_png(png)
+        popup = pop.dialog is not None and pop.dialog.isVisible()
+        if pop.dialog is not None:
+            pop.dialog.close()
+        world = ""
+        if theme.is_glass():
+            cham.ctl.save_local_setting("glass_world_tint", True)
+            cham.ctl.save_local_setting("glass_low_hp", True)
+            cham.refresh()
+            while cham.timer.isActive():
+                cham._advance()
+            world = cham.world
+            rim = not cham.overlay.isHidden()
+            cham.ctl.save_local_setting("glass_world_tint", False)
+            cham.ctl.save_local_setting("glass_low_hp", False)
+            cham.refresh()
+            while cham.timer.isActive():
+                cham._advance()
+            restored = theme.WORLD_PALETTE is None
+        else:
+            rim, restored = False, True
+        return got, saved, popup, world, rim, restored, [bar.formation.itemData(i) for i in range(bar.formation.count())]
+    got, saved, popup, world, rim, restored, forms = on_gui(probe)
+    assert got and saved and os.path.getsize(png) > 2000, "Post-Duel Report card not fed / not exported"
+    assert popup, "Post-Duel Report popup did not open"
+    if SMOKE_THEME == "liquid_glass":
+        assert world == "ahmarra" and rim and restored, (world, rim, restored)
+    assert forms == ["stack", "v", "bodyguard", "file", "orbit"], forms
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -273,7 +336,7 @@ def check_responsive_layout():
             keys_seen |= set(keys)
             problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
         for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode",
-                     "combat_mode", "sync_sigil_exit", "stats3d"):
+                     "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -350,6 +413,7 @@ def driver():
         check_v111_overlays()
         check_v112()
         check_v113()
+        check_v120()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -358,7 +422,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.1.3", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.0", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

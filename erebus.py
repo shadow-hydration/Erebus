@@ -4229,19 +4229,36 @@ async def main():
 
     # v1.1.3 Sync sigil exit: one client walks off the sigil countdown -> the others still counting follow it out
     from src.sigil_sync import SigilExitRunner
+    from src import formations as _formations
     sigil_exit = SigilExitRunner(
         get_clients=lambda: walker.clients, teleport=_sync_teleport,
         notify=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.SyncStatus, d)),
         log=lambda lvl, msg: getattr(logger, {"warn": "warning"}.get(lvl, lvl))(msg))
     services.orbit = combat_orbit                      # Radar: Spectator orbit circle + camera overlay
     combat_cam.start()
+
+    # v1.2.0: Post-Duel Report / DPS meter + live HP / zone of the selected client (glass theme chameleon, low-HP rim)
+    from src import duel_report as _duel_report
+    from src.duel_roster import read_round as _duel_round_raw
+    duel_tracker = _duel_report.DuelTracker(
+        get_client=lambda: freecam_ctl.client or freecam_ctl.resolve_target(),
+        in_battle=lambda c: c.in_battle(), read_fighters=_duel_report.read_fighters, zone_of=_zone_of,
+        round_of=_duel_round_raw,
+        live=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.DuelLive, d)),
+        report=lambda d: gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.DuelReport, d)))
+    duel_tracker.start()
     if settings.get_setting("sync_sigil_exit") is True:
         sigil_exit.set_enabled(True)
+    multi_sync.formation = _formations.resolve(settings.get_setting("sync_formation"))          # v1.2.0
+    multi_sync.spacing = _formations.clamp_spacing(settings.get_setting("sync_formation_spacing"))
 
     def _sync_dispatch(d: dict):
         act = d.get("action")
         if act == "sigil_exit":
             sigil_exit.set_enabled(bool(d.get("on")))
+            return
+        if act == "formation":                         # v1.2.0: Sync Bar formation / distance
+            multi_sync.set_formation(d.get("formation"), d.get("spacing"))
             return
         if act == "follow":
             multi_sync.toggle_follow()

@@ -89,6 +89,31 @@ def set_accent(name: str) -> str:
     return name
 
 
+WORLD_PALETTE: dict | None = None      # v1.2.0 Dynamic Chameleon: world palette over the user's preset (glass only)
+
+
+def apply_palette(p: dict | None) -> None:
+    """Dynamic Chameleon: paint the accent / primary tokens (and the glass tint) with a world palette, or restore the
+    user's own preset with None. `ACCENT_NAME` always stays the user's preset. Callers restyle afterwards."""
+    global ACCENT, ACCENT_HOVER, PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED, PRIMARY_FG, PRIMARY_BORDER, WORLD_PALETTE
+    if not p:
+        WORLD_PALETTE = None
+        set_accent(ACCENT_NAME)
+        return
+    WORLD_PALETTE = dict(p)
+    ACCENT, ACCENT_HOVER = p["accent"], p["hover"]
+    PRIMARY, PRIMARY_HOVER, PRIMARY_PRESSED = p["primary"], p["primary_hover"], p["primary_pressed"]
+    PRIMARY_FG, PRIMARY_BORDER = p["primary_fg"], p["primary_border"]
+
+
+def current_palette() -> dict:
+    """The accent / primary tokens in use (palette dict shape; tint = the glass tint colour)."""
+    return {"accent": ACCENT, "hover": ACCENT_HOVER, "primary": PRIMARY, "primary_hover": PRIMARY_HOVER,
+            "primary_pressed": PRIMARY_PRESSED, "primary_fg": PRIMARY_FG, "primary_border": PRIMARY_BORDER,
+            "tint": glass_tint(), "world": (WORLD_PALETTE or {}).get("world", ""),
+            "label": (WORLD_PALETTE or {}).get("label", "")}
+
+
 def _lum(hex_rgb: str) -> float:
     h = hex_rgb.lstrip("#")
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
@@ -178,6 +203,8 @@ def over(top: str, alpha: float, below: str) -> str:
 
 
 def glass_tint() -> str:
+    if WORLD_PALETTE:                                  # v1.2.0: the world tints the glass reflections too
+        return WORLD_PALETTE.get("tint") or ACCENT
     return ACCENT if GLASS_TINT == "accent" else _TINT_HEX[GLASS_TINT]
 
 

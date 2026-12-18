@@ -101,6 +101,8 @@ class Controller(QObject):
     deck_changed = pyqtSignal(dict)                  # Deck Viewer snapshot: {ok, code, client, deck_name, main, tc, sections}
     theme_changed = pyqtSignal(str)                  # UI theme applied live (Settings -> Appearance): classic | liquid_glass
     combat_cam_changed = pyqtSignal(dict)            # v1.1.3 in-combat freecam mode: {in_battle, client, mode, orbit, can_select}
+    duel_live = pyqtSignal(dict)                     # v1.2.0 tracked client: {client, zone, in_battle, hp, max_hp}
+    duel_report = pyqtSignal(dict)                   # v1.2.0 Post-Duel Report (src.duel_report)
 
     def __init__(self):
         super().__init__()
@@ -308,6 +310,37 @@ class Controller(QObject):
         if self.setting("sync_sigil_exit", False) is not on:
             self.save_local_setting("sync_sigil_exit", on)
         self.sync_action("sigil_exit", on=on)
+
+    # ---- v1.2.0: tracked client live state + Post-Duel Report ----
+    def push_duel_live(self, d: dict):
+        self._duel_live = dict(d or {})
+        self.duel_live.emit(dict(self._duel_live))
+
+    def last_duel_live(self) -> dict:
+        return dict(getattr(self, "_duel_live", {}) or {})
+
+    def push_duel_report(self, rep: dict):
+        if rep and rep.get("fighters"):
+            self._duel_report = dict(rep)
+            self.duel_report.emit(dict(rep))
+
+    def last_duel_report(self) -> dict | None:
+        r = getattr(self, "_duel_report", None)
+        return dict(r) if r else None
+
+    def set_formation(self, kind: str | None = None, spacing: float | None = None):
+        """Sync Bar formation / distance: saved locally and sent live to the backend runner."""
+        from src import formations as F
+        if kind is not None:
+            kind = F.resolve(kind)
+            if self.setting("sync_formation", "stack") != kind:
+                self.save_local_setting("sync_formation", kind)
+        if spacing is not None:
+            spacing = int(F.clamp_spacing(spacing))
+            if self.setting("sync_formation_spacing", 90) != spacing:
+                self.save_local_setting("sync_formation_spacing", spacing)
+        self.sync_action("formation", formation=F.resolve(self.setting("sync_formation", "stack")),
+                         spacing=F.clamp_spacing(self.setting("sync_formation_spacing", 90)))
 
     def orbit_prefs(self) -> dict:
         from src.combat_orbit import sanitize_prefs
@@ -679,7 +712,7 @@ class MockController(Controller):
 
 UI_EVENTS = ("UpdateHookedClients", "REResult", "ClientStatus", "CurrentPosReply", "TeleportResult", "QuestProgress",
              "RadarSnapshot", "RadarAction", "EngineHealth", "SyncStatus", "ZonePOIs", "TravelStatus", "Worlds",
-             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot", "CombatCamStatus")
+             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot", "CombatCamStatus", "DuelLive", "DuelReport")
 """Backend -> UI command types `QueueController.on_backend` turns into signals. The GUI queue pump (src.gui.main)
 forwards exactly this list: a type handled here but missing from the pump is silently dropped (v1.1.0: Radar stuck on
 "Waiting for a hooked client...", Engine Health stuck on "Checking...", Sync Bar status never updated)."""
@@ -753,6 +786,12 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.CombatCamStatus:
             self.combat_cam_changed.emit(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.DuelLive:
+            self.push_duel_live(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.DuelReport:
+            self.push_duel_report(dict(com.data or {}))
             return
         if com.com_type is not GUICommandType.UpdateHookedClients:
             return

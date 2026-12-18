@@ -751,6 +751,11 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
         ui_ctl.attach_ctx(ctx)
         shell.attach_controller(ui_ctl)
         shell.quest_badge.text_changed.connect(hud.set_extra)
+        # v1.2.0: Dynamic Chameleon (world tint) + low-HP glass rim, and the Post-Duel Report popup
+        from src.ui.chameleon_ctl import ChameleonController
+        from src.ui.widgets.duel_report_card import attach_report_popup
+        window._chameleon = ChameleonController(ui_ctl, window)
+        window._report_popup = attach_report_popup(ui_ctl, window)
         ui_ctl.close_requested.connect(window.close)
         ui_ctl.update_checked.connect(lambda rel, _e, _m: shell.sidebar.set_update(rel.version if rel else None))
         shell.sidebar.update_clicked.connect(settings_page.show_update)

@@ -154,6 +154,8 @@ class GUICommandType(Enum):
     DeckSnapshot = auto()      # Backend -> GUI: data = dict(ok, code, client, deck_name, main, tc, sections)
     CombatCamMode = auto()     # GUI -> Backend: data = str free | spectator (in-combat freecam mode, refused outside a duel)
     CombatCamStatus = auto()   # Backend -> GUI: data = dict(in_battle, client, mode, orbit, can_select)
+    DuelLive = auto()          # Backend -> GUI: data = dict(client, zone, in_battle, hp, max_hp) of the tracked client (v1.2.0)
+    DuelReport = auto()        # Backend -> GUI: data = Post-Duel Report dict (src.duel_report.build_report)
 
 
 

@@ -76,6 +76,12 @@ DEFAULT_SETTINGS = {
     "minimap_zoom_index": None,      # v1.1.3: index into the extended radar.ZOOM_LEVELS (None = migrate minimap_zoom)
     "sync_sigil_exit": False,        # v1.1.3 Sync Bar: the others leave the sigil countdown when one client walks off
     "orbit_prefs": {},               # v1.1.3 Combat orbit: {radius, height, speed, reverse} (GUI-only, sent as OrbitConfig)
+    # v1.2.0 (GUI-only, applied live)
+    "sync_formation": "stack",       # Sync Bar formation: stack | v | bodyguard | file | orbit (src.formations)
+    "sync_formation_spacing": 90,    # distance between followers (world units, 40..400)
+    "glass_world_tint": False,       # Liquid Glass 3D: Dynamic Chameleon (accent + glass tint follow the client's world)
+    "glass_low_hp": False,           # Liquid Glass 3D: soft red pulsing glass rim under 25 % HP in combat
+    "duel_report_popup": True,       # show the Post-Duel Report card when a duel ends (Stats keeps the last one anyway)
     "minimap_geometry": None,        # [x, y, w, h] once moved / resized; None = top-right of the game window
     "minimap_hotkey": "Alt+M",
     # v1.1.2 (GUI-only as well)

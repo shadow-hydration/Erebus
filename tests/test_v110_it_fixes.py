@@ -228,4 +228,4 @@ def test_wait_hooks_ready_names_waiting_hook_and_times_out():
 
 def test_version_is_current():
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.1.3"
+    assert APP_VERSION == "1.2.0"

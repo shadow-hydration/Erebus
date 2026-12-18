@@ -5,7 +5,26 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.1.3**
+**Version 1.2.0**
+
+### New in 1.2.0
+- **Dynamic Chameleon** (`Settings -> Appearance`, Liquid Glass 3D only, off by default): the accent colour and the glass
+  reflections glide (about 0.8 s) to a curated palette of the world the selected client is in: Wizard City,
+  Krokotopia, Marleybone, MooShu, Dragonspyre, Grizzleheim, Celestia, Wysteria, Zafaria, Avalon, Azteca, Khrysalis,
+  Polaris, Mirage, Empyrea, Karamelle, Lemuria, Novus, Wallaru, Aquila, Arcanum, Darkmoor, Ahmarra. Every palette is
+  contrast-checked (accent >= 4.5:1 on the darkest and brightest glass, white button text >= 4.5:1); housing and unknown
+  places keep your own accent. The number of restyle steps adapts to the speed of the machine.
+- **Low HP warning** (same place, optional): the window rim pulses softly red while the selected wizard is in a duel
+  under 25 % HP.
+- **Choreographed formations** (Workspace Sync Bar, 2+ hooked clients): `Stack` (classic ring, default), `V formation`
+  (behind the leader, left / right), `Bodyguards` (at the leader's sides), `Single file` (behind, opposite to the
+  leader's facing) and `Rotating orbit` (the others circle the leader slowly), with a distance slider (40-400). Used by
+  Follow and Sync teleport; the maths is in `src/formations.py`.
+- **Post-Duel Report & DPS meter** (Stats page + a popup at the end of a duel): every participant's HP is read twice a
+  second during the duel; the card shows result, duration, rounds, damage MVP, record hit and per-participant damage
+  bars, plus damage taken / healed. Damage dealt is credited to the participant that had just spent pips; what cannot
+  be tied to one caster (DoTs, 0-pip spells, two casts at once) is shown as `Unattributed`, never guessed. Team totals
+  are exact. `Export PNG`, `Copy image` and `Copy text` (Discord ready).
 
 ### New in 1.1.3
 - **Sync sigil exit** (Workspace Sync Bar, mirrored in `Settings -> Sigil`, off by default): when 2 or more hooked clients

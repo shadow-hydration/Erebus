@@ -48,16 +48,20 @@ class ClientState:
     pos: tuple[float, float, float] | None
     in_combat: bool = False
     loading: bool = False
+    yaw: float | None = None          # v1.2.0: leader facing for the shaped formations (None = unreadable -> 0)
 
 
 def follow_plan(leader: ClientState, followers: list[ClientState], *, threshold: float = FOLLOW_DISTANCE,
-                force: bool = False, spacing: float = FORMATION_SPACING) -> list[tuple[str, str, Any]]:
-    """[(key, action, arg)] with action: teleport (arg xyz) | travel (arg zone) | stay (arg reason)."""
+                force: bool = False, spacing: float = FORMATION_SPACING, kind: str = "stack",
+                t: float = 0.0) -> list[tuple[str, str, Any]]:
+    """[(key, action, arg)] with action: teleport (arg xyz) | travel (arg zone) | stay (arg reason).
+    v1.2.0: `kind` picks the formation (src.formations); 'stack' is the classic ring, unchanged."""
+    from src import formations as F
     if leader.loading or leader.pos is None or not leader.zone:
         return [(f.key, "stay", "leader_unavailable") for f in followers]
-    offsets = formation(len(followers), spacing)
+    targets = F.slots(kind, leader.pos, len(followers), leader.yaw, spacing, t)
     plan = []
-    for f, (dx, dy) in zip(followers, offsets):
+    for f, slot in zip(followers, targets):
         if f.loading:
             plan.append((f.key, "stay", "loading"))
         elif f.in_combat:
@@ -66,8 +70,8 @@ def follow_plan(leader: ClientState, followers: list[ClientState], *, threshold:
             plan.append((f.key, "travel", leader.zone))
         elif f.pos is None:
             plan.append((f.key, "stay", "no_position"))
-        elif force or math.dist(f.pos, leader.pos) > threshold:
-            plan.append((f.key, "teleport", (leader.pos[0] + dx, leader.pos[1] + dy, leader.pos[2])))
+        elif force or F.needs_move(kind, f.pos, slot, leader.pos, threshold=threshold):
+            plan.append((f.key, "teleport", slot))
         else:
             plan.append((f.key, "stay", "close"))
     return plan
@@ -100,9 +104,14 @@ class MultiSync:
                  notify: Callable[[dict], None], log: Callable[[str, str], None],
                  teleport: Callable[[Any, tuple], Awaitable[None]], travel: Callable[[Any, str], Awaitable[None]],
                  press_x: Callable[[list], Awaitable[None]], drink: Callable[[Any], Awaitable[None]],
-                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep):
+                 sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+                 clock: Callable[[], float] | None = None):
+        import time as _time
         self._clients, self._leader, self._notify, self._log = get_clients, get_leader, notify, log
         self._teleport, self._travel, self._press_x, self._drink, self._sleep = teleport, travel, press_x, drink, sleep
+        self._clock = clock or _time.monotonic
+        self.formation = "stack"                   # v1.2.0: Sync Bar formation (src.formations)
+        self.spacing = FORMATION_SPACING
         self.follow_task: asyncio.Task | None = None
         self._travels: dict[str, asyncio.Task] = {}
         self.join_task: asyncio.Task | None = None
@@ -122,14 +131,30 @@ class MultiSync:
             combat = bool(await c.in_battle())
         except Exception:
             combat = True                          # unknown -> never move it
-        pos = None
+        pos, yaw = None, None
         if not loading:
             try:
                 p = await c.body.position()
                 pos = (float(p.x), float(p.y), float(p.z))
             except Exception:
                 pos = None
-        return ClientState(key, zone, pos, combat, loading)
+            if pos is not None and self.formation not in ("stack", "orbit"):
+                try:
+                    y = float(await c.body.yaw())
+                    yaw = y if math.isfinite(y) else None
+                except Exception:
+                    yaw = None
+        return ClientState(key, zone, pos, combat, loading, yaw)
+
+    def set_formation(self, kind=None, spacing=None) -> dict:
+        """Sync Bar formation / distance (applied from the next follow tick or Sync teleport)."""
+        from src import formations as F
+        if kind is not None:
+            self.formation = F.resolve(kind)
+        if spacing is not None:
+            self.spacing = F.clamp_spacing(spacing)
+        self._emit("formation", "set", formation=self.formation, spacing=self.spacing)
+        return {"formation": self.formation, "spacing": self.spacing}
 
     def _split(self):
         clients = list(self._clients() or [])
@@ -149,7 +174,7 @@ class MultiSync:
             return []
         ls = await self.state(leader)
         states = [await self.state(f) for f in followers]
-        plan = follow_plan(ls, states, force=force)
+        plan = follow_plan(ls, states, force=force, kind=self.formation, spacing=self.spacing, t=self._clock())
         by_key = {client_key(f): f for f in followers}
         for key, act, arg in plan:
             c = by_key[key]
@@ -176,7 +201,8 @@ class MultiSync:
         try:
             while True:
                 await self.sync_once(force=False, action="follow")
-                await self._sleep(FOLLOW_INTERVAL)
+                from src import formations as F
+                await self._sleep(F.follow_interval(self.formation, FOLLOW_INTERVAL))
         except asyncio.CancelledError:
             pass
 
