@@ -1,5 +1,6 @@
 import asyncio
 from src.erebus_core import Keycode, Client, XYZ
+from src.erebus_core.mouse_handler import runner_paused
 from loguru import logger
 from src.teleport_math import navmap_tp, collision_tp, calc_FrontalVector, are_xyzs_within_threshold
 from src.utils import is_visible_by_path, click_window_by_path, wait_for_zone_change, auto_potions, logout_and_in, is_free, get_quest_name, collect_wisps
@@ -96,6 +97,9 @@ class Sigil():
 		# Waits for the client to walk near a sigil
 		while self.client.sigil_status:
 			await asyncio.sleep(0.25)
+			if await runner_paused(self.client):	# v1.2.2: Crown Shop open: hook released, wait
+				await asyncio.sleep(0.75)
+				continue
 			if not await is_visible_by_path(self.client, team_up_button_path):
 				pass
 

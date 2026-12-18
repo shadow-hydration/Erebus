@@ -5,7 +5,17 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.1**
+**Version 1.2.2**
+
+### New in 1.2.2
+- **No more Crown Shop clicks / frozen mouse after fleeing a dungeon**: fleeing and re-entering the same dungeon could
+  leave the combat buttons in the game's UI tree hidden with a collapsed (0, 0) rectangle, so a click landed on the
+  Crown Shop button in the top-left corner and the mouseless hook kept the real mouse frozen. Every UI click now
+  requires the node and all its ancestors to be visible, the client not to be loading and a real rectangle (> 4 px,
+  not at (0, 0), not on the Crown Shop corner unless the node is the Crown Shop itself). The mouseless hook is
+  released on any error, zone change, loading screen or runner stop, and a watchdog releases it after 1.5 s without a
+  click. If the Crown Shop window is open, Combat / Sigil / Questing / Dialogue release the hook and wait until it is
+  closed instead of clicking.
 
 ### New in 1.2.1
 - **HUD bar clear of the Crown Shop**: the bar now starts 124 px from the left edge of the game window (it covered the

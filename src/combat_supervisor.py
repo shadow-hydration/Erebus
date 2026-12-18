@@ -9,6 +9,13 @@ from loguru import logger
 REPEAT_LOG_PERIOD = 30.0
 
 
+async def _paused(client) -> bool:
+    if getattr(client, "mouse_handler", None) is None:
+        return False
+    from src.erebus_core.mouse_handler import runner_paused
+    return await runner_paused(client)
+
+
 async def supervise_combat(client, is_target, is_frozen, make_battle, poll: float = 1.0, retry: float = 2.0, stop_after=None):
     """Loop forever (or until `stop_after()` is true, for tests): when `client` is a target and in battle, run
     `make_battle(client).handle_combat()`. Any exception is logged with its traceback and the worker restarts."""
@@ -20,6 +27,8 @@ async def supervise_combat(client, is_target, is_frozen, make_battle, poll: floa
                 await asyncio.sleep(poll)
             first = False
             if not is_target(client) or is_frozen():
+                continue
+            if await _paused(client):                  # v1.2.2: Crown Shop open: hook released, wait instead of clicking
                 continue
             if not await client.in_battle():
                 continue

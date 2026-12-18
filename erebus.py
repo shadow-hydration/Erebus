@@ -23,6 +23,7 @@ from loguru import logger
 
 from src.erebus_core import XYZ, HotkeyListener, Keycode, ModifierKeys, Orient, utils
 from src.erebus_core.client_handler import Client, ClientHandler
+from src.erebus_core.mouse_handler import runner_paused
 from src.erebus_core.scripting import teleport_to_friend_from_list
 from src.erebus_core.sprinter.sprinty_combat import SprintyCombat
 from src.erebus_core.sprinter.wiz_navigator import toZone, toZoneDisplayName
@@ -662,6 +663,13 @@ async def main():
             )
         # raise shadowgui.ToolClosedException
 
+    def _release_mouseless(reason: str):
+        # v1.2.2: a stopped runner never leaves MouselessCursorMoveHook active (the real mouse would stay frozen)
+        for _c in list(walker.clients):
+            _mh = getattr(_c, "mouse_handler", None)
+            if _mh is not None and hasattr(_mh, "reset"):
+                asyncio.create_task(_mh.reset(reason))
+
     async def toggle_combat_hotkey(debug: bool = True):
         global combat_task
         global gui_send_queue
@@ -672,6 +680,7 @@ async def main():
         if not freecam_status:
             if combat_task is not None and not combat_task.cancelled():
                 combat_task.cancel()
+                _release_mouseless("combat stopped")
                 combat_task = None
                 if debug:
                     logger.debug("Combat hotkey pressed, disabling auto combat.")
@@ -704,6 +713,7 @@ async def main():
             if dialogue_task is not None and not dialogue_task.cancelled():
                 side_quest_status = False
                 dialogue_task.cancel()
+                _release_mouseless("dialogue stopped")
                 dialogue_task = None
                 logger.debug("Dialogue hotkey pressed, disabling auto dialogue.")
                 gui_send_queue.put(
@@ -756,6 +766,7 @@ async def main():
 
             if sigil_task is not None and not sigil_task.cancelled():
                 sigil_task.cancel()
+                _release_mouseless("sigil stopped")
                 sigil_task = None
                 logger.debug("Sigil hotkey pressed, disabling auto sigil.")
                 gui_send_queue.put(
@@ -776,6 +787,7 @@ async def main():
                         )
                     )
                     questing_task.cancel()
+                    _release_mouseless("questing stopped")
                     for p in walker.clients:
                         p.questing_status = False
                     questing_status = False
@@ -969,6 +981,7 @@ async def main():
                     )
                 )
                 questing_task.cancel()
+                _release_mouseless("questing stopped")
                 questing_task = None
 
             else:
@@ -984,6 +997,7 @@ async def main():
                         )
                     )
                     sigil_task.cancel()
+                    _release_mouseless("sigil stopped")
                     sigil_task = None
                     for p in walker.clients:
                         p.sigil_status = False
@@ -1460,7 +1474,7 @@ async def main():
         # auto advances dialogue for every client, individually and concurrently
         async def async_dialogue(client: Client):
             while True:
-                if not freecam_status and client in _targets("dialogue"):
+                if not freecam_status and client in _targets("dialogue") and not await runner_paused(client):
                     if await is_visible_by_path(client, advance_dialog_path):
                         if (
                             await is_visible_by_path(client, decline_quest_path)
@@ -1484,6 +1498,8 @@ async def main():
             while True:
                 await asyncio.sleep(1)
 
+                if await runner_paused(client):              # v1.2.2: Crown Shop open: wait, never click in a loop
+                    continue
                 if client in _targets("questing") and questing_status:
                     if questing_leader_pid is not None and len(_targets("questing")) > 1:
                         if client.process_id == questing_leader_pid:
@@ -1544,6 +1560,7 @@ async def main():
                                 f"Questing appears to have halted - restarting."
                             )
                             questing_task.cancel()
+                            _release_mouseless("questing stopped")
                             questing_task = None
                             await asyncio.sleep(1.0)
 
@@ -1860,6 +1877,7 @@ async def main():
                     client in _targets("sigil")
                     and client.sigil_status
                     and not freecam_status
+                    and not await runner_paused(client)
                 ):
                     sigil = Sigil(client, _targets("sigil"), sigil_leader_pid)
                     await sigil.wait_for_sigil()
