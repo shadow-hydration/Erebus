@@ -1,4 +1,6 @@
-# Publishes the prepared draft releases on their scheduled dates (17:00 UTC = 18:00 Europe/Rome), never as Latest.
+# Publishes the prepared draft releases on their scheduled dates (17:00 UTC = 18:00 Europe/Rome).
+# v1.0.1 is the public Latest since 19 Dec 2026; v1.0.2 / v1.1.0 come out as history (not Latest);
+# v1.3.0 comes out on 1 Jan 2027 and becomes Latest (the in-app updater reads /releases/latest).
 # GitHub runs `schedule` triggers only from the default branch (main).
 name: Scheduled releases
 
@@ -6,10 +8,11 @@ on:
   schedule:
     - cron: '0 17 24 12 *'   # v1.0.2 - 24 Dec 2026
     - cron: '0 17 31 12 *'   # v1.1.0 - 31 Dec 2026
+    - cron: '0 17 1 1 *'     # v1.3.0 - 1 Jan 2027 (Latest)
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to publish now (v1.0.2 or v1.1.0). Empty = the one scheduled for today (UTC).'
+        description: 'Tag to publish now (v1.0.2, v1.1.0 or v1.3.0). Empty = the one scheduled for today (UTC).'
         required: false
         default: ''
 
@@ -34,17 +37,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          year="$(date -u +%Y)"
-          day="$(date -u +%m-%d)"
-          if [ "$year" != "2026" ]; then
-            echo "Year $year is not 2026: nothing to publish."
-            exit 0
-          fi
+          day="$(date -u +%Y-%m-%d)"
 
           case "$day" in
-            12-24) scheduled="v1.0.2" ;;
-            12-31) scheduled="v1.1.0" ;;
-            *)     scheduled="" ;;
+            2026-12-24) scheduled="v1.0.2" ;;
+            2026-12-31) scheduled="v1.1.0" ;;
+            2027-01-01) scheduled="v1.3.0" ;;
+            *)          scheduled="" ;;
           esac
 
           tag="$scheduled"
@@ -56,7 +55,7 @@ jobs:
             exit 0
           fi
           case "$tag" in
-            v1.0.2|v1.1.0) ;;   # v1.0.1 was published by hand on 19 Dec 2026
+            v1.0.2|v1.1.0|v1.3.0) ;;   # v1.0.1 was published by hand on 19 Dec 2026
             *) echo "::error::'$tag' is not one of the scheduled releases."; exit 1 ;;
           esac
 
@@ -69,6 +68,9 @@ jobs:
             exit 0
           fi
 
-          # v1.3.0 (19 Dec 2026) is already the public Latest: these older snapshots are published as history only
-          gh release edit "$tag" --draft=false --latest=false
+          if [ "$tag" = "v1.3.0" ]; then
+            gh release edit "$tag" --draft=false --latest           # 1 Jan 2027: the new Latest
+          else
+            gh release edit "$tag" --draft=false --latest=false     # older snapshot: history, v1.0.1 stays Latest
+          fi
           gh release view "$tag" --json tagName,isDraft,url

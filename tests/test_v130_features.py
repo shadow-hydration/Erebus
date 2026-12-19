@@ -704,7 +704,7 @@ def test_version_readme_and_schedule():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "**Version 1.3.0**" in readme and "### New in 1.3.0" in readme and "login-it.eu.wizard101.com" in readme
     sched = (ROOT / "RELEASE_SCHEDULE.md").read_text(encoding="utf-8")
-    assert "### v1.3.0: 19 dic 2026" in sched and "**IT**" in sched.split("v1.3.0: 19 dic")[1]      # public on 19 dic 2026
+    assert "### v1.3.0: 1 gen 2027" in sched and "**IT**" in sched.split("v1.3.0: 1 gen")[1]      # scheduled: 1 gen 2027
     for d, v in (("mer 23 dic 2026", "v1.3.1"), ("dom 27 dic 2026", "v1.3.2"), ("gio 31 dic 2026", "v1.3.3"),
                  ("lun 4 gen 2027", "v1.4.0")):                                   # then every 4 days
         assert f"**{d}** | {v} |" in sched, d

@@ -1,23 +1,26 @@
 # Erebus: piano rilasci (ogni 4 giorni, dal 19 dic 2026)
 
-Piano aggiornato il **19 dic 2026**: **v1.3.0** esce oggi come release pubblica e contiene tutto il lavoro delle
+Piano aggiornato il **19 dic 2026**: **v1.3.0** è una bozza su GitHub (pubblicata per errore il 19 dic e rimessa in
+bozza lo stesso giorno) e esce **ven 1 gen 2027, 17:00 UTC** come Latest; contiene tutto il lavoro delle
 versioni intermedie v1.1.1 -> v1.2.5 (non escono più da sole: la catena locale `v1.1.0 -> ... -> v1.3.0` è lineare e
 v1.3.0 ne è la cima). Da qui una release **ogni 4 giorni** (cadenza 3-5 giorni), alle 17:00 UTC (18:00 in Italia).
 
 | # | Data | Versione | Contenuto previsto |
 |---|---|---|---|
-| 0 | **sab 19 dic 2026** | **v1.3.0** | rilascio pubblico (UI compatta, barra Missioni/Mondo, Combat Cam *Segui i lanci*, 4 script multibox, fix ShadowLang / Friend TP / diagnostica Ctrl+9) |
+| 0 | **ven 1 gen 2027** | **v1.3.0** | uscita automatica come Latest (UI compatta, barra Missioni/Mondo, Combat Cam *Segui i lanci*, 4 script multibox, fix ShadowLang / Friend TP / diagnostica Ctrl+9) |
 | 1 | **mer 23 dic 2026** | v1.3.1 | offset `[combat-cam]` del client IT dal log di un duello reale; nomi reali di finestre / pulsanti usati dagli script |
 | 2 | **dom 27 dic 2026** | v1.3.2 | rifiniture UX multibox, eventuali tasti rapidi senza script, polish della regia |
 | 3 | **gio 31 dic 2026** | v1.3.3 | bugfix dal feedback dei tester; controllo della build completa, incluso `wizpatch.exe` |
 | 4 | **lun 4 gen 2027** | v1.4.0 | prossimo blocco di nuove funzionalità |
 
 Le date e i contenuti da v1.3.1 in poi sono un piano, non un impegno: ogni release esce solo con `pytest`,
-`tests/gui_smoke.py` e `build_exe.bat` verdi.
+`tests/gui_smoke.py` e `build_exe.bat` verdi. **Da riallineare**: con v1.3.0 spostata al 1 gen 2027, le date di
+v1.3.1 / v1.3.2 / v1.3.3 qui sopra cadono prima di v1.3.0.
 
-**v1.0.1** pubblicata a mano il 19 dic 2026 come storico (`--latest=false`). Bozze storiche ancora su GitHub: **v1.0.2** (gio 24 dic 2026) e **v1.1.0** (gio 31 dic 2026)
-escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 UTC) solo come storico, con
-`--latest=false`: la release "Latest" (quella che legge l'avviso aggiornamenti dell'app) resta v1.3.0.
+**v1.0.1** è la release pubblica **Latest** dal 19 dic 2026 (quella che legge l'avviso aggiornamenti dell'app).
+`.github/workflows/scheduled-releases.yml` (17:00 UTC) pubblica poi: **v1.0.2** (gio 24 dic 2026) e **v1.1.0**
+(gio 31 dic 2026) solo come storico (`--latest=false`, v1.0.1 resta Latest), e **v1.3.0** (ven 1 gen 2027) con
+`--latest`, che da quel giorno diventa la Latest.
 
 ---
 
@@ -36,7 +39,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 
 ## Changelog per gli utenti
 
-### v1.1.1 (inclusa in v1.3.0, 19 dic 2026)
+### v1.1.1 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - Radar: trascina la mappa in ogni direzione, zoom sotto il cursore, pulsante *Ricentra* (o doppio clic, Home, C) e
@@ -60,7 +63,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - *(If the early fixes are applied)* no more Crown Shop clicks or frozen mouse after fleeing a dungeon; HUD moved to
   124 px from the edge, clear of the Crown Shop button.
 
-### v1.1.2 (inclusa in v1.3.0, 19 dic 2026)
+### v1.1.2 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - **Radar 3D**: vista con camera orbitale, pan, zoom, ricentra, segui la direzione, griglia; da qui selezione,
@@ -79,7 +82,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - New **Liquid Glass 3D** theme (intensity, tint, Windows Acrylic/Mica backdrop).
 - HUD transparent by default (outlined text), adjustable opacity.
 
-### v1.1.3 (inclusa in v1.3.0, 19 dic 2026)
+### v1.1.3 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - **Uscita sincronizzata dal sigillo** (Barra Sync, disattivata di default): quando un mago esce dal sigillo durante il
@@ -98,7 +101,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - Stats page: **Stats 3D** (rotatable radar / columns, hover values, Caster vs Target).
 - Deck: the deck name is now shown.
 
-### v1.2.0 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.0 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - **Camaleonte dinamico** (Liquid Glass 3D, opzionale): colore d'accento e riflessi si adattano al mondo in cui sei; il
@@ -114,7 +117,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - **Post-Duel Report / DPS meter**: damage and healing per participant, card on Stats and end-of-duel popup, export
   PNG / copy image / copy text.
 
-### v1.2.1 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.1 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - HUD lontano dal pulsante del **Negozio di Corone** (124 px dal bordo); *HUD offset X / Y* in Impostazioni → Overlay,
@@ -131,7 +134,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - New **Quests** page: every world and zone, completed quests per character (detected when they leave the quest book,
   tickable by hand, *Mark zone completed* / *Reset zone*).
 
-### v1.2.2 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.2 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - Niente più clic sul **Negozio di Corone** né **mouse bloccato** dopo essere fuggiti da un dungeon e rientrati.
@@ -145,7 +148,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
   - The mouse hook is released on any error, zone change or stop, and anyway after 1.5 s without a click.
   - While the Shop is open, Combat / Sigil / Questing / Dialogue wait instead of clicking.
 
-### v1.2.3 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.3 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - Le **missioni attive vengono riconosciute** anche sul client italiano. Prima la pagina Missioni diceva `0 attive`.
@@ -173,7 +176,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - More complete catalog: 1183 quests. Ahmarra goes from 82 to 109, with Western Sea, Eastern Sea, Forbidden City and
   Dark Water Trench.
 
-### v1.2.4 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.4 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - **Popup Regole Boss** sempre in primo piano, in alto al centro della finestra di gioco. Compare quando l'obiettivo
@@ -207,7 +210,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
 - **Deck**: item cards switched off in the spellbook (red X) are no longer counted (they are shown dimmed); Treasure
   Card names are no longer cut off.
 
-### v1.2.5 (inclusa in v1.3.0, 19 dic 2026)
+### v1.2.5 (inclusa in v1.3.0, 1 gen 2027)
 
 **IT**
 - **Combat Cam fluida a 60 / 90 / 120 Hz** (pagina Camera → Combat Orbit Cam). La vecchia orbita scriveva la camera
@@ -289,7 +292,7 @@ escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 U
   (0, 0, 0) of a client without a quest). The online friends list is found on the Italian client too. **Friend TP key
   is now Ctrl+B** (an untouched old 8 is moved once).
 
-### v1.3.0: 19 dic 2026
+### v1.3.0: 1 gen 2027
 
 **IT**
 - **Avvio rapido (Fast Launcher)** nella pagina Launcher → *Avvio del gioco*: avvia direttamente
