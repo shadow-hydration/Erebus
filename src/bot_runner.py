@@ -47,8 +47,15 @@ class BotStatus:
 
 
 def format_diagnostic(name: str, exc: BaseException, text: str, line: int | None = None) -> str:
-    """'<file>:<line>: <Type>: <message>' plus the offending source line when known."""
+    """'<file>:<line>: <Type>: <message>' plus the offending source line when known. An ExceptionGroup (a ShadowLang
+    TaskGroup over several clients) is shown as its first real error, e.g. a TeleportFailed, not 'unhandled errors'."""
+    more = 0
+    while isinstance(exc, BaseExceptionGroup) and exc.exceptions:
+        more += len(exc.exceptions) - 1
+        exc = exc.exceptions[0]
     msg = str(exc).strip()
+    if more:
+        msg = f"{msg} (+{more} more)" if "\n" not in msg else msg.replace("\n", f" (+{more} more)\n", 1)
     if line is None:  # parser/tokenizer errors carry 'Line: N' in the message
         import re
         m = re.search(r"Line:\s*(\d+)", msg) or re.search(r"line_info.*?line=?(\d+)", msg)

@@ -466,14 +466,20 @@ async def friend_teleport_sync(clients: list[erebus_core.Client], debug: bool):
     # uses the util for porting to friend via the friends list. Sends every client to p1. I really don't like this function, or this code, but it works and people want it so I have to have it in here sadly. Might rewrite it someday.
     if debug:
         logger.debug("Friend TP hotkey pressed, friend teleporting all clients to p1.")
+    # v1.2.5: each client gets limited tries with backoff and a cooldown after a failure (src.tp_guard): pressing the
+    # key again while the friend cannot be reached logs why instead of clicking the friend list again
+    from src import tp_guard as _tp_guard
     child_clients = clients[1:]
+    if not child_clients:
+        logger.warning("Friend TP: only one client hooked, nobody to teleport")
+        return
     for p in child_clients:
-        async with p.mouse_handler:
-            try:
-                await teleport_to_friend_from_list(client=p, icon_list=1, icon_index=50)
-            except Exception as e:
-                logger.error(e)
-                await asyncio.sleep(0)
+        try:
+            await _tp_guard.friend_teleport(p, icon_list=1, icon_index=50)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"Friend TP: {e}")
 
 
 def _title_match(needle, client) -> bool:

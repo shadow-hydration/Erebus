@@ -36,6 +36,18 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   kept). New **Settings → Combat → Start automatically in battle** (default **off**). Clicks from the Combat worker
   are refused while Combat is off, it waits for a readable duel before playing, and the protected Crown Shop corner
   never shrinks below 115 × 100 px (a low UI scale read on the first battle tick used to shrink it).
+- **`mass clickwindow` fixed** (legacy and ShadowLang bots). Since the 1.2.2 click guards, a window that exists but is
+  hidden on ONE client raised an error: the legacy bot stopped, ShadowLang also cancelled the click on every other
+  client. Now each client is handled on its own and logged (`clicked` / `window not found` / `click refused: …`), the
+  bot keeps going, a visible node is preferred over a hidden one with the same name, names are matched ignoring case
+  and spaces (and one missing / extra container level is tolerated when the top window matches), and a client that
+  hangs times out after 10 s. Legacy `click X Y` works again.
+- **No more teleport spam.** Friend TP (hotkey, bots, questing) tries at most 3 times with a short backoff, never
+  retries what cannot work (no friends online, friend not in the list, click refused), then waits 15 → 120 s before
+  that client tries the same friend again, with a readable error. Raw XYZ / quest TP refuse an invalid target (missing,
+  NaN, out of range, the (0, 0, 0) of a client without a quest). The online friends list is found on Italian clients
+  too and is cycled at most 8 times; popups are clicked at most 10 times. **Friend TP key is now Ctrl+B** (an
+  untouched old 8 is moved once).
 
 ### New in 1.2.4
 - **Boss Rules popup (always on top, top centre of the game window)**: when the tracked quest's goal or the current

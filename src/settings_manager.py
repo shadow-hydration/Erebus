@@ -43,6 +43,7 @@ DEFAULT_SETTINGS = {
     # counts); entering a battle never starts Combat otherwise (src.combat_optin)
     "combat_auto_start": False,
     "combat_optin_migrated": False,
+    "friend_tp_hotkey_migrated": False,      # v1.2.5: untouched plain-8 Friend TP moved to Ctrl+B once
     # [client]
     # Arms freeform window resizing on game clients: a draggable resize border plus
     # automatic camera-aspect correction so the 3D view fills any window size
@@ -168,12 +169,17 @@ DEFAULT_HOTKEYS = {
     "mass_tp": {"key": "F6", "modifiers": []},
     "xyz_sync": {"key": "F8", "modifiers": []},
     "x_press": {"key": "X", "modifiers": []},
-    "friend_tp": {"key": "EIGHT", "modifiers": []},
+    "friend_tp": {"key": "B", "modifiers": ["CTRL"]},          # v1.2.5: was plain 8 (typed by mistake, next to 9)
     "kill_tool": {"key": "F9", "modifiers": []},
     "toggle_auto_pet": None,
     "toggle_auto_potion": None,
     "toggle_drops": None,
 }
+
+# (action, old default, new default, settings flag): moved once by SettingsManager._migrate_hotkey_defaults
+HOTKEY_MIGRATIONS = (
+    ("friend_tp", {"key": "EIGHT", "modifiers": []}, {"key": "B", "modifiers": ["CTRL"]}, "friend_tp_hotkey_migrated"),
+)
 
 # Maps ini key names -> action_id
 _INI_KEY_MAP = {
@@ -255,6 +261,28 @@ class SettingsManager:
             self._data["hotkeys"] = dict(DEFAULT_HOTKEYS)
             self._save()
         self._migrate_combat_optin()
+        self._migrate_hotkey_defaults()
+
+    def _migrate_hotkey_defaults(self):
+        """v1.2.5, once per entry of HOTKEY_MIGRATIONS: an untouched old default moves to the new one, unless another
+        action already uses the new keys; a key the user chose is kept."""
+        from src.combat_optin import _same_binding
+        hks = self._data.setdefault("hotkeys", {})
+        s = self._data.setdefault("settings", {})
+        changed = False
+        for action, old, new, flag in HOTKEY_MIGRATIONS:
+            if self.get_setting(flag) is True:
+                continue
+            s[flag] = True
+            changed = True
+            taken = any(_same_binding(b, new) for a, b in hks.items() if a != action)
+            if _same_binding(hks.get(action), old) and not taken:
+                hks[action] = dict(new, modifiers=list(new["modifiers"]))
+        if changed:
+            try:
+                self._save()
+            except OSError:
+                pass
 
     def _migrate_combat_optin(self):
         """v1.2.5 fix, once: Combat auto-start back to OFF (legacy keys cleared) and the untouched old plain-9 Combat

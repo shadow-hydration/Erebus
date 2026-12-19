@@ -14,6 +14,7 @@ from src.erebus_core.memory import DynamicClientObject
 from src.erebus_core.scripting import teleport_to_friend_from_list
 from src.sprinty_client import SprintyClient
 from src.utils import *
+from src import tp_guard as _tp_guard
 from src.paths import *
 from thefuzz import fuzz
 
@@ -195,8 +196,13 @@ class Quester():
                         # teleport to leader
                         await c.send_key(Keycode.F, 0.1)
                         ##############################################
-                        async with c.mouse_handler:
-                            await teleport_to_friend_from_list(c, name=self.current_leader_client.wizard_name)  # icon_list=1, icon_index=self.current_leader_client.questing_friend_teleport_icon)
+                        # v1.2.5: limited tries + cooldown per client / leader, so the questing loop cannot spam the
+                        # friend list when the leader is not reachable (src.tp_guard)
+                        try:
+                            await _tp_guard.friend_teleport(c, name=self.current_leader_client.wizard_name)
+                        except _tp_guard.TeleportFailed as e:
+                            logger.warning(f"Questing: {e}")
+                            continue
                         if c_zone != leader_zone:
                             async with c.mouse_handler:
                                 try:
@@ -212,19 +218,16 @@ class Quester():
 
                                     break
                                 except LoadingScreenNotFound:
-                                    print(traceback.print_exc())
-                                    while True:
-                                        await asyncio.sleep(1.0)
+                                    # v1.2.5: was `while True: sleep(1)` (questing hung forever); the TP did not start
+                                    logger.warning(f"Questing: friend TP of {c.title} did not start a loading screen")
+                                    continue
 
                                 was_loading = True
 
                         else:
                             await asyncio.sleep(6.0)
-                            if await is_visible_by_path(c, friend_is_busy_and_dungeon_reset_path):
-                                async with c.mouse_handler:
-                                    while await is_visible_by_path(c, friend_is_busy_and_dungeon_reset_path):
-                                        leader_in_solo_zone = True
-                                        await click_window_by_path(c, friend_is_busy_and_dungeon_reset_path)
+                            if await click_window_until_closed(c, friend_is_busy_and_dungeon_reset_path):   # bounded
+                                leader_in_solo_zone = True
 
                                 solo_zone = await self.current_leader_client.zone_name()
 
@@ -612,8 +615,11 @@ class Quester():
     async def correct_dungeon_desync(self, follower_clients):
         # attempt to correct the desync by simply teleporting all clients to the leader
         async def teleport_to_friend_from_list_wizard_leader_name_mouse_handler(client):
-            async with client.mouse_handler:
-                await teleport_to_friend_from_list(client, name=self.current_leader_client.wizard_name)
+            # v1.2.5: limited tries + cooldown (src.tp_guard); a failure is logged, the others still teleport
+            try:
+                await _tp_guard.friend_teleport(client, name=self.current_leader_client.wizard_name)
+            except _tp_guard.TeleportFailed as e:
+                logger.warning(f"Questing: {e}")
 
         await asyncio.gather(*[teleport_to_friend_from_list_wizard_leader_name_mouse_handler(c) for c in follower_clients])
 
@@ -622,9 +628,7 @@ class Quester():
         # this may fail - some zones cannot be teleported to even if they have public sigils - detect whether this zone is locked off to teleports
         teleport_banned_zone = False
         for c in self.clients:
-                while await is_visible_by_path(c, friend_is_busy_and_dungeon_reset_path):
-                    async with c.mouse_handler:
-                        await click_window_by_path(c, friend_is_busy_and_dungeon_reset_path)
+                if await click_window_until_closed(c, friend_is_busy_and_dungeon_reset_path):   # bounded (v1.2.5)
                     teleport_banned_zone = True
 
         await asyncio.sleep(.5)

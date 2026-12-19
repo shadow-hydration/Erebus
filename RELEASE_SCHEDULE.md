@@ -307,6 +307,16 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   te resta). Nuova opzione **Impostazioni → Combattimento → Auto-avvia in combattimento** (spenta). I click del
   Combattimento vengono rifiutati quando è spento, aspetta un duello leggibile prima di giocare e l'angolo protetto
   del Negozio di Corone non scende mai sotto 115 × 100 px.
+- **`mass clickwindow` di nuovo funzionante** (bot legacy e ShadowLang). Dalle protezioni della 1.2.2, una finestra
+  presente ma nascosta su UN solo client generava un errore: il bot legacy si fermava, ShadowLang annullava anche il
+  click sugli altri client. Ora ogni client fa da sé e ha la sua riga di log (cliccato / finestra non trovata / click
+  rifiutato), il bot prosegue, tra due nodi con lo stesso nome vince quello visibile, i nomi si confrontano ignorando
+  maiuscole e spazi e un client bloccato si ferma dopo 10 s. Torna a funzionare anche `click X Y` nei bot legacy.
+- **Niente più TP a vuoto.** Il Friend TP (tasto, bot, questing) prova al massimo 3 volte con brevi pause, non riprova
+  ciò che non può riuscire (nessun amico online, amico non in lista, click rifiutato) e poi aspetta da 15 a 120 s prima
+  di ritentare lo stesso amico, con un errore leggibile. I TP su coordinate rifiutano bersagli non validi (mancanti,
+  fuori scala, lo (0, 0, 0) di un client senza missione). La lista Amici online si trova anche sul client italiano.
+  **Il tasto Friend TP ora è Ctrl+B** (il vecchio 8 non modificato viene spostato una volta).
 
 **EN**
 - **Smooth Combat Cam at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old orbit wrote the camera from the
@@ -336,3 +346,13 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   **Ctrl+9** (an untouched old 9 is moved once, a key you chose is kept). New **Settings → Combat → Start
   automatically in battle** (off). Combat clicks are refused while it is off, it waits for a readable duel before
   playing and the protected Crown Shop corner never shrinks below 115 × 100 px.
+- **`mass clickwindow` works again** (legacy and ShadowLang bots). Since the 1.2.2 click guards, a window that exists
+  but is hidden on ONE client raised an error: the legacy bot stopped, ShadowLang also cancelled the click on every
+  other client. Now each client is handled on its own with its own log line (clicked / window not found / click
+  refused), the bot keeps going, a visible node wins over a hidden one with the same name, names are compared ignoring
+  case and spaces and a hung client stops after 10 s. Legacy `click X Y` works again too.
+- **No more teleport spam.** Friend TP (hotkey, bots, questing) tries at most 3 times with short pauses, never retries
+  what cannot work (no friends online, friend not in the list, click refused), then waits 15 to 120 s before trying the
+  same friend again, with a readable error. Coordinate TPs refuse invalid targets (missing, out of range, the
+  (0, 0, 0) of a client without a quest). The online friends list is found on the Italian client too. **Friend TP key
+  is now Ctrl+B** (an untouched old 8 is moved once).

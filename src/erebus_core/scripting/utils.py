@@ -73,11 +73,30 @@ async def _cycle_to_online_friends(client, friends_list):
 
     right_button = await _maybe_get_named_window(friends_list, "btnListTypeRight")
 
-    while (current_page := await _get_text()) != "Online Friends":
+    # v1.2.5: bounded (it clicked forever when the label never matched) and not tied to the English label
+    seen = []
+    for _ in range(ONLINE_LIST_MAX_CLICKS):
+        current_page = await _get_text()
+        if is_online_friends_label(current_page):
+            return
+        seen.append(current_page)
         await client.mouse_handler.click_window(right_button)
         await maybe_wait_for_value_with_timeout(
             _get_text, value=current_page, inverse_value=True, timeout=5
         )
+    if is_online_friends_label(await _get_text()):
+        return
+    raise ValueError(f"Online friends list not found (list types seen: {', '.join(dict.fromkeys(seen))})")
+
+
+ONLINE_LIST_MAX_CLICKS = 8
+_ONLINE_LABELS = ("online", "in linea", "en ligne", "en línea")
+
+
+def is_online_friends_label(text) -> bool:
+    """'Online Friends' and its translations (the friend list type label); case and spaces ignored."""
+    s = " ".join(str(text or "").split()).casefold()
+    return any(w in s for w in _ONLINE_LABELS)
 
 
 async def _cycle_friends_list(

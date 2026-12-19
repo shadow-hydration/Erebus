@@ -25,6 +25,8 @@ from src.dance_game_hook import attempt_activate_dance_hook
 from src.utils import is_visible_by_path, is_free, get_window_from_path, refill_potions, refill_potions_if_needed \
                     , logout_and_in, click_window_by_path, get_quest_name
 from src.command_parser import teleport_to_friend_from_list
+from src.window_click import click_window_report
+from src.tp_guard import check_xyz, friend_teleport
 from src.config_combat import delegate_combat_configs, default_config
 
 from loguru import logger
@@ -1338,19 +1340,22 @@ class VM:
                         case TeleportKind.position:
                             for client in clients:
                                 pos = await eval_arg(args[1], client)
-                                tg.create_task(client.teleport(pos))
+                                if check_xyz(pos, client.title):          # v1.2.5: never write an invalid XYZ
+                                    tg.create_task(client.teleport(pos))
                         case TeleportKind.plusteleport:
                             for client in clients:
                                 pluspos = await eval_arg(args[1], client)
                                 clientpos = await client.body.position()
                                 newpos = XYZ(clientpos.x + pluspos.x, clientpos.y + pluspos.y, clientpos.z + pluspos.z)
-                                tg.create_task(client.teleport(newpos))
+                                if check_xyz(newpos, client.title):
+                                    tg.create_task(client.teleport(newpos))
                         case TeleportKind.minusteleport:
                             for client in clients:
                                 minuspos = await eval_arg(args[1], client)
                                 clientpos = await client.body.position()
                                 newpos = XYZ(clientpos.x - minuspos.x, clientpos.y - minuspos.y, clientpos.z - minuspos.z)
-                                tg.create_task(client.teleport(newpos))
+                                if check_xyz(newpos, client.title):
+                                    tg.create_task(client.teleport(newpos))
                         case TeleportKind.entity_literal:
                             use_navmap = False
                             if len(args) > 2 and args[-2] == TeleportKind.nav:
@@ -1394,14 +1399,12 @@ class VM:
                             # TODO: "quest" could instead be treated as an XYZ expression or something
                             for client in clients:
                                 pos = await client.quest_position.position()
-                                tg.create_task(collision_tp(client, pos))
+                                if check_xyz(pos, client.title):          # (0, 0, 0) = no quest target
+                                    tg.create_task(collision_tp(client, pos))
                         case TeleportKind.friend_icon:
-                            async def proxy(client: SprintyClient): # type: ignore
-                                # probably doesn't need mouseless
-                                async with client.mouse_handler:
-                                    await teleport_to_friend_from_list(client, icon_list=2, icon_index=0)
+                            # v1.2.5: limited tries + backoff + cooldown, one readable error (src.tp_guard)
                             for client in clients:
-                                tg.create_task(proxy(client))
+                                tg.create_task(friend_teleport(client, icon_list=2, icon_index=0))
                         case TeleportKind.friend_name:
                             name = await eval_arg(args[-1], clients[0])
                             if isinstance(name, str) and name.startswith('$'):
@@ -1409,17 +1412,17 @@ class VM:
                                 if constant_name in self._constants:
                                     name = self._constants[constant_name]
                             
-                            async def proxy(client: SprintyClient): # type: ignore
-                                async with client.mouse_handler:
-                                    await teleport_to_friend_from_list(client, name=name)
                             for client in clients:
-                                tg.create_task(proxy(client))
+                                tg.create_task(friend_teleport(client, name=name))
                         case TeleportKind.client_num:
                             num = await eval_arg(args[-1], clients[0])
                             target_client = self.player_by_num(num)
+                            if target_client is None:
+                                raise VMError(f"teleport to p{num}: there is no client p{num}")
                             target_pos = await target_client.body.position()
-                            for client in clients:
-                                tg.create_task(client.teleport(target_pos))
+                            if check_xyz(target_pos, f"p{num}"):
+                                for client in clients:
+                                    tg.create_task(client.teleport(target_pos))
                         case _:
                             raise VMError(f"Unimplemented teleport kind: {instruction}")
             case "goto":
@@ -1555,10 +1558,9 @@ class VM:
                                 y = await eval_arg(args[2], client)
                                 tg.create_task(proxy(client, x, y))
                             case ClickKind.window:
+                                # v1.2.5: one client hidden / missing the window never cancels the others (src.window_click)
                                 path = await eval_arg(args[1], client)
-                                async def proxy(client: SprintyClient, path: list):
-                                    await click_window_by_path(client, path)
-                                tg.create_task(proxy(client, path))
+                                tg.create_task(click_window_report(client, path))
                             case _:
                                 raise VMError(f"Unimplemented click kind: {instruction}")
             case "tozone":

@@ -648,11 +648,22 @@ async def safe_wait_for_zone_change(self: Client, name: Optional[str] = None, *,
         await asyncio.sleep(sleep_time)
 
 
-async def click_window_until_closed(client: Client, path):
+async def click_window_until_closed(client: Client, path, max_clicks: int = 10, interval: float = 0.25):
+    # v1.2.5: bounded (it was a tight `while visible: click` loop: a popup that did not close was clicked forever)
     if await is_visible_by_path(client, path):
         async with client.mouse_handler:
-            while await is_visible_by_path(client, path):
-                await click_window_by_path(client, path)
+            for _ in range(max(1, max_clicks)):
+                if not await is_visible_by_path(client, path):
+                    break
+                try:
+                    await click_window_by_path(client, path)
+                except ValueError as e:                     # UnsafeClick: refused by the guards, clicking again won't help
+                    logger.warning(f'{client.title}: {"/".join(path)} not closed, click refused: {e}')
+                    break
+                await asyncio.sleep(interval)
+            else:
+                if await is_visible_by_path(client, path):
+                    logger.warning(f'{client.title}: {"/".join(path)} still open after {max_clicks} clicks, giving up')
         return True
 
     else:

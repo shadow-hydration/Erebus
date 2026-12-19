@@ -12,6 +12,8 @@ from src.gui_inputs import is_numeric, param_input
 from src.utils import read_webpage, index_with_str, get_window_from_path, teleport_to_friend_from_list, auto_potions_force_buy, use_potion, is_free, logout_and_in, click_window_by_path, wait_for_visible_by_path, refill_potions, refill_potions_if_needed, wait_for_zone_change
 from src.camera_utils import glide_to, point_to_xyz, rotating_glide_to, orbit
 from src.tokenizer import tokenize
+from src.window_click import mass_click_window
+from src.tp_guard import check_xyz, friend_teleport
 # from src.collision_math import plot_cube
 import re
 from loguru import logger
@@ -184,7 +186,9 @@ async def parse_command(clients: List[Client], command_str: str):
                             await asyncio.gather(*[SprintyClient(p).tp_to_closest_mob() for p in clients])
 
                         case 'quest' | 'questpos' | 'questposition':
-                            await asyncio.gather(*[p.teleport(await clients[0].quest_position.position()) for p in clients])
+                            quest_xyz = await clients[0].quest_position.position()
+                            if check_xyz(quest_xyz, clients[0].title):   # (0, 0, 0) = no quest target
+                                await asyncio.gather(*[p.teleport(quest_xyz) for p in clients])
 
                         case _:
                             client_location = None
@@ -196,12 +200,15 @@ async def parse_command(clients: List[Client], command_str: str):
 
                             # a client title was not provided - user likely listed an actual XYZ coordinate
                             if client_location is None:
-                                xyzs = []
+                                pairs = []
                                 for client in clients:
                                     client_xyzs, _ = await parse_location(split_command, client=client)
-                                    xyzs.append(client_xyzs[0])
+                                    if not client_xyzs:
+                                        raise ValueError(f"teleport: '{split_command[2]}' is neither a client nor an XYZ(...)")
+                                    if check_xyz(client_xyzs[0], client.title):
+                                        pairs.append((client, client_xyzs[0]))
 
-                                await asyncio.gather(*[client.teleport(xyz) for client, xyz in zip(clients, xyzs)])
+                                await asyncio.gather(*[client.teleport(xyz) for client, xyz in pairs])
 
                 case 'walkto' | 'goto':
                     # Walks in a straight line to a given XYZ (Z agnostic)
@@ -293,14 +300,15 @@ async def parse_command(clients: List[Client], command_str: str):
                     # Clicks at a specified screen XY
                     async def command_parser_click_mouse_handler(client):
                         async with client.mouse_handler:
-                            await client.mouse_handler.click(int(split_command[2], int(split_command[3])))
-                        
+                            await client.mouse_handler.click(int(split_command[2]), int(split_command[3]))  # was int(x, base=y)
+
                     await asyncio.gather(*[command_parser_click_mouse_handler(client) for client in clients])
 
 
                 case 'clickwindow':
-                    # Clicks a specific window by path
-                    await asyncio.gather(*[click_window_by_path(client, split_command[2], True) for client in clients])
+                    # Clicks a specific window by path; per client, one client hidden / missing it never stops the
+                    # others or the bot (v1.2.5, src.window_click)
+                    await mass_click_window(clients, split_command[2])
 
                 case 'waitforwindow' | 'waitforpath':
                     # Waits for a specific window (by path) to be visible
@@ -313,20 +321,15 @@ async def parse_command(clients: List[Client], command_str: str):
                     # Teleports specified clients to another via wizard name or icon
                     await asyncio.sleep(.25)
 
+                    # v1.2.5: limited tries + backoff + cooldown, one readable error (src.tp_guard)
                     if split_command[2] == 'icon':
                         # uses fish icon
-                        async def teleport_to_friend_from_list_fish_icon_mouse_handler(client):
-                            await teleport_to_friend_from_list(client, icon_list=2, icon_index=0)
-                            
-                        await asyncio.gather(*[teleport_to_friend_from_list_fish_icon_mouse_handler(client) for client in clients])
-                        
+                        await asyncio.gather(*[friend_teleport(client, icon_list=2, icon_index=0) for client in clients])
+
                     else:
                         # uses provided wizard name
-                        async def teleport_to_friend_from_list_wizard_name_mouse_handler(client):
-                            async with client.mouse_handler:
-                                await teleport_to_friend_from_list(client, name=' '.join(split_command[2:]))
-                            
-                        await asyncio.gather(*[teleport_to_friend_from_list_wizard_name_mouse_handler(client) for client in clients])
+                        name = ' '.join(str(s) for s in split_command[2:])
+                        await asyncio.gather(*[friend_teleport(client, name=name) for client in clients])
 
 
                 case 'entitytp' | 'entityteleport':
