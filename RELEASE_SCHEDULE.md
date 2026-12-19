@@ -15,7 +15,7 @@ v1.3.0 ne è la cima). Da qui una release **ogni 4 giorni** (cadenza 3-5 giorni)
 Le date e i contenuti da v1.3.1 in poi sono un piano, non un impegno: ogni release esce solo con `pytest`,
 `tests/gui_smoke.py` e `build_exe.bat` verdi.
 
-Bozze storiche già su GitHub: **v1.0.1** (dom 20 dic 2026), **v1.0.2** (gio 24 dic 2026) e **v1.1.0** (gio 31 dic 2026)
+**v1.0.1** pubblicata a mano il 19 dic 2026 come storico (`--latest=false`). Bozze storiche ancora su GitHub: **v1.0.2** (gio 24 dic 2026) e **v1.1.0** (gio 31 dic 2026)
 escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 UTC) solo come storico, con
 `--latest=false`: la release "Latest" (quella che legge l'avviso aggiornamenti dell'app) resta v1.3.0.
 
