@@ -5,7 +5,30 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.3**
+**Version 1.2.4**
+
+### New in 1.2.4
+- **Boss Rules popup (always on top, top centre of the game window)**: when the tracked quest's goal or the current
+  duel shows a boss with known cheats, a short banner appears (boss name, one-line summary, countdown, default 12 s;
+  the mouse over it pauses the countdown). *Read rules* expands every rule with a coloured badge (Forbidden /
+  Interrupt / Round / Phase / Tip); 📌 pins it (no auto-hide, draggable during the duel), 🌐 opens the boss page on
+  the Wizard101 Central Wiki, ✕ closes it for this duel / zone / quest. It never takes the keyboard focus from the
+  game. Bosses are recognised by the enemy's lang key (same on IT and US clients), then by the Italian or English
+  name. Settings → Overlays: on / off, alert duration (5–30 s), *Preview popup*. Quests page → *Boss Rules*: search
+  every boss, *Show in AOT*, and your own rules / translations in `boss_rules_custom.json` (Erebus data folder).
+- **Offline boss database** `data/boss_rules.json`, built by `tools/build_boss_rules.py` (MediaWiki API of Wizard101
+  Central, `Category:Cheating Bosses`, 50 pages per request, local cache, `--refresh` / `--limit` / `--from-cache`,
+  `--import-export` for a browser Special:Export file) and cross-referenced with the game's `Root.wad` for the
+  `WizardMobs_…` lang keys and the Italian names. Erebus never goes online for it while playing. When this release was
+  built the wiki API answered 403 (Cloudflare bot protection), so the shipped file holds a short curated list of
+  cheating bosses with their EN / IT names and lang keys but **no rules** (nothing invented): rebuild it with the
+  script from a network that can reach the wiki, or from a Special:Export file.
+- **Mini-Map clear of the Friends button and the Friends list**: default place 270 px from the game window's right
+  edge (was 16 px), 48 px from the top; *Mini-Map offset X / Y* in Settings → Overlays, applied live; dragging the
+  unlocked map stores the new offsets, so it follows the game window at any resolution.
+- **Deck Viewer**: item cards switched off in the spellbook (red X) are no longer counted (the deck said 16 cards for a
+  10-card deck): they come from the deck's exclusion map and are shown dimmed as *(off)*. The Treasure Cards table
+  keeps the full card names (the Card column stretches with a minimum width; Qty / Pips compact, School fitted).
 
 ### New in 1.2.3
 - **Active quests recognised on every client language** (the Quests page said `0 active` on the Italian client): an

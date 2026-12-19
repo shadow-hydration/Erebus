@@ -265,7 +265,7 @@ def test_minimap_overlay_toggle_lock_opacity_zoom_and_client_visibility():
     ctl.mock_radar = _snap()
     mm = MinimapOverlay(ctl, lambda: (0, 0, 1600, 900))
     assert not mm.isVisible() and "minimap" not in ctl.radar_feed().users  # default OFF: no window, no polling
-    assert (mm.x(), mm.y()) == (1600 - mm.width() - 16, 48)             # default: top-right of the game window
+    assert (mm.x(), mm.y()) == (1600 - mm.width() - OP.MINIMAP_DEFAULT_OFFSET[0], 48)   # v1.2.4: left of Friends
     ctl.save_local_setting("minimap_enabled", True)
     assert "minimap" in ctl.radar_feed().users and mm.isVisible() and mm.canvas.player is not None
     assert mm.canvas.compact and mm.locked and not mm.header.isVisibleTo(mm)

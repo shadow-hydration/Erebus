@@ -1,0 +1,139 @@
+{
+ "schema": 1,
+ "generated": "2026-12-19T00:24:35Z",
+ "status": "curated",
+ "source": {
+  "wiki": "https://wiki.wizard101central.com/wiki/api.php",
+  "category": "Category:Cheating Bosses",
+  "origin": "cache (wiki unreachable)",
+  "error": "WikiBlocked: HTTP 403: Attention Required! | Cloudflare - Cloudflare bot protection",
+  "game_tables": [
+   "WizardMobs",
+   "WCNameplates",
+   "Mobs"
+  ]
+ },
+ "attribution": "Boss cheats: Wizard101 Central Wiki (https://wiki.wizard101central.com), Category:Cheating Bosses. Each record links its page; open it for the complete, up-to-date text.",
+ "counts": {
+  "bosses": 5,
+  "with_rules": 0,
+  "lang_keys": 5,
+  "names_it": 5
+ },
+ "bosses": [
+  {
+   "id": "malistaire-the-undying",
+   "names_en": [
+    "Malistaire the Undying"
+   ],
+   "names_it": [
+    "Malistar l'Inestinguibile"
+   ],
+   "lang_keys": [
+    "WizardMobs_00001441"
+   ],
+   "aliases": [
+    "malistaire the undying",
+    "malistar l inestinguibile"
+   ],
+   "world": "Darkmoor",
+   "location": "",
+   "wiki_url": "https://wiki.wizard101central.com/wiki/Creature:Malistaire_the_Undying",
+   "summary": "",
+   "rules": [],
+   "source": "curated"
+  },
+  {
+   "id": "morganthe",
+   "names_en": [
+    "Morganthe"
+   ],
+   "names_it": [
+    "Morgante"
+   ],
+   "lang_keys": [
+    "WizardMobs_00001069",
+    "WCNameplates_00001564",
+    "WCNameplates_00001580",
+    "WCNameplates_00001860",
+    "WCNameplates_00002005"
+   ],
+   "aliases": [
+    "morgante",
+    "morganthe"
+   ],
+   "world": "Khrysalis",
+   "location": "",
+   "wiki_url": "https://wiki.wizard101central.com/wiki/Creature:Morganthe",
+   "summary": "",
+   "rules": [],
+   "source": "curated"
+  },
+  {
+   "id": "shane-von-shane",
+   "names_en": [
+    "Shane von Shane"
+   ],
+   "names_it": [
+    "Shane von Shane"
+   ],
+   "lang_keys": [
+    "WizardMobs_00002056",
+    "WizardMobs_00002096"
+   ],
+   "aliases": [
+    "shane von shane"
+   ],
+   "world": "Darkmoor",
+   "location": "",
+   "wiki_url": "https://wiki.wizard101central.com/wiki/Creature:Shane_von_Shane",
+   "summary": "",
+   "rules": [],
+   "source": "curated"
+  },
+  {
+   "id": "xibalba",
+   "names_en": [
+    "Xibalba"
+   ],
+   "names_it": [
+    "Xibalba"
+   ],
+   "lang_keys": [
+    "WCNameplates_00002169",
+    "WCNameplates_00003158"
+   ],
+   "aliases": [
+    "xibalba"
+   ],
+   "world": "Azteca",
+   "location": "",
+   "wiki_url": "https://wiki.wizard101central.com/wiki/Creature:Xibalba",
+   "summary": "",
+   "rules": [],
+   "source": "curated"
+  },
+  {
+   "id": "yevgeny-nightcreeper",
+   "names_en": [
+    "Yevgeny NightCreeper"
+   ],
+   "names_it": [
+    "Yevgeny Strisciatore Oscuro"
+   ],
+   "lang_keys": [
+    "WizardMobs_00002057"
+   ],
+   "aliases": [
+    "yevgeny nightcreeper",
+    "yevgeny strisciatore oscuro"
+   ],
+   "world": "Darkmoor",
+   "location": "",
+   "wiki_url": "https://wiki.wizard101central.com/wiki/Creature:Yevgeny_NightCreeper",
+   "summary": "",
+   "rules": [],
+   "source": "curated"
+  }
+ ]
+}

@@ -79,7 +79,7 @@ class ClientDeckBehavior(DynamicBehaviorInstance):
 
         # Read std::string length at +0xA8 (SSO layout: +0x98 + 0x10)
         str_len = await self.read_value_from_offset(0xA8, Primitive.uint32)
-        if str_len == 0:
+        if str_len < 2 or str_len > 2 + 6 * 256:              # empty, or not a plausible exclusion list
             return []
 
         # Read std::string capacity at +0xB0 to determine SSO vs heap
@@ -92,7 +92,7 @@ class ClientDeckBehavior(DynamicBehaviorInstance):
             # SSO inline buffer at +0x98
             raw = self.hook_handler.process.read_bytes(base + 0x98, str_len)
 
-        count = struct.unpack_from("<H", raw, 0)[0]
+        count = min(struct.unpack_from("<H", raw, 0)[0], (len(raw) - 2) // 6)
         entries = []
         for i in range(count):
             off = 2 + i * 6
@@ -100,6 +100,34 @@ class ClientDeckBehavior(DynamicBehaviorInstance):
             qty = struct.unpack_from("<H", raw, off + 4)[0]
             entries.append((spell_id, qty))
         return entries
+
+    async def exclusion_map(self, limit: int = 256) -> dict:
+        """Read m_exclusionMap (+0x88): {item-card spell template id: copies switched OFF} - the item cards the player
+        disabled in the spellbook (red X). MSVC std::map<uint32, uint16> node: left +0x00, parent +0x08, right +0x10,
+        color +0x18, isnil +0x19, key +0x1C (uint32), value +0x20 (uint16). Iterative, at most `limit` nodes."""
+        head = await self.read_value_from_offset(0x88, Primitive.uint64)
+        if not head:
+            return {}
+        size = await self.read_value_from_offset(0x90, Primitive.uint64)
+        if size == 0:
+            return {}
+        if size > limit:
+            raise ValueError(f"exclusion map size {size} > {limit}")
+        out: dict = {}
+        stack = [await self.read_typed(head + 0x8, Primitive.uint64)]           # root = head->parent
+        seen = 0
+        while stack and seen < limit:
+            node = stack.pop()
+            if not node or node == head:
+                continue
+            if await self.read_typed(node + 0x19, Primitive.bool):              # nil sentinel
+                continue
+            seen += 1
+            key = await self.read_typed(node + 0x1C, Primitive.uint32)
+            out[int(key)] = int(await self.read_typed(node + 0x20, Primitive.uint16))
+            stack.append(await self.read_typed(node, Primitive.uint64))
+            stack.append(await self.read_typed(node + 0x10, Primitive.uint64))
+        return out
 
     async def deck_template_ids(self) -> List[int]:
         """Convenience: get template IDs of all deck spells."""

@@ -45,7 +45,9 @@ class QuestsPage(Page):
         self.here_btn = button(t("quests.current_world"), "locate")
         self.scope_seg = Segmented([("all", t("quests.scope_all")), ("main", t("quests.scope_main")),
                                     ("side", t("quests.scope_side"))], "all")
-        for w in (self.world_combo, self.char_combo, self.here_btn, self.scope_seg):
+        self.boss_btn = button(t("quests.boss_rules"), "alert")          # v1.2.4: Boss Rules browser / editor
+        self.boss_btn.setToolTip(t("quests.boss_rules_tip"))
+        for w in (self.world_combo, self.char_combo, self.here_btn, self.scope_seg, self.boss_btn):
             top.addWidget(w)
         self.root.addWidget(top_w)
 
@@ -88,6 +90,7 @@ class QuestsPage(Page):
         self.world_combo.activated.connect(lambda _i: self._pick_world(self.world_combo.currentData() or ""))
         self.char_combo.activated.connect(lambda _i: self._pick_char(self.char_combo.currentData() or ""))
         self.here_btn.clicked.connect(lambda _=False: self.follow_client())
+        self.boss_btn.clicked.connect(lambda _=False: self.open_boss_rules())
         self.scope_seg.changed.connect(self.set_scope)
         self.mark_btn.clicked.connect(lambda _=False: self.mark_selected_zone(True))
         self.reset_btn.clicked.connect(lambda _=False: self.mark_selected_zone(False))
@@ -104,7 +107,11 @@ class QuestsPage(Page):
         self.refresh()
 
     def layout_keys(self) -> dict:
-        return {"quests_tree": self.tree, "quests_world": self.world_combo}
+        return {"quests_tree": self.tree, "quests_world": self.world_combo, "quests_boss_rules": self.boss_btn}
+
+    def open_boss_rules(self):
+        from src.ui.widgets.boss_rules_dialog import open_boss_rules
+        return open_boss_rules(self.ctl, self.window())
 
     # ---- state ----
     def _toggle_zone(self, item: QTreeWidgetItem, open_: bool):

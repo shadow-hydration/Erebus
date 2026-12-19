@@ -86,8 +86,15 @@ DEFAULT_SETTINGS = {
     "glass_world_tint": False,       # Liquid Glass 3D: Dynamic Chameleon (accent + glass tint follow the client's world)
     "glass_low_hp": False,           # Liquid Glass 3D: soft red pulsing glass rim under 25 % HP in combat
     "duel_report_popup": True,       # show the Post-Duel Report card when a duel ends (Stats keeps the last one anyway)
-    "minimap_geometry": None,        # [x, y, w, h] once moved / resized; None = top-right of the game window
+    "minimap_geometry": None,        # [x, y, w, h] once moved / resized (v1.2.4: only w / h used with the offsets)
+    # v1.2.4: px from the game window's RIGHT edge / TOP edge (Settings -> Overlays, live). None = default (270, 48):
+    # clear of Wizard101's Friends button and of the open Friends list
+    "minimap_offset_x": None,
+    "minimap_offset_y": None,
     "minimap_hotkey": "Alt+M",
+    # v1.2.4 Boss Rules popup (always on top, top centre of the game window; GUI-only, applied live)
+    "boss_rules_enabled": True,
+    "boss_rules_timeout_sec": 12,    # compact alert auto-hide, 5..30 s (hover pauses it, Pin disables it)
     # v1.1.2 (GUI-only as well)
     "hud_bg_opacity": 0.0,           # HUD bar background: 0 = transparent (text outline keeps it readable), max 0.6
     "radar_mode": "2d",              # Radar page view: 2d | 3d (the Mini-Map is always 2D)

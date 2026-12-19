@@ -6,7 +6,10 @@
 * Draws with the Radar page's own canvas in `compact` mode (same markers, colours and player arrow; no legend, no
   interaction) from the shared `RadarFeed`, so it follows the same selected client as the Radar page.
 * Hidden while no client is hooked (it keeps polling, and reappears with the next valid snapshot) and closed with
-  Erebus (the shell closes every top-level overlay on exit)."""
+  Erebus (the shell closes every top-level overlay on exit).
+* v1.2.4: placed by `minimap_offset_x` (px from the game window's RIGHT edge) / `minimap_offset_y` (px from its top),
+  default (270, 48): clear of Wizard101's Friends button and of the open Friends list. Applied live from Settings ->
+  Overlays; a drag (unlocked) stores the new offsets, so the map follows the game window at any resolution."""
 from __future__ import annotations
 
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
@@ -44,6 +47,9 @@ class MinimapOverlay(QWidget):
         self.enabled = False
         self.has_client = False
         self._drag: QPoint | None = None
+        self._placing = False                               # programmatic setGeometry: not a user move
+        self._saving = False
+        self._last_anchor = None
         from src.ui.pages.radar import RadarCanvas
         self.canvas = RadarCanvas(compact=True)
         lay = QVBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(0)
@@ -66,9 +72,13 @@ class MinimapOverlay(QWidget):
         self.apply_settings(initial=True)
 
     # ---- settings ----
+    OFFSET_KEYS = ("minimap_offset_x", "minimap_offset_y")
+
     def _on_settings(self, ch: dict):
         if any(str(k).startswith(("minimap_", "radar_show_")) for k in ch):
             self.apply_settings()
+        if any(k in ch for k in self.OFFSET_KEYS) and not self._saving:
+            self._place()                                   # live from Settings -> Overlays
 
     def apply_settings(self, initial: bool = False):
         c = self.ctl
@@ -109,15 +119,32 @@ class MinimapOverlay(QWidget):
     def _screens(self) -> list[tuple[int, int, int, int]]:
         return [(g.x(), g.y(), g.width(), g.height()) for g in (s.geometry() for s in QApplication.screens())]
 
-    def _place(self):
+    def _anchor(self) -> tuple[int, int, int, int]:
         anchor = self._game_rect()
         if anchor is None:
             g = QApplication.primaryScreen().availableGeometry()
             anchor = (g.x(), g.y(), g.width(), g.height())
-        stored = self.ctl.setting("minimap_geometry", None)
-        x, y, w, h = OP.minimap_geometry(stored, self._screens(), anchor) if stored else \
-            OP.minimap_default_geometry(anchor)
-        self.setGeometry(QRect(x, y, w, h))
+        return tuple(anchor)
+
+    def _place(self):
+        anchor = self._anchor()
+        self._last_anchor = anchor
+        x, y, w, h = OP.minimap_rect(lambda k: self.ctl.setting(k, None), anchor, self._screens())
+        self._placing = True
+        try:
+            self.setGeometry(QRect(x, y, w, h))
+        finally:
+            self._placing = False
+
+    def follow_game(self):
+        """Re-anchor when the game window moved / resized (offset mode only; never during a drag)."""
+        if self._drag is not None:
+            return
+        if self.ctl.setting("minimap_offset_x", None) is None and self.ctl.setting("minimap_offset_y", None) is None \
+                and self.ctl.setting("minimap_geometry", None):
+            return                                          # v1.1.1-1.2.3 absolute position kept as is
+        if self._anchor() != getattr(self, "_last_anchor", None):
+            self._place()
 
     # ---- data ----
     def _on_snapshot(self, snap: dict):
@@ -138,6 +165,11 @@ class MinimapOverlay(QWidget):
         except Exception:
             self.has_client = False
         self._sync_visible()
+        if self.isVisible():
+            try:
+                self.follow_game()
+            except Exception:
+                pass
 
     def _sync_visible(self):
         want = self.enabled and self.has_client
@@ -156,12 +188,12 @@ class MinimapOverlay(QWidget):
     def resizeEvent(self, e):
         super().resizeEvent(e)
         self.grip.move(self.width() - self.grip.width(), self.height() - self.grip.height())
-        if not self.locked:
+        if not self.locked and not self._placing:
             self._save.start()
 
     def moveEvent(self, e):
         super().moveEvent(e)
-        if not self.locked:
+        if not self.locked and not self._placing:
             self._save.start()
 
     def mousePressEvent(self, e):
@@ -176,8 +208,18 @@ class MinimapOverlay(QWidget):
         self._drag = None
 
     def _save_geometry(self):
+        """Size in `minimap_geometry`, place as offsets from the game window (v1.2.4: Settings -> Overlays shows them)."""
         g = self.geometry()
-        self.ctl.save_local_setting("minimap_geometry", [g.x(), g.y(), g.width(), g.height()])
+        rect = (g.x(), g.y(), g.width(), g.height())
+        dx, dy = OP.minimap_offset_from_rect(self._anchor(), rect)
+        self._saving = True
+        try:
+            self.ctl.save_local_setting("minimap_geometry", list(rect))
+            self.ctl.save_local_setting("minimap_offset_x", dx)
+            self.ctl.save_local_setting("minimap_offset_y", dy)
+        finally:
+            self._saving = False
+        self._last_anchor = self._anchor()
 
     def closeEvent(self, e):
         self._paint.stop()

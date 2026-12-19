@@ -15,7 +15,18 @@ CAPTION_RESERVE = 150             # right-hand strip of a title bar holding the 
 MINIMAP_DEFAULT_SIZE = 240
 MINIMAP_MIN_SIZE = 120
 MINIMAP_MAX_SIZE = 900
+# v1.2.4: the Mini-Map's right edge sits 270 px left of the game window's right edge (was 16 px up to v1.2.3, on top
+# of Wizard101's Friends button and of the open Friends list column under it, both ~250 px wide from the right edge).
+# `minimap_offset_x` / `minimap_offset_y` (Settings -> Overlays, applied live) move it at any resolution.
+MINIMAP_DEFAULT_OFFSET = (270, 48)          # (px from the RIGHT edge to the map's right edge, px from the TOP edge)
+LEGACY_MINIMAP_OFFSET = (16, 48)            # v1.1.1-1.2.3 default
+FRIENDS_RESERVE = 250                       # right-hand strip of the game window: Friends button + open Friends list
+MINIMAP_OFFSET_X_RANGE = (0, 1600)
+MINIMAP_OFFSET_Y_RANGE = (0, 900)
 OPACITY_RANGE = (0.25, 1.0)
+# v1.2.4 Boss Rules popup (top centre of the game window)
+BOSS_POPUP_TOP = 44                         # below the HUD bar (y 8, ~24 px tall)
+BOSS_POPUP_GAP = 8
 
 
 def _num(v, default: float) -> float:
@@ -89,12 +100,110 @@ def clamp_zoom(v, levels: int) -> int:
     return int(min(levels - 1, max(0, _num(v, 3))))
 
 
-def minimap_default_geometry(anchor: Rect, size: int = MINIMAP_DEFAULT_SIZE, margin: int = 16,
-                             top: int = 48) -> Rect:
-    """Top-right corner of the game window (the HUD bar now lives at the top-left), below the caption bar."""
+def minimap_offset_xy(x=None, y=None) -> tuple[int, int]:
+    """`minimap_offset_x` / `minimap_offset_y` clamped to the Settings ranges; a missing one = the v1.2.4 default."""
+    return (_clamp(MINIMAP_DEFAULT_OFFSET[0] if x is None else x, MINIMAP_OFFSET_X_RANGE, MINIMAP_DEFAULT_OFFSET[0]),
+            _clamp(MINIMAP_DEFAULT_OFFSET[1] if y is None else y, MINIMAP_OFFSET_Y_RANGE, MINIMAP_DEFAULT_OFFSET[1]))
+
+
+def minimap_offset_from_settings(get) -> tuple[int, int]:
+    """`get(key)` -> stored value or None (SettingsManager.get_setting / Controller.setting)."""
+    return minimap_offset_xy(get("minimap_offset_x"), get("minimap_offset_y"))
+
+
+def minimap_position(anchor: Rect, size: tuple[int, int], offset=MINIMAP_DEFAULT_OFFSET) -> tuple[int, int]:
+    """Top-left of a (w, h) Mini-Map whose RIGHT edge is offset[0] px left of the anchor's right edge and whose top is
+    offset[1] px below the anchor's top, kept inside the anchor (a small window keeps it fully visible)."""
+    ax, ay, aw, ah = anchor
+    w, h = size
+    dx, dy = minimap_offset_xy(*offset)
+    x = ax + aw - w - dx
+    y = ay + dy
+    x = max(ax, min(x, ax + aw - w)) if w <= aw else ax
+    y = max(ay, min(y, ay + ah - h)) if h <= ah else ay
+    return x, y
+
+
+def minimap_offset_from_rect(anchor: Rect, rect: Rect) -> tuple[int, int]:
+    """Offsets to store after the user dragged the Mini-Map to `rect` (clamped to the Settings ranges)."""
+    ax, ay, aw, _ah = anchor
+    x, y, w, _h = rect
+    return minimap_offset_xy(ax + aw - (x + w), y - ay)
+
+
+def minimap_default_geometry(anchor: Rect, size: int = MINIMAP_DEFAULT_SIZE, offset=MINIMAP_DEFAULT_OFFSET) -> Rect:
+    """Top-right area of the game window, left of the Friends button / Friends list column (v1.2.4), below the
+    caption bar."""
     ax, ay, aw, ah = anchor
     s = min(size, max(MINIMAP_MIN_SIZE, min(aw, ah) // 2))
-    return ax + aw - s - margin, ay + top, s, s
+    x, y = minimap_position(anchor, (s, s), offset)
+    return x, y, s, s
+
+
+def _sane_size(stored) -> tuple[int, int] | None:
+    if not isinstance(stored, (list, tuple)) or len(stored) != 4:
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) > 1e6 for v in stored):
+        return None
+    return (min(MINIMAP_MAX_SIZE, max(MINIMAP_MIN_SIZE, int(stored[2]))),
+            min(MINIMAP_MAX_SIZE, max(MINIMAP_MIN_SIZE, int(stored[3]))))
+
+
+def minimap_rect(get, anchor: Rect, screens: list[Rect] | None = None) -> Rect:
+    """Where the Mini-Map goes (v1.2.4). With `minimap_offset_x` / `minimap_offset_y` (or neither nor a stored
+    geometry) the map is anchored to the game window's top-right by those offsets, sized by the stored geometry's
+    w / h. A v1.1.1-1.2.3 dragged `minimap_geometry` without offsets keeps its absolute place (a user choice)."""
+    stored = get("minimap_geometry")
+    ox, oy = get("minimap_offset_x"), get("minimap_offset_y")
+    if ox is None and oy is None and stored:
+        return minimap_geometry(stored, screens or [anchor], anchor)
+    size = _sane_size(stored)
+    if size is None:
+        ax, ay, aw, ah = anchor
+        s = min(MINIMAP_DEFAULT_SIZE, max(MINIMAP_MIN_SIZE, min(aw, ah) // 2))
+        size = (s, s)
+    x, y = minimap_position(anchor, size, minimap_offset_xy(ox, oy))
+    return x, y, size[0], size[1]
+
+
+def rects_overlap(a: Rect | None, b: Rect | None, gap: int = 0) -> bool:
+    if not a or not b:
+        return False
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return ax < bx + bw + gap and bx < ax + aw + gap and ay < by + bh + gap and by < ay + ah + gap
+
+
+def boss_popup_position(anchor: Rect, size: tuple[int, int], hud: Rect | None = None,
+                        minimap: Rect | None = None) -> tuple[int, int]:
+    """Top-left of the Boss Rules popup: centred at the top of the game window, below the HUD bar, and moved left of
+    (or, when it cannot fit there, below) a visible Mini-Map so the two never overlap."""
+    ax, ay, aw, ah = anchor
+    w, h = size
+    x = ax + (aw - w) // 2
+    y = ay + BOSS_POPUP_TOP
+    if hud and rects_overlap((x, y, w, h), hud, BOSS_POPUP_GAP // 2):
+        y = hud[1] + hud[3] + BOSS_POPUP_GAP
+    if minimap and rects_overlap((x, y, w, h), minimap, BOSS_POPUP_GAP // 2):
+        left = minimap[0] - BOSS_POPUP_GAP - w
+        if left >= ax and not (hud and rects_overlap((left, y, w, h), hud, BOSS_POPUP_GAP // 2)):
+            x = left
+        else:
+            y = minimap[1] + minimap[3] + BOSS_POPUP_GAP
+    x = max(ax, min(x, ax + aw - w)) if w <= aw else ax
+    y = max(ay, min(y, ay + ah - h)) if h <= ah else ay
+    return x, y
+
+
+def boss_popup_opacity(hud_bg) -> float:
+    """Window opacity of the Boss Rules popup from the HUD background opacity (0 .. 0.6): 0.88 .. 1.0, so it follows
+    the HUD look but always stays readable over the game."""
+    try:
+        v = float(hud_bg)
+    except (TypeError, ValueError):
+        v = 0.0
+    v = 0.0 if v != v else max(0.0, min(0.6, v))
+    return round(0.88 + 0.12 * v / 0.6, 2)
 
 
 def minimap_geometry(stored, screens: list[Rect], anchor: Rect) -> Rect:

@@ -12,6 +12,11 @@ Three layers, each one optional so a missing piece degrades to an honest "unknow
                                    client files), and Locale/<lang>/Spells.lang for the localised card name.
 3. pure aggregation (this file) - copies grouping, totals, average pip cost (known costs only), school distribution,
                                    filter / search and the clipboard summary. No Qt, no game access: unit tested.
+
+v1.2.4: the deck's spell list also holds the item cards granted by the gear, enabled or not. The ones switched off in
+the spellbook (red X) are in the deck behavior's `m_exclusionMap` (template id -> copies switched off; serialized copy
+in `m_serializedExclusionList`). Those copies are split into `disabled` rows: shown dimmed, never counted in the
+totals, the average or the school bars, so the count matches the cards that can really be drawn in a duel.
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ class DeckCard:
     xpip: bool = False
     copies: int = 1
     enchantment: int = 0
+    disabled: bool = False      # v1.2.4: item card copies switched off in the spellbook (not in the playable deck)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -54,7 +60,7 @@ class DeckCard:
         return DeckCard(int(d.get("template_id") or 0), str(d.get("name") or ""), str(d.get("internal") or ""),
                         str(d.get("school") or ""), str(d.get("kind") or ""),
                         None if pips is None else int(pips), bool(d.get("xpip")), max(1, int(d.get("copies") or 1)),
-                        int(d.get("enchantment") or 0))
+                        int(d.get("enchantment") or 0), d.get("disabled") is True)
 
     def label(self) -> str:
         return self.name or self.internal or (f"Spell #{self.template_id}" if self.template_id else "?")
@@ -86,23 +92,69 @@ def group_entries(entries: Iterable[dict]) -> list[dict]:
     return list(out.values())
 
 
+def merge_exclusions(live: dict | None = None, serialized: Iterable | None = None) -> dict[int, int]:
+    """{template id: copies switched off}: the live `m_exclusionMap` when it reads non-empty, else the serialized
+    `m_serializedExclusionList` [(id, qty)]. Implausible ids / counts are dropped."""
+    def clean(pairs) -> dict[int, int]:
+        out: dict[int, int] = {}
+        for tid, q in pairs:
+            try:
+                tid, q = int(tid), int(q)
+            except (TypeError, ValueError):
+                continue
+            if tid > 0 and 1 <= q <= MAX_COPIES:
+                out[tid] = min(MAX_COPIES, out.get(tid, 0) + q)
+        return out
+    got = clean((live or {}).items()) if isinstance(live, dict) else {}
+    if got:
+        return got
+    try:
+        return clean(list(serialized or ()))
+    except (TypeError, ValueError):
+        return {}
+
+
+def apply_exclusions(rows: list[dict], exclusions: dict[int, int] | None) -> list[dict]:
+    """Grouped deck rows -> the same rows with the switched-off item card copies moved to `disabled` rows (one per
+    template id / enchantment, right after the active one). An id excluded more times than it is in the deck only
+    disables the copies present; ids not in the deck are ignored."""
+    left = {int(k): int(v) for k, v in (exclusions or {}).items()}
+    out: list[dict] = []
+    for r in rows or []:
+        tid, copies = int(r.get("template_id") or 0), int(r.get("copies") or 0)
+        off = min(copies, left.get(tid, 0))
+        if off:
+            left[tid] -= off
+        if copies - off > 0:
+            out.append({**r, "copies": copies - off, "disabled": False})
+        if off:
+            out.append({**r, "copies": off, "disabled": True})
+    return out
+
+
+def active_cards(cards: Iterable[DeckCard]) -> list[DeckCard]:
+    return [c for c in cards if not c.disabled]
+
+
 def school_key(school: str) -> tuple:
     return (SCHOOLS.index(school), "") if school in SCHOOLS else (len(SCHOOLS), school or "~")
 
 
 def sort_cards(cards: list[DeckCard]) -> list[DeckCard]:
-    """School order of the game, then pip cost (unknown last), then name."""
-    return sorted(cards, key=lambda c: (school_key(c.school), c.pips is None, c.pips or 0, c.label().lower()))
+    """School order of the game, then pip cost (unknown last), then name; disabled item cards last."""
+    return sorted(cards, key=lambda c: (c.disabled, school_key(c.school), c.pips is None, c.pips or 0,
+                                        c.label().lower()))
 
 
 @dataclass
 class DeckSummary:
-    total: int = 0                          # main deck copies
+    total: int = 0                          # main deck copies that can be drawn (disabled item cards excluded)
     unique: int = 0
     tc_total: int = 0                       # Treasure Card copies
     avg_pips: float | None = None           # over main deck copies with a known, fixed cost
     pips_known: int = 0                     # copies that entered the average
     schools: dict = field(default_factory=dict)      # school -> copies (main deck), game order
+    disabled: int = 0                       # v1.2.4: item card copies switched off (not in the totals)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -110,6 +162,8 @@ class DeckSummary:
 
 def summarize(main: list[DeckCard], tcs: list[DeckCard] | None = None) -> DeckSummary:
     s = DeckSummary()
+    s.disabled = sum(c.copies for c in main if c.disabled)
+    main = active_cards(main)
     s.total = sum(c.copies for c in main)
     s.unique = len(main)
     s.tc_total = sum(c.copies for c in tcs or [])
@@ -180,7 +234,9 @@ def summary_text(snap: dict, tr=lambda k, **kw: k) -> str:
             school = c.school or "?"
             lines.append(f"  {c.label()}{cp}  [{pips_text(c)}p {school}{' ' + c.kind if c.kind else ''}]")
         return lines
-    out = head + [""] + block(tr("deck.copy.main", n=s.total), main)
+    out = head + [""] + block(tr("deck.copy.main", n=s.total), active_cards(main))
+    if s.disabled:
+        out += [""] + block(tr("deck.copy.disabled", n=s.disabled), [c for c in main if c.disabled])
     out += [""] + block(tr("deck.copy.tc", n=s.tc_total), tcs)
     return "\n".join(out)
 
@@ -374,7 +430,8 @@ class SpellCatalog:
         info = self.spell(tid)
         name = self.lang(info.get("display_key", ""), locale) or info.get("internal") or ""
         return DeckCard(tid, name, info.get("internal", ""), info.get("school", ""), info.get("kind", ""),
-                        None, False, int(row.get("copies") or 1), int(row.get("enchantment") or 0))
+                        None, False, int(row.get("copies") or 1), int(row.get("enchantment") or 0),
+                        row.get("disabled") is True)
 
 
 # ====================================================================== client memory (async, read only)
@@ -445,6 +502,26 @@ async def loaded_pip_costs(client_object) -> dict[str, tuple[int, bool]]:
     return out
 
 
+async def deck_exclusions(deck) -> tuple[dict[int, int], str]:
+    """(switched-off item cards {template id: copies}, state 'ok' | 'none' | 'unavailable'): the live exclusion map,
+    else the serialized exclusion list. Read only; every failure degrades to 'unavailable' (nothing excluded)."""
+    import asyncio
+    live = serialized = None
+    errors = 0
+    try:
+        live = await asyncio.wait_for(deck.exclusion_map(), 2.0)
+    except Exception:
+        errors += 1
+    try:
+        serialized = await asyncio.wait_for(deck.exclusion_list(), 2.0)
+    except Exception:
+        errors += 1
+    got = merge_exclusions(live, serialized)
+    if got:
+        return got, "ok"
+    return {}, ("unavailable" if errors == 2 else "none")
+
+
 async def read_deck(client, catalog: SpellCatalog, locale: str) -> dict:
     """Snapshot for the Deck page. Raises HookNotActive / HookNotReady untouched (caller answers `not_ready`)."""
     import asyncio
@@ -455,6 +532,8 @@ async def read_deck(client, catalog: SpellCatalog, locale: str) -> dict:
     if deck is not None:
         main_rows = group_entries(await _spell_rows(deck))
         sections["main"] = "ok" if main_rows else "empty"
+        excl, sections["exclusions"] = await deck_exclusions(deck)
+        main_rows = apply_exclusions(main_rows, excl)
         try:
             key = await deck_display_key(item)
             deck_name = (await asyncio.to_thread(catalog.lang, key, locale)) if key else ""

@@ -299,8 +299,8 @@ def test_locales_parity_version_and_readme():
         assert en[k] and it[k] and en[k] != it[k]
     assert it["quests.recalc"] == "Ricalcola da quest attiva"
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.2.3"
-    assert 'version = "1.2.3"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert tuple(int(x) for x in APP_VERSION.split(".")) >= (1, 2, 3)                  # v1.2.4 is a later patch
+    assert f'version = "{APP_VERSION}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "1.2.3" in (ROOT / "README.md").read_text(encoding="utf-8")
 
 

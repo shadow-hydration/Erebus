@@ -39,6 +39,7 @@ class FighterObs:
     pips: int | None = None       # normal + power + shadow pips (a decrease = pips spent = a cast)
     me: bool = False              # the tracked client's own wizard
     local: bool = False           # one of our hooked clients
+    lang_key: str = ""            # v1.2.4: enemy's display-name lang key (WizardMobs_00000032), '' when unknown
 
 
 @dataclass
@@ -330,7 +331,10 @@ class DuelTracker:
             self._off += 1
             if self.rec.active and self._off >= END_CONFIRM:
                 self._end()
-        self._emit_live({"client": key, "zone": zone, "in_battle": fight, "hp": hp, "max_hp": mx})
+        live = {"client": key, "zone": zone, "in_battle": fight, "hp": hp, "max_hp": mx}
+        if fight and obs:
+            live["enemies"] = enemies_of(obs)                # v1.2.4 Boss Rules popup (lang key, then name)
+        self._emit_live(live)
         return self.rec.active
 
     async def run(self):
@@ -350,6 +354,47 @@ class DuelTracker:
         if self.task is None or self.task.done():
             self.task = asyncio.ensure_future(self.run())
         return self.task
+
+
+def enemies_of(obs: list[FighterObs]) -> list[dict]:
+    """[{name, key}] of the enemy side, duel order, duplicates (same name + key) once."""
+    out, seen = [], set()
+    for o in obs or []:
+        if o.side != "enemy" or not (o.name or o.lang_key):
+            continue
+        k = (o.name, o.lang_key)
+        if k not in seen:
+            seen.add(k)
+            out.append({"name": o.name, "key": o.lang_key})
+    return out
+
+
+_KEYS: dict[str, str] = {}            # owner id -> display-name lang key ('' = looked up, none)
+_KEY_SCAN = {"at": 0.0}
+KEY_SCAN_EVERY = 3.0
+
+
+async def enemy_lang_keys(client, owner_ids: list) -> dict[str, str]:
+    """{owner id: lang key} of duel members from the entity list (object template display name, e.g.
+    'WizardMobs_00000032', identical on IT and EN clients). Cached per owner id, entity list scanned at most every
+    KEY_SCAN_EVERY s and only while an id is still unknown. Read only."""
+    from src import stat_viewer as SV
+    want = [str(o) for o in owner_ids if o is not None and str(o) not in _KEYS]
+    now = time.monotonic()
+    if want and now - _KEY_SCAN["at"] >= KEY_SCAN_EVERY:
+        _KEY_SCAN["at"] = now
+        ents = await SV._safe(client.get_base_entity_list(), [], "entity list")
+        wanted = set(want)
+        for e in (ents or [])[:400]:
+            gid = await SV._safe(e.global_id_full(), None, "gid")
+            if gid is None or str(gid) not in wanted:
+                continue
+            tpl = await SV._safe(e.object_template(), None, "template")
+            key = await SV._safe(tpl.display_name(), "", "display name") if tpl is not None else ""
+            _KEYS[str(gid)] = key if isinstance(key, str) and key.isprintable() and "_" in key else ""
+        if len(_KEYS) > 512:
+            _KEYS.clear()
+    return {str(o): _KEYS.get(str(o), "") for o in owner_ids if o is not None}
 
 
 async def read_fighters(client) -> list[FighterObs] | None:
@@ -389,6 +434,14 @@ async def read_fighters(client) -> list[FighterObs] | None:
                               local=m is me))
     if len(_NAMES) > 256:
         _NAMES.clear()
+    enemy_ids = [o.key for o in out if o.side == "enemy" and not o.key.startswith("slot")]
+    if enemy_ids:
+        try:
+            keys = await asyncio.wait_for(enemy_lang_keys(client, enemy_ids), 2.0)
+        except Exception:
+            keys = {}
+        for o in out:
+            o.lang_key = keys.get(o.key, "") if o.side == "enemy" else ""
     return out
 
 

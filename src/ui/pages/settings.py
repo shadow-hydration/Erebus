@@ -261,6 +261,18 @@ class SettingsPage(Page):
         l.addWidget(mm_title)
         self.minimap_controls = MinimapControls(ctl)
         l.addWidget(self.minimap_controls)
+        # v1.2.4: exact Mini-Map position (px from the game window's RIGHT / TOP edge), applied live
+        self.mm_x = _Spin(); self.mm_x.setRange(*OP.MINIMAP_OFFSET_X_RANGE); self.mm_x.setSuffix(" px")
+        self.mm_y = _Spin(); self.mm_y.setRange(*OP.MINIMAP_OFFSET_Y_RANGE); self.mm_y.setSuffix(" px")
+        for sb, tip in ((self.mm_x, "settings.minimap_offset_x_tip"), (self.mm_y, "settings.minimap_offset_y_tip")):
+            sb.setFixedWidth(110); sb.setToolTip(t(tip)); sb.setKeyboardTracking(False)
+        l.addLayout(self._labeled(t("settings.minimap_offset_x"), self.mm_x))
+        l.addLayout(self._labeled(t("settings.minimap_offset_y"), self.mm_y))
+        mr = QHBoxLayout(); mr.setSpacing(8)
+        self.mm_reset_btn = button(t("settings.minimap_reset"), "reset")
+        self.mm_reset_btn.setToolTip(t("settings.minimap_reset_tip"))
+        mr.addWidget(self.mm_reset_btn); mr.addStretch(1)
+        l.addLayout(mr)
         mk = QHBoxLayout(); mk.setSpacing(8)
         self.minimap_key_btn = button("", "key"); self.minimap_key_btn.setMinimumWidth(150)
         self.minimap_key_btn.setToolTip(t("settings.minimap_key_tip"))
@@ -270,6 +282,29 @@ class SettingsPage(Page):
         self.minimap_key_status = QLabel(""); self.minimap_key_status.setObjectName("Hint")
         self.minimap_key_status.setWordWrap(True)
         l.addWidget(self.minimap_key_status)
+        # v1.2.4: Boss Rules popup (AOT alert at the top centre of the game window)
+        l.addWidget(hairline())
+        br_title = QLabel(t("settings.boss_rules_title")); br_title.setObjectName("Muted")
+        l.addWidget(br_title)
+        self.boss_enabled = QCheckBox(t("settings.boss_rules_enabled"))
+        self.boss_enabled.setToolTip(t("settings.boss_rules_enabled_tip"))
+        l.addWidget(self.boss_enabled)
+        from src import boss_rules as BR
+        self.boss_timeout = _Spin(); self.boss_timeout.setRange(*BR.TIMEOUT_RANGE); self.boss_timeout.setSuffix(" s")
+        self.boss_timeout.setFixedWidth(110); self.boss_timeout.setKeyboardTracking(False)
+        self.boss_timeout.setToolTip(t("settings.boss_rules_timeout_tip"))
+        l.addLayout(self._labeled(t("settings.boss_rules_timeout"), self.boss_timeout))
+        pr = QHBoxLayout(); pr.setSpacing(8)
+        self.boss_preview_btn = button(t("settings.boss_rules_preview"), "view")
+        self.boss_preview_btn.setToolTip(t("settings.boss_rules_preview_tip"))
+        pr.addWidget(self.boss_preview_btn); pr.addStretch(1)
+        l.addLayout(pr)
+        self.boss_enabled.toggled.connect(lambda on: ctl.save_local_setting("boss_rules_enabled", bool(on)))
+        self.boss_timeout.valueChanged.connect(lambda v: ctl.save_local_setting("boss_rules_timeout_sec", int(v)))
+        self.boss_preview_btn.clicked.connect(lambda _=False: self.preview_boss_popup())
+        self.mm_x.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_offset_x", int(v)))
+        self.mm_y.valueChanged.connect(lambda v: ctl.save_local_setting("minimap_offset_y", int(v)))
+        self.mm_reset_btn.clicked.connect(lambda _=False: self.reset_minimap_position())
         self.hud_quests.toggled.connect(lambda on: ctl.save_local_setting("hud_show_quests", bool(on)))
         self.hud_lock.toggled.connect(lambda on: ctl.save_local_setting("hud_locked", bool(on)))
         self.hud_bg.valueChanged.connect(lambda v: ctl.save_local_setting("hud_bg_opacity", round(v / 100, 2)))
@@ -280,14 +315,16 @@ class SettingsPage(Page):
         self.minimap_key_reset_btn.clicked.connect(lambda _=False: self.reset_minimap_key())
         ctl.settings_changed.connect(lambda ch: self._load_overlays() if set(ch) & {
             "hud_show_quests", "hud_locked", "hud_bg_opacity", "minimap_hotkey", "overlay_hotkey",
-            "hud_offset", "hud_offset_x", "hud_offset_y"} else None)
+            "hud_offset", "hud_offset_x", "hud_offset_y", "minimap_offset_x", "minimap_offset_y",
+            "boss_rules_enabled", "boss_rules_timeout_sec"} else None)
         self._load_overlays()
         return c
 
     def _load_overlays(self, error: str = ""):
-        from src import overlay_prefs as OP
+        from src import boss_rules as BR, overlay_prefs as OP
         from src.gui.shell import clamp_hud_bg
-        boxes = (self.hud_quests, self.hud_lock, self.hud_bg, self.hud_x, self.hud_y)
+        boxes = (self.hud_quests, self.hud_lock, self.hud_bg, self.hud_x, self.hud_y, self.mm_x, self.mm_y,
+                 self.boss_enabled, self.boss_timeout)
         for w in boxes:
             w.blockSignals(True)
         self.hud_quests.setChecked(self.ctl.setting("hud_show_quests", True) is not False)
@@ -296,6 +333,10 @@ class SettingsPage(Page):
         self.hud_bg.setValue(int(round(op * 100)))
         x, y = OP.hud_offset_from_settings(lambda k: self.ctl.setting(k, None))
         self.hud_x.setValue(x); self.hud_y.setValue(y)
+        mx, my = OP.minimap_offset_from_settings(lambda k: self.ctl.setting(k, None))
+        self.mm_x.setValue(mx); self.mm_y.setValue(my)
+        self.boss_enabled.setChecked(self.ctl.setting("boss_rules_enabled", True) is not False)
+        self.boss_timeout.setValue(BR.clamp_timeout(self.ctl.setting("boss_rules_timeout_sec", BR.DEFAULT_TIMEOUT_S)))
         for w in boxes:
             w.blockSignals(False)
         self.hud_bg_lbl.setText(t("settings.hud_bg", n=int(round(op * 100))))
@@ -391,6 +432,17 @@ class SettingsPage(Page):
         from src import overlay_prefs as OP
         self.ctl.save_local_setting("hud_offset_x", OP.HUD_DEFAULT_OFFSET[0])
         self.ctl.save_local_setting("hud_offset_y", OP.HUD_DEFAULT_OFFSET[1])
+
+    def reset_minimap_position(self):
+        from src import overlay_prefs as OP
+        self.ctl.save_local_setting("minimap_offset_x", OP.MINIMAP_DEFAULT_OFFSET[0])
+        self.ctl.save_local_setting("minimap_offset_y", OP.MINIMAP_DEFAULT_OFFSET[1])
+
+    def preview_boss_popup(self):
+        """v1.2.4: show the Boss Rules popup now (also outside the game) with a real boss of the database when one has
+        rules, else a clearly labelled example."""
+        from src.ui.widgets.boss_rules_popup import boss_rules_service
+        boss_rules_service(self.ctl).preview()
 
     def _conflict_name(self, detail: str) -> str:
         return {"overlay": t("settings.overlay_key"), "minimap": t("settings.minimap_key")}.get(
@@ -605,7 +657,8 @@ class SettingsPage(Page):
 
     def layout_keys(self) -> dict:
         return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock, "hud_bg": self.hud_bg,
-                "theme": self.theme_combo, "hud_offset": self.hud_x}
+                "theme": self.theme_combo, "hud_offset": self.hud_x, "minimap_offset": self.mm_x,
+                "boss_rules": self.boss_preview_btn}
 
     def exports(self) -> dict:
         return {"save": self.save, "load": self.load}

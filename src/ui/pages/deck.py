@@ -22,6 +22,24 @@ from src.ui.widgets.common import FlowLayout, button, card
 REPLY_TIMEOUT_S = 25.0
 AUTO_MIN_GAP_S = 5.0            # page re-opened quickly: keep the snapshot already shown
 NOT_READY_RETRY_MS = 3000
+# v1.2.4 column layout: the Card column stretches and never drops under CARD_MIN_W (the Treasure Cards table cut the
+# names to 2 letters, 'As...'); Qty / Pips are fixed and compact, School fits its text, Type is hidden in the narrower
+# Treasure Cards table (it stays in the card tooltip).
+CARD_MIN_W = 150
+COMPACT_W = {1: 46, 2: 40}      # Qty (×n), Pips
+SCHOOL_MIN_W = 64
+HEADER_MIN_SECTION = 36
+
+
+def column_modes(kind: str) -> dict[int, str]:
+    """Header mode per column: 'stretch' | 'fixed' | 'contents' | 'hidden' (`kind`: main | tc)."""
+    return {0: "stretch", 1: "fixed", 2: "fixed", 3: "contents", 4: "hidden" if kind == "tc" else "contents"}
+
+
+def table_min_width(kind: str) -> int:
+    """Smallest table width that still gives the Card column CARD_MIN_W px (frame + scrollbar included)."""
+    w = CARD_MIN_W + sum(COMPACT_W.values()) + SCHOOL_MIN_W + 22
+    return w + (0 if kind == "tc" else 70)
 
 
 class SchoolBars(QWidget):
@@ -107,8 +125,8 @@ class DeckPage(Page):
         self.root.addWidget(frow_w)
 
         lists = QHBoxLayout(); lists.setSpacing(14)
-        self.main_title, self.main_table, self.main_note, mcol = self._list_column("deck.main")
-        self.tc_title, self.tc_table, self.tc_note, tcol = self._list_column("deck.tc")
+        self.main_title, self.main_table, self.main_note, mcol = self._list_column("deck.main", "main")
+        self.tc_title, self.tc_table, self.tc_note, tcol = self._list_column("deck.tc", "tc")
         lists.addLayout(mcol, 3); lists.addLayout(tcol, 2)
         self.root.addLayout(lists, 1)
         self._fill_school_filter()
@@ -123,7 +141,7 @@ class DeckPage(Page):
         ctl.clients_changed.connect(self._on_clients)
         self._update_buttons()
 
-    def _list_column(self, key: str):
+    def _list_column(self, key: str, kind: str):
         col = QVBoxLayout(); col.setSpacing(6)
         title = QLabel(str(t(key, n=0))); title.setObjectName("Section")
         table = QTableWidget(0, len(self.COLS))
@@ -132,10 +150,21 @@ class DeckPage(Page):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setMinimumHeight(120)
+        table.setWordWrap(False)
+        table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        table.setMinimumWidth(table_min_width(kind))
         hh = table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for i in range(1, len(self.COLS)):
-            hh.setSectionResizeMode(i, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setMinimumSectionSize(HEADER_MIN_SECTION)
+        hh.setStretchLastSection(False)
+        modes = {"stretch": QHeaderView.ResizeMode.Stretch, "fixed": QHeaderView.ResizeMode.Fixed,
+                 "contents": QHeaderView.ResizeMode.ResizeToContents}
+        for i, mode in column_modes(kind).items():
+            if mode == "hidden":
+                table.setColumnHidden(i, True)
+                continue
+            hh.setSectionResizeMode(i, modes[mode])
+            if mode == "fixed":
+                table.setColumnWidth(i, COMPACT_W[i])
         note = QLabel(""); note.setObjectName("Hint"); note.setWordWrap(True); note.hide()
         col.addWidget(title); col.addWidget(table, 1); col.addWidget(note)
         return title, table, note, col
@@ -202,8 +231,10 @@ class DeckPage(Page):
     def _render(self):
         s = self.summary()
         avg = "-" if s.avg_pips is None else f"{s.avg_pips:.2f}"
-        self.totals.setText(str(t("deck.totals", total=s.total, unique=s.unique, tc=s.tc_total, avg=avg,
-                                  known=s.pips_known)))
+        text = str(t("deck.totals", total=s.total, unique=s.unique, tc=s.tc_total, avg=avg, known=s.pips_known))
+        if s.disabled:
+            text += "  ·  " + str(t("deck.totals_disabled", n=s.disabled))
+        self.totals.setText(text)
         self.bars.set_dist({k: v for k, v in s.schools.items() if k})
         self._fill_school_filter()
         self._render_lists()
@@ -224,32 +255,44 @@ class DeckPage(Page):
         for key, cards, title, table, note in (("main", self.main, self.main_title, self.main_table, self.main_note),
                                                ("tc", self.tcs, self.tc_title, self.tc_table, self.tc_note)):
             rows = DV.sort_cards(DV.filter_cards(cards, school, query))
-            title.setText(str(t(f"deck.{key}", n=sum(c.copies for c in cards))))
+            title.setText(str(t(f"deck.{key}", n=sum(c.copies for c in DV.active_cards(cards)))))
             self._fill_table(table, rows)
-            text = ""
+            lines = []
             if self.snap.get("ok"):
                 state = sections.get(key)
                 if state in ("unavailable", "empty"):
-                    text = str(t(f"deck.section.{key}_{state}"))
+                    lines.append(str(t(f"deck.section.{key}_{state}")))
                 elif key == "main" and cards and sections.get("pips") != "ok":
-                    text = str(t("deck.section.pips_unavailable"))
+                    lines.append(str(t("deck.section.pips_unavailable")))
+                off = sum(c.copies for c in cards if c.disabled)
+                if key == "main" and off:
+                    lines.append(str(t("deck.section.disabled", n=off)))
+            text = "\n".join(lines)
             note.setText(text)
             note.setVisible(bool(text))
 
     def _fill_table(self, table: QTableWidget, rows: list[DV.DeckCard]):
         table.setRowCount(len(rows))
+        faint = QColor(theme.TEXT_FAINT)
         for i, c in enumerate(rows):
-            vals = (c.label(), DV.copies_text(c.copies) or "1", DV.pips_text(c), c.school or "?", c.kind or "-")
+            label = c.label() + (f"  {t('deck.disabled_tag')}" if c.disabled else "")
+            vals = (label, DV.copies_text(c.copies) or "1", DV.pips_text(c), c.school or "?", c.kind or "-")
             for col, text in enumerate(vals):
                 item = table.item(i, col)
                 if item is None:
                     item = QTableWidgetItem()
                     table.setItem(i, col, item)
                 item.setText(text)
+                f = item.font(); f.setItalic(c.disabled); item.setFont(f)
                 if col == 0:
-                    item.setToolTip(f"{c.internal or c.label()} · #{c.template_id}")
-                if col == 3:
+                    tip = f"{c.internal or c.label()} · #{c.template_id}" + (f" · {c.kind}" if c.kind else "")
+                    item.setToolTip(tip + (f"\n{t('deck.disabled_tip')}" if c.disabled else ""))
+                if col == 3 and not c.disabled:
                     item.setForeground(QColor(DV.SCHOOL_COLORS.get(c.school, theme.TEXT_MUTED)))
+                elif c.disabled:
+                    item.setForeground(faint)
+                else:
+                    item.setData(Qt.ItemDataRole.ForegroundRole, None)
                 if col in (1, 2):
                     item.setTextAlignment(int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
 

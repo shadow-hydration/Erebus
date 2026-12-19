@@ -318,6 +318,63 @@ def check_v120():
     assert forms == ["stack", "v", "bodyguard", "file", "orbit"], forms
 
 
+def check_v124():
+    """v1.2.4: Mini-Map default left of the Friends list (Settings boxes 270 / 48), switched-off item card out of the
+    Deck count, Boss Rules popup from a DuelLive with an Italian boss name / lang key of the bundled database (never
+    taking the focus), its preview and the Quests page dialog."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src import overlay_prefs as OP
+    from src.ui.pages.deck import DeckPage
+    from src.ui.pages.quests import QuestsPage
+    from src.ui.pages.settings import SettingsPage
+    from src.ui.widgets.boss_rules_popup import BossRulesPopup
+    card = {"template_id": 1, "name": "Scintilla", "internal": "Spark", "school": "Fire", "kind": "Damage", "pips": 1,
+            "xpip": False, "copies": 4, "enchantment": 0}
+    off = {"template_id": 2, "name": "Lama d'Ingranaggio", "internal": "GearBlade", "school": "Fire", "kind": "Charm",
+           "pips": 0, "xpip": False, "copies": 6, "enchantment": 0, "disabled": True}
+    to_gui.put(GUICommand(T.DeckSnapshot, {"ok": True, "client": "p1", "deck_name": "Mazzo di Prova",
+                                           "main": [card, off], "tc": [],
+                                           "sections": {"main": "ok", "tc": "empty", "pips": "ok", "names": "localized",
+                                                        "exclusions": "ok"}}))
+    to_gui.put(GUICommand(T.DuelLive, {"client": "Erebus-1", "zone": "Wintertusk/WT_Hub", "in_battle": False,
+                                       "hp": None, "max_hp": None}))
+    to_gui.put(GUICommand(T.DuelLive, {"client": "Erebus-1", "zone": "Darkmoor/DM_Castle", "in_battle": True,
+                                       "hp": 3000, "max_hp": 3000,
+                                       "enemies": [{"name": "Malistar l'Inestinguibile", "key": ""}]}))
+    time.sleep(0.8)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        st = next(w for w in ws if isinstance(w, SettingsPage))
+        deck = next(w for w in ws if isinstance(w, DeckPage))
+        quests = next(w for w in ws if isinstance(w, QuestsPage))
+        pops = [w for w in QApplication.topLevelWidgets() if isinstance(w, BossRulesPopup)]
+        pop = pops[0] if pops else None
+        shown = pop is not None and pop.isVisible()
+        rid = pop.record.id if pop is not None and pop.record is not None else ""
+        # the offscreen QPA activates every shown window; on the real 'windows' platform the popup never does
+        focus = (QApplication.activeWindow() is pop if pop is not None else False) \
+            and QApplication.platformName() != "offscreen"
+        if pop is not None:
+            pop.expand(); pop.grab(); pop.close_btn.click()
+        svc = st.ctl._boss_rules_service
+        st.preview_boss_popup()
+        preview = svc.popup.isVisible()
+        svc.popup.dismiss()
+        quests.open_boss_rules()
+        dlg = st.ctl._boss_rules_dialog
+        n = dlg.list.count()
+        dlg.close()
+        return ((st.mm_x.value(), st.mm_y.value()), deck.main_title.text(), deck.summary().total,
+                len(pops), shown, rid, focus, preview, n)
+    mm, title, total, n_pop, shown, rid, focus, preview, n = on_gui(probe)
+    assert mm == OP.MINIMAP_DEFAULT_OFFSET == (270, 48), mm
+    assert total == 4 and title.endswith("(4)"), (title, total)
+    assert n_pop == 1 and shown and rid == "malistaire-the-undying" and not focus, (n_pop, shown, rid, focus)
+    assert preview and n >= 5, (preview, n)
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -398,7 +455,8 @@ def check_responsive_layout():
             problems += LA.audit(page, keys, f"{SMOKE_SIZE[0]}x{SMOKE_SIZE[1]} {type(page).__name__}")
         for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode",
                      "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report",
-                     "quests_tree", "quests_world", "hud_offset"):
+                     "quests_tree", "quests_world", "hud_offset", "minimap_offset", "boss_rules",
+                     "quests_boss_rules"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -478,6 +536,7 @@ def driver():
         check_v112()
         check_v113()
         check_v120()
+        check_v124()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -486,7 +545,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.3", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.4", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

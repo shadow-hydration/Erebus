@@ -684,6 +684,46 @@ class ShellServices:
         except Exception:
             return {}
 
+    QP_GOALS_MAX = 6
+    QP_ARGS_MAX = 6
+
+    async def _qp_goals(self, q) -> list[dict]:
+        """v1.2.4 (Boss Rules popup): the tracked quest's goals - lang key, text in the UI language, madlib arguments
+        (raw and resolved; a target creature is often a lang key there) and the raw status flag. Read only, best
+        effort: a goal that cannot be read is skipped, never invented."""
+        from src import boss_rules as BR
+        out: list[dict] = []
+        try:
+            goals = await asyncio.wait_for(q.goal_data(), 2.0)
+        except Exception:
+            return out
+        for gid, g in list((goals or {}).items())[:self.QP_GOALS_MAX]:
+            item = {"id": int(gid), "key": "", "status": None, "args": []}
+            try:
+                k = await g.name_lang_key()
+                item["key"] = k if isinstance(k, str) and k.isprintable() else ""
+            except Exception:
+                pass
+            try:
+                item["status"] = bool(await g.goal_status())
+            except Exception:
+                pass
+            try:
+                for a in (await (await g.madlib_block()).entries())[:self.QP_ARGS_MAX]:
+                    v = await a.maybe_data_str()
+                    if isinstance(v, str) and v.strip() and v.isprintable() and len(v) <= 120:
+                        item["args"].append(v.strip())
+            except Exception:
+                pass
+            out.append(item)
+        keys = [g["key"] for g in out if g["key"]] + [a for g in out for a in g["args"] if BR.is_lang_key(a)]
+        texts = await self._qp_titles(keys) if keys else {}
+        for g in out:
+            if texts.get(g["key"]):
+                g["text"] = texts[g["key"]]
+            g["arg_text"] = [texts.get(a, a) for a in g["args"]]
+        return out
+
     async def quest_progress(self, ctx: dict | None = None):
         c = self._get_target()
         if c is None:
@@ -693,21 +733,27 @@ class ShellServices:
             zone = await when_hooked(c.zone_name) or ""
             qid = await when_hooked(c.quest_id)
             cid, cname = await self._qp_character(c)
-            key = (id(c), zone, qid, cid)
+            try:
+                goal = await asyncio.wait_for(c.goal_id(), 2.0)      # v1.2.4: a new goal re-reads the goal text
+            except Exception:
+                goal = None
+            key = (id(c), zone, qid, cid, goal)
             fresh = time.monotonic() - getattr(self, "_qp_at", 0.0) < self.QP_CACHE_S
             if getattr(self, "_qp_last", None) == key and getattr(self, "_qp_cache", None) and fresh:
                 self._to_gui(GUICommandType.QuestProgress, self._qp_cache)
                 return
-            active, tracked = [], None
+            active, tracked, tracked_q = [], None, None
             for k, q in (await (await c.quest_manager()).quest_data()).items():
                 item = {"id": int(k), "key": await q.name_lang_key(), "mainline": bool(await q.mainline())}
                 active.append(item)
                 if int(k) == qid:
-                    tracked = item
+                    tracked, tracked_q = item, q
             titles = await self._qp_titles([a["key"] for a in active])
             for a in active:
                 if titles.get(a["key"]):
                     a["title"] = titles[a["key"]]
+            if tracked_q is not None:
+                tracked["goals"] = await self._qp_goals(tracked_q)
             names = await self._qp_names(zone)
             self._qp_last, self._qp_at = key, time.monotonic()
             self._qp_cache = {"ok": True, "zone": zone, "tracked": tracked, "active": active, "names": names,

@@ -711,6 +711,16 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
             lambda ch: _ovhk.apply(hotkeys_native, ch['minimap_hotkey'], _toggle_minimap, logger,
                                    slot=_ovhk.MINIMAP_SLOT, default=_ovhk.MINIMAP_DEFAULT)
             if 'minimap_hotkey' in ch else None)
+        # ---- v1.2.4 Boss Rules popup: AOT alert at the top centre of the game window (quest goal / duel enemies) ----
+        from src.ui.widgets.boss_rules_popup import boss_rules_service
+
+        def _boss_avoid():
+            hr = (hud.x(), hud.y(), hud.width(), hud.height()) if hud.isVisible() else None
+            mr = (minimap.x(), minimap.y(), minimap.width(), minimap.height()) if minimap.isVisible() else None
+            return hr, mr
+        _boss_svc = boss_rules_service(ui_ctl)
+        _boss_svc.anchor_fn, _boss_svc.avoid_fn = game_window_rect, _boss_avoid
+        ctx.exports['boss_rules'] = _boss_svc
     for _i, _name in enumerate(('Questing', 'Farming', 'Pet'), start=1):
         try:
             hotkeys_native.register(f'Ctrl+Alt+{_i}', lambda n=_name: workspace_exports['apply_profile'](n))

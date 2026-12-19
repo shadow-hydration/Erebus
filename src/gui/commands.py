@@ -129,7 +129,7 @@ class GUICommandType(Enum):
     GetZonePOIs = auto()       # GUI -> Backend: read doors / teleporters / NPCs of the current zone
     ZonePOIs = auto()          # Backend -> GUI: data = dict(ok, code, zone, pois=[Poi dict], live)
     GetQuestProgress = auto()  # GUI -> Backend: read tracked + active quests (language-independent ids / keys)
-    QuestProgress = auto()     # Backend -> GUI: data = dict(ok, code, zone, tracked, active=[dict(id, key, mainline)])
+    QuestProgress = auto()     # Backend -> GUI: data = dict(ok, code, zone, tracked(+goals v1.2.4), active=[dict(id, key, mainline)])
     TravelToZone = auto()      # GUI -> Backend: data = dict(zone, mass?) cross-zone / cross-world navigation
     CancelTravel = auto()      # GUI -> Backend
     TravelStatus = auto()      # Backend -> GUI: data = dict(state: running|done|failed|cancelled|no_client, zone, current)
@@ -154,7 +154,7 @@ class GUICommandType(Enum):
     DeckSnapshot = auto()      # Backend -> GUI: data = dict(ok, code, client, deck_name, main, tc, sections)
     CombatCamMode = auto()     # GUI -> Backend: data = str free | spectator (in-combat freecam mode, refused outside a duel)
     CombatCamStatus = auto()   # Backend -> GUI: data = dict(in_battle, client, mode, orbit, can_select)
-    DuelLive = auto()          # Backend -> GUI: data = dict(client, zone, in_battle, hp, max_hp) of the tracked client (v1.2.0)
+    DuelLive = auto()          # Backend -> GUI: data = dict(client, zone, in_battle, hp, max_hp, enemies=[dict(name, key)] v1.2.4)
     DuelReport = auto()        # Backend -> GUI: data = Post-Duel Report dict (src.duel_report.build_report)
 
 
