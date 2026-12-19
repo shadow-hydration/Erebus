@@ -754,8 +754,32 @@ def readable_zone(folder_or_path: str) -> str:
 
 
 def _spaced(name: str) -> str:
-    """'ForbiddenCity' -> 'Forbidden City', 'Survey_Camp' -> 'Survey Camp'; 'Z2' stays 'Z2'."""
-    return " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", (name or "").replace("_", " ")).split())
+    """'ForbiddenCity' -> 'Forbidden City', 'Survey_Camp' -> 'Survey Camp', 'SkallofWar' -> 'Skall of War' (v1.3.0:
+    a lower-case `of` glued between two words); 'Z2' stays 'Z2'."""
+    s = re.sub(r"(?<=[a-z]{3})of(?=[A-Z])", " of ", (name or "").replace("_", " "))
+    return " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s).split())
+
+
+def _last_seg(path: str) -> str:
+    return (path or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+
+
+def sub_zone(zone_path: str, zone_dir: str, sub_name: str | None = None) -> str:
+    """v1.3.0: the interior / sub-zone the client is in when it is NOT the catalog zone its quests count with
+    ('Ahmarra/Interiors/AH_Z10I05_SkallofWar' counted with Dark Water Trench -> 'Skall of War'); '' when the client
+    stands in the catalog zone itself or the zone is not in the catalog. `sub_name`: the game's display name."""
+    seg, dseg = _last_seg(zone_path), _last_seg(zone_dir)
+    if not seg or not dseg or seg.lower() == dseg.lower():
+        return ""
+    return (sub_name or "").strip() or readable_zone(zone_path)
+
+
+def zone_with_sub(zone_name: str, sub: str) -> str:
+    """'Dark Water Trench (Skall of War)'; just the zone when there is no sub-zone or it has the same name."""
+    sub = (sub or "").strip()
+    if not sub or not zone_name or sub.lower() == zone_name.strip().lower():
+        return zone_name or sub
+    return f"{zone_name} ({sub})"
 
 
 def readable_world(world_segment: str) -> str:

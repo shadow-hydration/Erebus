@@ -21,16 +21,47 @@ def _modes():
 MODE_HELP = {"prefix": "launcher.help_prefix", "original": "launcher.help_original", "character": "launcher.help_character"}
 EMPTY_H = 120          # compact empty state; the list grows with the hooked clients up to MAX_LIST_H
 MAX_LIST_H = 340
+MIN_VISIBLE_CARDS = 2  # v1.3.0: the client list never shrinks below two whole cards (was cut to one row at ~1000x650)
+ACC_LIST_EMPTY_H = 44  # Account Manager list height with no saved account (was: every spare pixel of the page)
+ACC_LIST_MAX_H = 240
 _HOOKED_STATES = ("ok", "pending", "failed")
 
 
+def cards_height(heights: list[int], spacing: int, n: int) -> int:
+    """Height of the first `n` cards of the list (whole cards, spacing between them)."""
+    hs = heights[:n]
+    return sum(hs) + spacing * max(0, len(hs) - 1)
+
+
+def accounts_list_height(row_heights: list[int], frame: int = 2) -> int:
+    """Account Manager list height: its rows (clamped), a small box when it is empty."""
+    if not row_heights:
+        return ACC_LIST_EMPTY_H
+    return max(ACC_LIST_EMPTY_H, min(ACC_LIST_MAX_H, sum(row_heights) + 2 * frame + 6))
+
+
 class _FitScroll(QScrollArea):
-    """Scroll area that asks for exactly its content height (clamped), so the page below keeps the space."""
+    """Scroll area that asks for exactly its content height (clamped), so the page below keeps the space; its minimum
+    is MIN_VISIBLE_CARDS whole cards, so 2+ hooked clients stay readable at a compact window size (v1.3.0)."""
+
+    def _card_heights(self) -> tuple[list[int], int]:
+        w = self.widget()
+        lay = w.layout() if w is not None else None
+        if lay is None:
+            return [], 0
+        hs = [lay.itemAt(i).widget().sizeHint().height() for i in range(lay.count())
+              if lay.itemAt(i).widget() is not None and not lay.itemAt(i).widget().isHidden()]
+        return hs, lay.spacing()
 
     def sizeHint(self):
         w = self.widget()
         h = w.sizeHint().height() + 2 if w is not None else EMPTY_H
         return QSize(super().sizeHint().width(), max(EMPTY_H, min(h, MAX_LIST_H)))
+
+    def minimumSizeHint(self):
+        hs, sp = self._card_heights()
+        need = cards_height(hs, sp, MIN_VISIBLE_CARDS) + 2 if hs else 0
+        return QSize(super().minimumSizeHint().width(), min(max(need, 40), MAX_LIST_H))
 
 
 def _section(text: str) -> QLabel:
@@ -40,7 +71,7 @@ def _section(text: str) -> QLabel:
 
 class LauncherPage(Page):
     def __init__(self, ctl: Controller, accounts_widget: QWidget | None = None):
-        super().__init__(t("nav.launcher"), "", compact=True)
+        super().__init__(t("nav.launcher"), "", compact=True, scroll=True)   # v1.3.0: scrolls at a compact size
         self.ctl = ctl
         self._cards: dict = {}
         self.root.setContentsMargins(28, 22, 28, 20)
@@ -102,19 +133,58 @@ class LauncherPage(Page):
 
         # ---- bottom band: accounts (60%) | window title (40%) ----
         band = QHBoxLayout(); band.setSpacing(24)
+        self.accounts_widget = accounts_widget
+        self.accounts_list = None
         if accounts_widget is not None:                      # saved accounts (legacy widget, hosted)
             left = QVBoxLayout(); left.setSpacing(8)
-            left.addWidget(_section(t("ui.accounts"))); left.addWidget(accounts_widget, 1)
+            left.addWidget(_section(t("ui.accounts"))); left.addWidget(accounts_widget)
+            left.addStretch(1)
             band.addLayout(left, 3)
+            self._setup_accounts_fit(accounts_widget)
         band.addLayout(self._title_column(), 2)
         if accounts_widget is None:
             band.addStretch(3)
-        self.root.addLayout(band, 1)
+        self.root.addLayout(band)
+        self.root.addStretch(1)                              # spare height stays below, never inflates a box
 
         ctl.clients_changed.connect(self.set_clients)
         ctl.settings_changed.connect(self._sync_settings)
         self._sync_settings({})
         self.set_clients(ctl.clients())
+
+    # ---- v1.3.0: Account Manager sized by its rows (small when empty) ----
+    def _setup_accounts_fit(self, w: QWidget):
+        from PyQt6.QtWidgets import QListWidget
+        lists = [x for x in w.findChildren(QListWidget)]
+        self.accounts_list = lists[0] if lists else None      # the saved-accounts list (built first by the legacy tab)
+        w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
+        if self.accounts_list is None:
+            return
+        m = self.accounts_list.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset, m.layoutChanged):
+            sig.connect(self._accounts_changed)               # bound slot: disconnected when the page goes away
+        self.fit_accounts()
+
+    def _accounts_changed(self, *_):
+        self.fit_accounts()
+
+    def fit_accounts(self):
+        lw = self.accounts_list
+        if lw is None:
+            return
+        try:
+            rows = [max(lw.sizeHintForRow(i), 1) for i in range(lw.count())]
+            lw.setFixedHeight(accounts_list_height(rows, lw.frameWidth()))
+            if self.accounts_widget is not None:
+                self.accounts_widget.updateGeometry()
+        except RuntimeError:                                   # list already deleted (shutdown): nothing to size
+            self.accounts_list = None
+
+    def layout_keys(self) -> dict:
+        keys = {"launcher_clients": self.area if self.area.isVisibleTo(self) else self.empty}
+        if self.accounts_list is not None:
+            keys["launcher_accounts"] = self.accounts_list
+        return keys
 
     def _title_column(self) -> QVBoxLayout:
         ctl = self.ctl

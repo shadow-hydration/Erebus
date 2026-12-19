@@ -106,6 +106,7 @@ DEFAULT_SETTINGS = {
     "combat_cam_preset": "cinematic",  # orbit (Fluid orbit) | cinematic (Cinematic direction) | extreme (Extreme action)
     "combat_cam_shake": 0.6,         # impact camera shake 0..1 (0 = never shakes)
     "combat_cam_hz": 90,             # camera motion loop rate: 60 | 90 | 120 Hz
+    "combat_cam_follow_casts": True,  # v1.3.0: Fluid orbit follows every cast (caster -> target), then glides back
     "minimap_hotkey": "Alt+M",
     # v1.2.4 Boss Rules popup (always on top, top centre of the game window; GUI-only, applied live)
     "boss_rules_enabled": True,

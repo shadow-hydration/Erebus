@@ -396,6 +396,20 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   morbida invece di spingerla di lato, i dati nuovi spostano solo il bersaglio della camera, attesa precisa con spin.
 - **Scritte a schermo pulite**: HUD e Mini-Mappa ripuliscono tutto prima di ridisegnare; il banner Boss Rules sostituisce
   il precedente, sfuma e si chiude da solo a fine duello.
+- **Finestra compatta (~1000x650)**: nel Launcher la lista CLIENT mostra sempre almeno 2 client interi e l'Account
+  Manager vuoto è un riquadro piccolo; nella pagina Script tabella, anteprima (6 righe intere) e console sono in un
+  divisore ridimensionabile, la casella *Mostra non riconosciuti / non validi* è allineata ai pulsanti; le pagine
+  scorrono invece di tagliare. La barra Client / Zona / Posizione / Orientamento è più sottile (una riga quando c'è
+  spazio o con la finestra bassa, testo completo nel tooltip).
+- **Testi Script corretti**: sottotitolo e banner parlano di `Documenti\Script` e il numero è quello delle righe
+  mostrate (`Trovati 3 script: 3 in Documenti\Script`).
+- **Barra in alto chiara**: `Missioni 9/12 · Mondo 84/109` invece di `Z 9/12 · M 84/109` (sono contatori di missioni,
+  non il numero della zona; spiegazione nel tooltip); dentro un interno si vede `Dark Water Trench (Skall of War)`.
+- **Combat Cam / Orbita Fluida segue i lanci** (opzione *Segui i lanci*, attiva di default): su chi lancia, poi sul
+  bersaglio, poi rientro morbido nell'orbita; un impatto visto subito aspetta che chi lancia sia inquadrato e il beat
+  dura almeno 3 s. Nel log, per ogni duello, quali segnali (offset) non funzionano sul client e il riepilogo dei lanci.
+- **4 script multibox** in `Documenti\Script` (2-4 account, commentati in italiano): dialoghi quest in sincrono,
+  ingresso dungeon, sincronia fine battaglia, farm boss in `loop { }`.
 
 **EN**
 - **Fast launch (Fast Launcher)** on the Launcher page → *Start the game*: starts `Bin\WizardGraphicalClient.exe`
@@ -433,3 +447,17 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   of pushing it sideways, new data only moves the camera's target, precise spin wait.
 - **Clean on-screen texts**: HUD and Mini-Map wipe everything before redrawing; the Boss Rules banner replaces the old
   one, fades out and closes by itself when the duel ends.
+- **Compact window (~1000x650)**: the Launcher CLIENTS list always shows at least 2 whole clients and an empty Account
+  Manager is a small box; on the Scripts page table, preview (6 whole lines) and console sit in a resizable splitter,
+  the *Show unrecognized / invalid* checkbox is aligned with the buttons; pages scroll instead of cutting. The
+  Client / Zone / Position / Orientation strip is slimmer (one row when it fits or on a low window, full text in the
+  tooltip).
+- **Scripts texts fixed**: subtitle and banner name `Documents\Script` and the number is the rows shown
+  (`Found 3 script(s): 3 in Documents\Script`).
+- **Clear top bar**: `Quests 9/12 · World 84/109` instead of `Z 9/12 · W 84/109` (quest counters, not a zone number;
+  explained in the tooltip); inside an interior it shows `Dark Water Trench (Skall of War)`.
+- **Combat Cam / Fluid orbit follows the casts** (*Follow casts*, on by default): caster, then target, then a soft glide
+  back into the orbit; an impact seen at once waits until the caster was framed and a beat lasts at least 3 s. The log
+  says, per duel, which signals (offsets) do not work on the client and how the casts were found.
+- **4 multibox scripts** in `Documents\Script` (2-4 accounts, Italian comments): synced quest dialogs, dungeon entry,
+  end-of-battle sync, boss farm in `loop { }`.

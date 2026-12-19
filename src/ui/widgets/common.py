@@ -226,11 +226,13 @@ def wrap_in_vscroll(page) -> "QWidget":
 class FlowLayout(QLayout):
     """Left-to-right layout that wraps to a new row when the width runs out (no clipped toolbar buttons)."""
 
-    def __init__(self, parent=None, hspacing: int = 16, vspacing: int = 6, align_right: bool = False):
+    def __init__(self, parent=None, hspacing: int = 16, vspacing: int = 6, align_right: bool = False,
+                 vcenter: bool = False):
         super().__init__(parent)
         self._items: list = []
         self._h, self._v = hspacing, vspacing
         self._right = bool(align_right)              # rows packed against the right edge (toolbar actions)
+        self._vcenter = bool(vcenter)                # v1.3.0: a short item (checkbox) centred on the row's buttons
 
     def addItem(self, item): self._items.append(item)
     def count(self): return len(self._items)
@@ -258,7 +260,7 @@ class FlowLayout(QLayout):
         x, y, line_h = r.x(), r.y(), 0
         line: list = []                              # (item, x, hint) of the current row
 
-        def place(row, row_y):
+        def place(row, row_y, row_h):
             if test or not row:
                 return
             shift = 0
@@ -266,16 +268,17 @@ class FlowLayout(QLayout):
                 last_item, last_x, last_hint = row[-1]
                 shift = max(0, r.right() + 1 - (last_x + last_hint.width()))
             for item, ix, hint in row:
-                item.setGeometry(QRect(QPoint(ix + shift, row_y), hint))
+                dy = (row_h - hint.height()) // 2 if self._vcenter else 0
+                item.setGeometry(QRect(QPoint(ix + shift, row_y + dy), hint))
 
         for it in self._items:
             hint = it.sizeHint()
             if x + hint.width() > r.right() + 1 and line_h > 0:
-                place(line, y)
+                place(line, y, line_h)
                 line = []
                 x, y, line_h = r.x(), y + line_h + self._v, 0
             line.append((it, x, hint))
             x += hint.width() + self._h
             line_h = max(line_h, hint.height())
-        place(line, y)
+        place(line, y, line_h)
         return y + line_h - rect.y() + m.bottom()

@@ -275,7 +275,7 @@ def test_quests_page_highlights_active_main_quest_and_counts_automatically(cat, 
         assert page.zone_items()["Z06"].text(1) == "3/4"
         assert page.source_label.text() == str(i18n.t("quests.source_story_live", quest=name,
                                                       order=i18n.t("quests.order_zone")))
-        z, w = ("Z", "M") if lang == "it" else ("Z", "W")
+        z, w = ("Missioni", "Mondo") if lang == "it" else ("Quests", "World")          # v1.3.0 labels
         assert re.search(rf"{z} 2/\d+  ·  {w} 5/\d+$", badge.overlay_text()) and "?" not in badge.overlay_text()
         assert page.recalc_btn.isEnabled()
         page.set_world("MS")                                                     # no main quest there

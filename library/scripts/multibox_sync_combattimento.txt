@@ -1,0 +1,43 @@
+###shadow_expertmode
+# ======================================================================
+# MULTIBOX - SINCRONIA FINE BATTAGLIA -> RIPRESA MOVIMENTO  (2-4 account)
+# Quando un client entra in battaglia lo script aspetta che la battaglia
+# finisca su TUTTI i client, lascia il tempo al bottino, poi riporta i
+# follower (p2, p3, p4) dal leader p1, cosi' il gruppo riparte unito.
+#
+# Come si usa:
+#   1. p1 = leader (il client che muovi tu o il bot di quest).
+#   2. Modulo Combat ON con il tuo stile nella pagina Combat.
+#   3. Avvia lo script insieme al bot di movimento: gira finche' premi Stop.
+# ======================================================================
+
+# ---- IMPOSTAZIONI ----------------------------------------------------
+setvar Pausa = 0.5            # secondi tra un controllo e il successivo
+setvar AttesaBottino = 1.5    # secondi dopo la battaglia (animazioni, bottino)
+setvar Pozioni = True         # True = beve una pozione se la vita e' bassa
+# ----------------------------------------------------------------------
+
+block dopo_battaglia {
+    mass waitforbattle completion     # TUTTI i client hanno finito la battaglia
+    sleep AttesaBottino
+    mass waitforfree                  # nessun dialogo / caricamento in corso
+    if Pozioni = True {
+        mass usepotion 45, 25         # vita sotto il 45% o mana sotto il 25%
+    }
+    if not samezone {
+        log un follower e' in un'altra zona - lo lascio dov'e' (usa Friend TP)
+    }
+    if samezone {
+        except p1 teleport p1         # i follower raggiungono la posizione del leader
+    }
+}
+
+log Sincronia battaglie - avviata (p1 = leader)
+loop {
+    if any incombat {
+        log battaglia in corso - aspetto tutti i client
+        call dopo_battaglia
+        log tutti pronti - si riparte
+    }
+    sleep Pausa
+}

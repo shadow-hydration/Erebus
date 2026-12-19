@@ -75,6 +75,95 @@ def diff(prev: _Snap, f) -> dict:
     return out
 
 
+#: v1.3.0 field diagnostics: signal -> (where it is read, a 0 value is normal, what the camera falls back to)
+SIGNALS = {
+    "phase": ("Duel.duel_phase", True, "duel state unreadable: the camera only orbits"),
+    "round": ("Duel.round_num", True, "round changes taken from the phase changes"),
+    "first_team": ("Duel +184 first_team_to_act", True, "our team assumed to act first"),
+    "global_effect": ("CombatResolver +120 global effect", True, "bubbles not seen"),
+    "participants": ("Duel.participant_list", False, "no duelist: the camera only orbits"),
+    "hp": ("CombatParticipant.player_health", True, "impacts seen from effects / turn order only"),
+    "max_hp": ("CombatParticipant.max_player_health", False, "HP changes ignored: impacts from effects / turn order"),
+    "pips": ("CombatParticipant.pip_count", True, "casts found from HP / effect changes and the turn order"),
+    "team": ("CombatParticipant.team_id", True, "sides unknown: targets guessed"),
+    "stunned": ("CombatParticipant +188 stunned", True, "stuns ignored in the turn order"),
+    "seat": ("CombatParticipant +348 subcircle", True, "list order used inside a team"),
+    "effects": ("CombatParticipant +432 / +464 effect lists", False, "buffs / shields / traps not seen: HP + turn order"),
+    "effects_present": ("hanging effects + auras (count)", True, ""),
+    "disposition": ("SpellEffect +80 disposition", False, "effect kind unknown (counted as neutral)"),
+    "positions": ("entity list scan", True, "duelists placed on the circle"),
+}
+OK, ZERO, NONE, ERROR = "ok", "zero", "none", "error"
+
+
+def classify(value, error: Optional[BaseException] = None) -> str:
+    """ok | zero | none | error of one read (an empty list / dict / 0 / False is `zero`)."""
+    if error is not None:
+        return ERROR
+    if value is None:
+        return NONE
+    if isinstance(value, bool):
+        return OK if value else ZERO
+    if isinstance(value, (int, float)):
+        return OK if value != 0 else ZERO
+    if isinstance(value, (list, tuple, dict, set, str)):
+        return OK if len(value) else ZERO
+    return OK
+
+
+class SignalHealth:
+    """Per-duel counters of every Combat Cam read (ok / zero / none / error), so a field log says WHICH offset does not
+    work on the user's client (v1.3.0: the EU/IT client never framed a cast and nothing said why). `record` returns a
+    readable one-time message the first time a signal reads None / fails (or 0 where 0 is not normal) in a duel."""
+
+    def __init__(self):
+        self.counts: dict[str, dict[str, int]] = {}
+        self.detail: dict[str, str] = {}
+        self._told: set = set()
+
+    def reset(self):
+        self.counts.clear()
+        self.detail.clear()
+        self._told.clear()
+
+    def record(self, name: str, value=None, error: Optional[BaseException] = None) -> Optional[str]:
+        kind = classify(value, error)
+        c = self.counts.setdefault(name, {})
+        c[kind] = c.get(kind, 0) + 1
+        where, zero_ok, fallback = SIGNALS.get(name, (name, True, ""))
+        bad = kind in (NONE, ERROR) or (kind == ZERO and not zero_ok)
+        if not bad or (name, kind) in self._told:
+            return None
+        self._told.add((name, kind))
+        what = {NONE: "returned None", ERROR: "failed", ZERO: "returned 0"}[kind]
+        if error is not None:
+            self.detail[name] = f"{type(error).__name__}: {str(error)[:80]}"
+            what += f" ({self.detail[name]})"
+        return f"[combat-cam] signal {name} [{where}] {what}" + (f"; fallback: {fallback}" if fallback else "")
+
+    def never_ok(self) -> list[str]:
+        """Signals read at least once that never gave a usable (non-zero) value in this duel."""
+        out = []
+        for name, c in self.counts.items():
+            zero_ok = SIGNALS.get(name, (name, True, ""))[1]
+            good = c.get(OK, 0) + (c.get(ZERO, 0) if zero_ok else 0)
+            if sum(c.values()) and not good:
+                out.append(name)
+        return out
+
+    def summary(self) -> str:
+        """`phase ok 41 | hp ok 160 | effects zero 160 (NEVER OK) | ...` (one line, signals in SIGNALS order)."""
+        bad = set(self.never_ok())
+        parts = []
+        for name in list(SIGNALS) + [n for n in self.counts if n not in SIGNALS]:
+            c = self.counts.get(name)
+            if not c:
+                continue
+            txt = " ".join(f"{k} {c[k]}" for k in (OK, ZERO, NONE, ERROR) if c.get(k))
+            parts.append(f"{name} {txt}" + (" (NEVER OK)" if name in bad else ""))
+        return " | ".join(parts) or "no reads"
+
+
 class CastTracker:
     def __init__(self):
         self.prev: dict[str, _Snap] = {}

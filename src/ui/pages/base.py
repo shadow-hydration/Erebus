@@ -1,16 +1,36 @@
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QFrame, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from src.i18n import t
 
 
 class Page(QWidget):
-    """Common page frame: title + subtitle, body layout below."""
+    """Common page frame: title + subtitle, body layout below.
 
-    def __init__(self, title: str, subtitle: str = "", compact: bool = False):
+    v1.3.0 `scroll=True`: the whole page body sits in a vertical QScrollArea (no horizontal bar). Pages live in a
+    QStackedWidget, whose minimum height is the tallest page's: a page that needs more height than a compact window
+    (~1000x650) has must scroll instead of squeezing its panes (Scripts preview cut to ~3 lines, Launcher client list cut
+    to one row) or forcing the window taller. `self.root` is the body layout either way."""
+
+    def __init__(self, title: str, subtitle: str = "", compact: bool = False, scroll: bool = False):
         super().__init__()
-        self.root = QVBoxLayout(self)
+        self.scroll_area: QScrollArea | None = None
+        if scroll:
+            outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+            area = QScrollArea(); area.setObjectName("PageScroll")
+            area.setWidgetResizable(True)
+            area.setFrameShape(QFrame.Shape.NoFrame)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.body = QWidget(); self.body.setObjectName("Bare")
+            area.setWidget(self.body)
+            outer.addWidget(area)
+            self.scroll_area = area
+            self.root = QVBoxLayout(self.body)
+        else:
+            self.body = self
+            self.root = QVBoxLayout(self)
         t = QLabel(title); t.setObjectName("PageTitle")
         self.title_label = t
         if compact:                       # full-bleed workspace page: it lays out its own header

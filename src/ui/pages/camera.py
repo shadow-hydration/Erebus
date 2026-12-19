@@ -179,7 +179,8 @@ class CameraPage(Page):
                 "orbit_presets": self.preset_btns["free"], "auto_orbit": self.auto_orbit_btn,
                 "auto_rotate": self.orbit_auto, "combat_mode": self.mode_btns["spectator"],
                 "orbit_reverse": self.orbit_reverse, "combat_cam_preset": self.cam_preset,
-                "combat_cam_shake": self.cam_shake, "combat_cam_hz": self.cam_hz}
+                "combat_cam_shake": self.cam_shake, "combat_cam_hz": self.cam_hz,
+                "combat_cam_follow": self.cam_follow}
 
     # ---- v1.2.5: Combat Cam (style / shake / Hz), saved and sent live ----
     def _combat_cam_controls(self, ol):
@@ -198,6 +199,11 @@ class CameraPage(Page):
         ol.addWidget(self.cam_preset)
         self.cam_style_hint = QLabel(); self.cam_style_hint.setObjectName("Muted"); self.cam_style_hint.setWordWrap(True)
         ol.addWidget(self.cam_style_hint)
+        from PyQt6.QtWidgets import QCheckBox
+        self.cam_follow = QCheckBox(str(t("orbit.cam_follow")))          # v1.3.0: Fluid orbit follows the casts
+        self.cam_follow.setToolTip(str(t("orbit.cam_follow_tip")))
+        ol.addWidget(self.cam_follow)
+        self.cam_follow.toggled.connect(lambda v: ctl.set_combat_cam(follow_casts=bool(v)))
         self.cam_shake_lbl = QLabel(); self.cam_shake_lbl.setObjectName("Muted")
         self.cam_shake = QSlider(Qt.Orientation.Horizontal); self.cam_shake.setRange(0, 100)
         self.cam_shake.setToolTip(str(t("orbit.cam_shake_tip")))
@@ -216,7 +222,7 @@ class CameraPage(Page):
         self.cam_hz.valueChanged.connect(lambda i: ctl.set_combat_cam(hz=CC.HZ_CHOICES[int(i)]))
         self.cam_hz.valueChanged.connect(lambda i: self._cam_label_hz(CC.HZ_CHOICES[int(i)]))
         ctl.settings_changed.connect(lambda ch: self.load_combat_cam() if set(ch) & {
-            "combat_cam_preset", "combat_cam_shake", "combat_cam_hz"} else None)
+            "combat_cam_preset", "combat_cam_shake", "combat_cam_hz", "combat_cam_follow_casts"} else None)
         self.load_combat_cam()
 
     def _cam_label_shake(self, v: int):
@@ -230,12 +236,15 @@ class CameraPage(Page):
         try:
             cfg = self.ctl.combat_cam_config()
         except Exception:
-            cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ}
-        ws = (self.cam_preset, self.cam_shake, self.cam_hz)
+            cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ,
+                   "follow_casts": CC.DEFAULT_FOLLOW_CASTS}
+        ws = (self.cam_preset, self.cam_shake, self.cam_hz, self.cam_follow)
         for w in ws:
             w.blockSignals(True)
         try:
             self.cam_preset.setCurrentIndex(max(0, self.cam_preset.findData(cfg["preset"])))
+            self.cam_follow.setChecked(bool(cfg.get("follow_casts", CC.DEFAULT_FOLLOW_CASTS)))
+            self.cam_follow.setEnabled(cfg["preset"] == "orbit")     # cinematic / extreme always follow
             if not self.cam_shake.isSliderDown():
                 self.cam_shake.setValue(int(round(cfg["shake"] * 100)))
             self.cam_hz.setValue(CC.HZ_CHOICES.index(cfg["hz"]))

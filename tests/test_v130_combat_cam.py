@@ -179,6 +179,8 @@ def test_director_buff_and_self_buff_frame_the_beneficiary():
     assert dr.shot == dr.IMPACT and dr.mode == "self" and dr.subject == ME and dr.kind == "buff"
     t += 3; dr.update(t)
     d.f[ME].effects[0x11] = CK.GOOD; t += 0.1; dr.observe(d.state(), t)   # ALLY (next) blades us
+    assert dr.shot == dr.CAST and dr.subject == ALLY                    # v1.3.0: the caster first ...
+    t += CC.CASTER_HOLD; dr.update(t)                                    # ... then the beneficiary
     assert dr.mode == "ally" and dr.caster == ALLY and dr.subject == ME
     geo = CC.Geometry((0.0, 0.0, 0.0), 0.0, dict(POS), 900.0, 700.0, 0.0)
     cam, aim = dr.framing(t + 0.5, geo, 0.0)

@@ -1,5 +1,7 @@
 """Quest progress text of the top bar (left part of the window header) and of the in-game HUD.
 
+v1.3.0: `<World> · <Zone> (<interior>)  ·  Quests done/total  ·  World done/total` (IT: `Missioni` / `Mondo`; the old
+`Z` / `W` read like a zone number) - quest counters of the zone and of the world, with an explanation in the tooltip.
 v1.2.1: `<World> · <Zone>  ·  Z done/total  ·  W done/total` (IT: `Z` / `M`) for ALL quests of the catalog (main +
 side, src.quest_counts v2), the zone being the catalog zone the client's zone belongs to (interiors and sub-zones
 count with their zone). `done` comes from the local tracker (src.quest_tracker, auto-detection + manual ticks on the
@@ -94,7 +96,8 @@ class QuestProgressBadge(QFrame):
                 return names[QC.lang_of(i18n.get_language())]
         return self.names.get("world") or QC.readable_world(QC.world_dir(self.zone))
 
-    def zone_name(self) -> str:
+    def parent_zone_name(self) -> str:
+        """The catalog zone the quest counters refer to (an interior counts with its parent zone)."""
         c = self.counts or {}
         if c.get("world") and c.get("zone_key"):
             z = ((self.catalog.worlds.get(c["world"]) or {}).get("zones") or {}).get(c["zone_key"]) or {}
@@ -103,6 +106,15 @@ class QuestProgressBadge(QFrame):
         if self.names.get("zone"):
             return self.names["zone"]
         return QC.readable_zone(c.get("zone_dir") or self.zone)
+
+    def sub_zone_name(self) -> str:
+        """v1.3.0: the interior / sub-zone the client really is in ('' when it is the counted zone itself)."""
+        return QC.sub_zone(self.zone, (self.counts or {}).get("zone_dir") or "", self.names.get("sub"))
+
+    def zone_name(self) -> str:
+        """`Dark Water Trench (Skall of War)` inside an interior, else the counted zone: the counters stay those of
+        the parent zone, the place shown is where the client is."""
+        return QC.zone_with_sub(self.parent_zone_name(), self.sub_zone_name())
 
     def overlay_text(self) -> str:
         """The `World · Zone  ·  Z d/t  ·  W d/t` part ('' without a hooked client)."""
@@ -146,6 +158,11 @@ class QuestProgressBadge(QFrame):
                                main=q(self.catalog.totals(code, None, "main")),
                                side=q(self.catalog.totals(code, None, "side")))))
             lines.append(str(t("qp.tip_active", world=c.get("world_active", 0), zone=c.get("zone_active", 0))))
+            lines.append(str(t("qp.tip_counts", zd=q(c.get("zone_done")), zt=q(c.get("zone_total")),
+                               wd=q(c.get("world_done")), wt=q(c.get("world_total")))))
+            sub = self.sub_zone_name()
+            if sub:
+                lines.append(str(t("qp.tip_sub", sub=sub, zone=self.parent_zone_name())))
             if not zk:
                 lines.append(str(t("qp.tip_zone_unknown")))
             if c.get("world_done") is None:

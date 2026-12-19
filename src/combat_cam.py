@@ -84,8 +84,12 @@ FINALE_TIME = 2.6                                # s of ascending spiral at the 
 
 PRESET_TUNING: dict[str, dict] = {
     # events: react to casts / hits; shake: multiplier of the user's intensity; omegas: spring speeds (1/s)
+    # v1.3.0 "orbit": `events` False = no coverage repertoire / shake, but with `follow_casts` (default ON) every cast is
+    # still followed with soft, slower shots (caster -> target), then the camera glides back into the orbit.
     "orbit": {"events": False, "shake": 0.0, "plan_speed": 1.0, "wide_speed": 1.0, "breathe_r": 0.06,
-              "breathe_h": 0.12, "pos": 2.2, "aim": 2.8},
+              "breathe_h": 0.12, "pos": 2.2, "aim": 2.8, "cast_time": 1.6, "anim_time": 2.8, "hang": 0.8,
+              "cast_dist": (480.0, 340.0), "cast_h": 95.0, "cast_aim": 110.0, "anim_scale": 0.8,
+              "impact_dist": 420.0, "whip": 0.7, "omega_mult": 0.85},
     "cinematic": {"events": True, "shake": 1.0, "plan_speed": 0.5, "wide_speed": 0.8, "breathe_r": 0.07,
                   "breathe_h": 0.14, "pos": 2.4, "aim": 3.0, "cast_time": 1.4, "anim_time": 3.2, "hang": 0.9,
                   "cast_dist": (430.0, 270.0), "cast_h": 75.0, "cast_aim": 120.0, "anim_scale": 1.0,
@@ -97,14 +101,23 @@ PRESET_TUNING: dict[str, dict] = {
 }
 
 
+DEFAULT_FOLLOW_CASTS = True                      # v1.3.0: Fluid orbit follows every cast (caster -> target), then orbits
+CASTER_HOLD = 1.0                                # s on the caster before an early impact is shown (land seen at once)
+BEAT_MIN = 3.0                                   # s: caster + impact of one spell stay framed at least this long
+
+
 def sanitize_cam_cfg(d) -> dict:
-    """{preset, shake, hz} from settings / GUI: unknown keys dropped, values clamped (hz -> nearest choice)."""
+    """{preset, shake, hz, follow_casts} from settings / GUI: unknown keys dropped, values clamped (hz -> nearest
+    choice)."""
     out: dict = {}
     if not isinstance(d, dict):
         return out
     p = d.get("preset")
     if isinstance(p, str) and p in PRESETS:
         out["preset"] = p
+    fc = d.get("follow_casts")
+    if isinstance(fc, bool):
+        out["follow_casts"] = fc
     if "shake" in d and not isinstance(d["shake"], bool):
         try:
             v = float(d["shake"])
@@ -124,9 +137,9 @@ def sanitize_cam_cfg(d) -> dict:
 
 def config_from_settings(get) -> dict:
     """`get(key)` -> stored value or None. Missing / bad values take the defaults."""
-    cfg = {"preset": DEFAULT_PRESET, "shake": DEFAULT_SHAKE, "hz": DEFAULT_HZ}
+    cfg = {"preset": DEFAULT_PRESET, "shake": DEFAULT_SHAKE, "hz": DEFAULT_HZ, "follow_casts": DEFAULT_FOLLOW_CASTS}
     cfg.update(sanitize_cam_cfg({"preset": get("combat_cam_preset"), "shake": get("combat_cam_shake"),
-                                 "hz": get("combat_cam_hz")}))
+                                 "hz": get("combat_cam_hz"), "follow_casts": get("combat_cam_follow_casts")}))
     return cfg
 
 
@@ -500,20 +513,32 @@ class CinematicCombatDirector:
     team, high diagonal wide shot, shot / reverse shot on the two teams, slow zoom on our wizard on a critical turn,
     breathing orbit), never the same twice in a row. Victory / end -> FINALE (ascending spiral) -> done.
     Every shot or coverage change bumps `revision`: the rig blends from the old targets with a smootherstep curve and
-    the springs, so no change is ever a cut. Preset "orbit" never leaves the breathing orbit (no events, no shake)."""
+    the springs, so no change is ever a cut. Preset "orbit": breathing orbit, no shake, no coverage repertoire; v1.3.0,
+    with `follow_casts` (default ON) every cast is still followed (soft caster -> target shots) and the camera glides
+    back into the orbit after the impact; `follow_casts` OFF = the old pure orbit (no cuts at all).
+    v1.3.0 timing: an impact seen less than CASTER_HOLD s after its caster's shot started (the game moved HP at the
+    card reveal) waits until the caster had that long on screen, and the impact hangs until the whole beat lasted
+    BEAT_MIN s, so caster -> target stays framed for the spell animation instead of a flash of the caster."""
 
     IDLE, PLANNING, WIDE, CAST, ANIMATION, IMPACT, FINALE = (
         "idle", "planning", "wide", "cast", "animation", "impact", "finale")
     VARIANTS = ("crane", "figure8", "flyby")
+    SOFT_VARIANTS = ("crane", "flyby")                 # Fluid orbit following a cast: no S-curve
     COVERAGE = ("orbit", "dolly", "hero_low", "wide_diag", "reverse")
     CAST_STYLES = ("shoulder", "three_quarter")
     QUEUE_MAX = 6
     QUEUE_STALE = 12.0                                 # s: a queued caster older than this is skipped
     CRIT_HP = 0.35                                     # our wizard at or under this share of max HP = critical turn
 
-    def __init__(self, preset: str = DEFAULT_PRESET, seed: Optional[int] = None):
+    def __init__(self, preset: str = DEFAULT_PRESET, seed: Optional[int] = None,
+                 follow_casts: bool = DEFAULT_FOLLOW_CASTS):
         from src.combat_cast import CastTracker
         self.preset = preset if preset in PRESETS else DEFAULT_PRESET
+        self.follow_casts = bool(follow_casts)
+        self.beat_t0 = 0.0                             # start of the current cast beat (caster shot)
+        self.beat_caster: Optional[str] = None
+        self.pending_land: Optional[dict] = None       # an early land held until the caster had CASTER_HOLD s
+        self.beat_log: dict = {}                       # how the beats were found (pips / blades / order ...) per duel
         self.shot = self.IDLE
         self.since = 0.0
         self.subject: Optional[str] = None             # caster (cast / animation) or main target (impact)
@@ -551,10 +576,24 @@ class CinematicCombatDirector:
     def tuning(self) -> dict:
         return PRESET_TUNING[self.preset]
 
+    @property
+    def events_on(self) -> bool:
+        """Casts / hits drive the camera: cinematic + extreme always, Fluid orbit when `follow_casts` is on."""
+        return bool(self.tuning["events"]) or (self.preset == "orbit" and self.follow_casts)
+
+    def set_follow_casts(self, on: bool):
+        on = bool(on)
+        if on != self.follow_casts:
+            self.follow_casts = on
+            if not self.events_on and self.shot in (self.CAST, self.ANIMATION, self.IMPACT, self.WIDE):
+                self.pending_land = None
+                self._enter(self.PLANNING, self._now)
+
     def set_preset(self, name: str):
         if name in PRESETS and name != self.preset:
             self.preset = name
-            if not self.tuning["events"] and self.shot in (self.CAST, self.ANIMATION, self.IMPACT, self.WIDE):
+            if not self.events_on and self.shot in (self.CAST, self.ANIMATION, self.IMPACT, self.WIDE):
+                self.pending_land = None
                 self._enter(self.PLANNING, self._now)
             elif self.shot in (self.PLANNING, self.WIDE):
                 self._pick_coverage(self._now)
@@ -573,7 +612,7 @@ class CinematicCombatDirector:
             self._pick_coverage(now)
 
     def _orbit_shot(self) -> str:
-        return self.WIDE if self.phase in EXEC_PHASES and self.tuning["events"] else self.PLANNING
+        return self.WIDE if self.phase in EXEC_PHASES and self.events_on else self.PLANNING
 
     def _me(self) -> Optional[Fighter]:
         return next((f for f in self.fighters.values() if f.me), None)
@@ -589,7 +628,8 @@ class CinematicCombatDirector:
         return next(f.key for f in foes if f.me)
 
     def _next_variant(self) -> str:
-        options = [v for v in self.VARIANTS if v != self.variant]
+        pool = self.SOFT_VARIANTS if self.preset == "orbit" else self.VARIANTS
+        options = [v for v in pool if v != self.variant] or list(pool)
         return self._rng.choice(options)
 
     def _pace(self) -> float:
@@ -599,7 +639,7 @@ class CinematicCombatDirector:
 
     # ---- coverage repertoire ----
     def _pick_coverage(self, now: float):
-        if not self.tuning["events"]:
+        if not self.tuning["events"]:                  # Fluid orbit (following casts or not): planning stays an orbit
             self.coverage = "orbit"
         elif self._cover_next:
             self.coverage, self._cover_next = self._cover_next, None
@@ -635,6 +675,8 @@ class CinematicCombatDirector:
         self.side = -self.side
         self.subject, self.target = key, self._guess_target(key)
         self.confirmed = confirmed
+        self.beat_t0, self.beat_caster = now, key
+        self.pending_land = None
         self.cast_style = self.CAST_STYLES[self.turns % 2]
         self.queue = [q for q in self.queue if q[0] != key]
         self.beats.append((key, "confirmed" if confirmed else "expected"))
@@ -671,7 +713,7 @@ class CinematicCombatDirector:
             return
         self._start_cast(key, now, cam, confirmed=True)
 
-    def _on_land(self, e: dict, now: float, cam=None):
+    def _on_land(self, e: dict, now: float, cam=None, replay: bool = False):
         effect = e.get("effect", "hit")
         targets = [k for k in (e.get("targets") or []) if k in self.fighters]
         if effect == "global" and not targets:
@@ -681,6 +723,21 @@ class CinematicCombatDirector:
         pcts = e.get("pcts") or {}
         harmful = effect in ("hit", "debuff")
         caster = e.get("caster")
+        if not replay:
+            src = "merge" if e.get("merge") else str(e.get("source") or "?")
+            self.beat_log[src] = self.beat_log.get(src, 0) + 1
+        if (not replay and self.shot == self.CAST and caster is not None and caster == self.subject
+                and now - self.since < CASTER_HOLD):
+            p = self.pending_land                               # v1.3.0: the caster gets its moment first
+            if p is not None and p.get("caster") == caster:
+                p["targets"] = list(dict.fromkeys(list(p.get("targets") or []) + targets))
+                p["pcts"] = {**(p.get("pcts") or {}), **pcts}
+                p["pct"] = max(float(p.get("pct") or 0.0), float(e.get("pct") or 0.0))
+            else:
+                self.pending_land = {**e, "targets": list(targets), "pcts": dict(pcts)}
+            if self.target is None or self.target not in targets:
+                self.target = max(targets, key=lambda k: pcts.get(k, 0.0)) if harmful else targets[0]
+            return
         if e.get("merge") and self.shot == self.IMPACT and self.caster == caster:
             for k in targets:                                       # AoE still landing: widen, no whip back and forth
                 if k not in self.targets:
@@ -718,9 +775,10 @@ class CinematicCombatDirector:
 
     def _hang_time(self) -> float:
         h = self.tuning.get("hang", 0.9)
-        if self.mode == "aoe":
-            return h + 1.1
-        return h + (0.6 if self.kind == "hit" else 0.3)
+        h += 1.1 if self.mode == "aoe" else (0.6 if self.kind == "hit" else 0.3)
+        if self.shot == self.IMPACT and self.caster is not None and self.caster == self.beat_caster:
+            h = max(h, BEAT_MIN - max(0.0, self.since - self.beat_t0))     # the beat lasts the spell animation
+        return h
 
     def observe(self, state: Optional[DuelState], now: float, cam=None) -> list[dict]:
         """New poll. Returns the events found (the rig sizes the shake from the 'hit' ones)."""
@@ -735,6 +793,8 @@ class CinematicCombatDirector:
         if self.phase in END_PHASES:
             if self.shot != self.FINALE:
                 self.queue.clear()
+                self.pending_land = None
+                self._log_duel_summary()
                 self._enter(self.FINALE, now, cam)
             return events
         if self.shot == self.FINALE:                   # a new duel right after the last one
@@ -743,11 +803,12 @@ class CinematicCombatDirector:
             self.tracker = CastTracker()
             self.tracker.observe(state, now)
             self.queue.clear()
+            self.beat_log = {}
             self._enter(self.PLANNING, now, cam)
             return []
         if self.shot == self.IDLE:
             self._enter(self._orbit_shot(), now, cam)
-        if not self.tuning["events"]:
+        if not self.events_on:
             if self.shot != self.PLANNING:
                 self._enter(self.PLANNING, now, cam)
             return events
@@ -772,12 +833,37 @@ class CinematicCombatDirector:
             self._enter(self.WIDE, now, cam)
         return events
 
+    def beat_summary(self) -> str:
+        """`beats 9 (pips 3, expected 6) | lands: pips 3, order 4, blades 1, merge 2`: how this duel's spells were
+        found. Only `order` / `expected` = the cast signals (pips, effects) never fired: framing came from turn order."""
+        conf = sum(1 for _k, how in self.beats if how == "confirmed")
+        exp = len(self.beats) - conf
+        lands = ", ".join(f"{k} {v}" for k, v in sorted(self.beat_log.items(), key=lambda kv: -kv[1])) or "none"
+        return f"beats {len(self.beats)} (pips {conf}, expected {exp}) | lands: {lands}"
+
+    def _log_duel_summary(self):
+        try:
+            from loguru import logger
+            msg = f"[combat-cam] duel over ({self.preset}{', follow casts' if self.events_on else ''}): " \
+                  f"{self.beat_summary()}"
+            if self.beats and not any(how == "confirmed" for _k, how in self.beats) and \
+                    not any(k in self.beat_log for k in ("pips", "blades", "evidence", "self")):
+                msg += " - no pip / effect signal fired: shots followed the turn order and HP changes only"
+            logger.info(msg)
+        except Exception:
+            pass
+
     def update(self, now: float, cam=None):
         """Timers: cast -> animation -> next beat, impact hang -> next beat, coverage rotation, finale -> done."""
         self._now = now
         t = now - self.since
         tu = self.tuning
         pace = self._pace()
+        if self.pending_land is not None and (self.shot != self.CAST or t >= CASTER_HOLD):
+            e, self.pending_land = self.pending_land, None
+            if self.shot in (self.CAST, self.ANIMATION) and self.events_on:
+                self._on_land(e, now, cam, replay=True)        # the caster had its moment: now the impact
+                return
         if self.shot == self.CAST and t >= tu.get("cast_time", 1.4) * pace:
             self.variant = self._next_variant()
             self._enter(self.ANIMATION, now, cam)
@@ -1026,9 +1112,9 @@ class CameraRig:
     a smootherstep blend (`CinematicCombatDirector.blend_time`) from where the previous ones were."""
 
     def __init__(self, orbit_state, preset: str = DEFAULT_PRESET, shake: float = DEFAULT_SHAKE,
-                 seed: Optional[int] = None):
+                 seed: Optional[int] = None, follow_casts: bool = DEFAULT_FOLLOW_CASTS):
         self.orbit = orbit_state
-        self.director = CinematicCombatDirector(preset, seed=seed)
+        self.director = CinematicCombatDirector(preset, seed=seed, follow_casts=follow_casts)
         self.shake = CameraShake()
         self.intensity = float(shake)
         self.state: Optional[DuelState] = None
@@ -1046,9 +1132,11 @@ class CameraRig:
         self.last_pose: Optional[Pose] = None
         self.geo: Optional[Geometry] = None
 
-    def configure(self, preset=None, shake=None):
+    def configure(self, preset=None, shake=None, follow_casts=None):
         if preset is not None:
             self.director.set_preset(preset)
+        if follow_casts is not None:
+            self.director.set_follow_casts(follow_casts)
         if shake is not None:
             self.intensity = min(1.0, max(0.0, float(shake)))
             if self.intensity <= 0:
@@ -1068,7 +1156,7 @@ class CameraRig:
         cam = tuple(self.pos_spring.pos) if self.pos_spring else None
         events = self.director.observe(state, now, cam)
         gain = self.shake_gain()
-        if gain > 0 and self.director.tuning["events"]:
+        if gain > 0 and self.director.events_on:
             for e in events:
                 if e["kind"] == "hit":
                     self.shake.trigger(e["pct"], gain, now)
@@ -1488,7 +1576,8 @@ class DuelReader:
     DUEL_ADDR_EVERY s (CurrentDuel resolves it from the duel manager at every call otherwise), participant positions
     every POSITIONS_EVERY s (they stand still on the circle). Every read is bounded and may fail alone."""
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic):
+    def __init__(self, clock: Callable[[], float] = time.monotonic, log=None):
+        from src.combat_cast import SignalHealth
         self._clock = clock
         self._client = None
         self._addr = 0
@@ -1496,6 +1585,11 @@ class DuelReader:
         self._me_id = None
         self._pos: dict = {}
         self._pos_at = -math.inf
+        self.health = SignalHealth()                     # v1.3.0: which offset works on this client (field logs)
+        self._log = log or logger
+        self._in_duel = False
+        self._seat: dict = {}
+        self._disp: dict = {}
 
     def _reset(self, client):
         self._client, self._addr, self._addr_at, self._me_id = client, 0, -math.inf, None
@@ -1503,13 +1597,46 @@ class DuelReader:
         self._seat: dict = {}
         self._disp: dict = {}
 
+    # ---- v1.3.0 diagnostics: every signal read is counted, the first None / failure of a duel is logged ----
+    def _note(self, name: str, value=None, error: Optional[BaseException] = None):
+        msg = self.health.record(name, value, error)
+        if msg:
+            try:
+                self._log.info(msg)
+            except Exception:
+                pass
+
+    async def _probe(self, name: str, coro, default=None, timeout: float = 1.0):
+        """`_safe` that also records the outcome in `health` (ok / zero / None / error)."""
+        try:
+            v = await asyncio.wait_for(coro, timeout)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            self._note(name, None, e)
+            return default
+        self._note(name, v)
+        return v
+
+    def _duel_over(self, why: str):
+        """End of a duel seen by the reader: one summary line of every signal, then fresh counters."""
+        if self._in_duel:
+            self._in_duel = False
+            bad = self.health.never_ok()
+            try:
+                self._log.info(f"[combat-cam] duel signals ({why}): {self.health.summary()}"
+                               + (f" - never usable: {', '.join(bad)}" if bad else ""))
+            except Exception:
+                pass
+        self.health.reset()
+
     EFFECT_LISTS = (432, 464)                           # CombatParticipant: hanging effects, aura effects (std::list)
     MAX_EFFECTS = 24
 
     async def _addr_list(self, p, offset: int) -> list:
         """Node addresses of a std::list member (bounded: a torn read never walks garbage for long)."""
         from src.erebus_core.constants import Primitive as P
-        head = await _safe(p.read_value_from_offset(offset, P.int64), 0, 0.3)
+        head = await self._probe("effects", p.read_value_from_offset(offset, P.int64), 0, 0.3)
         size = await _safe(p.read_value_from_offset(offset + 8, P.int32), 0, 0.3)
         if not head or not isinstance(size, int) or not 0 < size <= self.MAX_EFFECTS:
             return []
@@ -1530,13 +1657,15 @@ class DuelReader:
             for addr in await self._addr_list(p, off):
                 disp = self._disp.get(addr)
                 if disp is None:
-                    d = await _safe(DynamicSpellEffect(client.hook_handler, addr).disposition(), None, 0.3)
+                    d = await self._probe("disposition", DynamicSpellEffect(client.hook_handler, addr).disposition(),
+                                          None, 0.3)
                     name = getattr(d, "name", "")
                     disp = {"beneficial": "good", "harmful": "bad"}.get(name, "both")
                     if len(self._disp) > 2048:
                         self._disp.clear()
                     self._disp[addr] = disp
                 out[addr] = disp
+        self._note("effects_present", len(out))
         return out
 
     async def _global_sig(self, duel) -> Optional[int]:
@@ -1545,7 +1674,7 @@ class DuelReader:
         if res is None:
             return None
         from src.erebus_core.constants import Primitive as P
-        a = await _safe(res.read_value_from_offset(120, P.int64), None, 0.5)     # CombatResolver.global_effect
+        a = await self._probe("global_effect", res.read_value_from_offset(120, P.int64), None, 0.5)  # global_effect
         return a if isinstance(a, int) and not isinstance(a, bool) else None
 
     async def _duel(self, client):
@@ -1584,45 +1713,52 @@ class DuelReader:
             self._me_id = await _safe(client.client_object.global_id_full(), None)
         duel = await self._duel(client)
         if duel is None:
+            self._duel_over("duel object gone")
             if me_pos is not None:
                 st.fighters = [Fighter("me", me=True, pos=me_pos)]
             return st
-        ph = await _safe(duel.duel_phase(), None)
+        ph = await self._probe("phase", duel.duel_phase(), None)
         if ph is None:
             self._addr = 0                                  # stale duel object: re-resolve on the next poll
             return st
         st.phase = getattr(ph, "name", str(ph))
-        st.round = int(await _safe(duel.round_num(), 0) or 0)
+        if st.phase in END_PHASES:
+            self._duel_over(st.phase)
+        else:
+            self._in_duel = True
+        st.round = int(await self._probe("round", duel.round_num(), 0) or 0)
         center = _xyz(await _safe(duel.position(), None))
         if center is not None and me_pos is not None and math.hypot(center[0] - me_pos[0], center[1] - me_pos[1]) > 2500:
             center = None                                   # not this duel's circle: use the participants instead
         st.center = center
-        ft = await _safe(duel.first_team_to_act(), None, 0.5)
+        ft = await self._probe("first_team", duel.first_team_to_act(), None, 0.5)
         st.first_team = ft if isinstance(ft, int) and not isinstance(ft, bool) and 0 <= ft < 16 else None
         execute = st.phase in EXEC_PHASES
         if execute:
             st.global_sig = await self._global_sig(duel)
-        parts = await _safe(duel.participant_list(), [], 1.5) or []
+        parts = await self._probe("participants", duel.participant_list(), [], 1.5) or []
         fighters = []
         for p in parts[:16]:
             oid = await _safe(p.owner_id_full(), None, 0.5)
             key = str(oid) if oid is not None else f"slot{len(fighters)}"
-            hp = await _safe(p.player_health(), None, 0.5)
-            mx = await _safe(p.max_player_health(), None, 0.5)
+            hp = await self._probe("hp", p.player_health(), None, 0.5)
+            mx = await self._probe("max_hp", p.max_player_health(), None, 0.5)
             pips = None
-            pc = await _safe(p.pip_count(), None, 0.5)
+            pc = await self._probe("pips", p.pip_count(), None, 0.5)
             if pc is not None:
                 vals = [await _safe(getattr(pc, g)(), None, 0.5) for g in ("generic_pips", "power_pips", "shadow_pips")]
                 if all(isinstance(v, int) for v in vals):
                     pips = sum(vals)
-            team = await _safe(p.team_id(), -1, 0.5)
+                else:
+                    self._note("pips", None)                # the pip counters themselves are unreadable
+            team = await self._probe("team", p.team_id(), -1, 0.5)
             me = oid is not None and oid == self._me_id
             f = Fighter(key, int(team) if isinstance(team, int) else -1,
                         hp if isinstance(hp, int) else None, mx if isinstance(mx, int) else None, pips, me)
-            stun = await _safe(p.stunned(), 0, 0.5)
+            stun = await self._probe("stunned", p.stunned(), 0, 0.5)
             f.stunned = isinstance(stun, int) and 0 < stun < 100
             if key not in self._seat:
-                seat = await _safe(p.subcircle(), None, 0.5)
+                seat = await self._probe("seat", p.subcircle(), None, 0.5)
                 self._seat[key] = seat if isinstance(seat, int) and 0 <= seat < 32 else None
             f.seat = self._seat[key]
             if execute:                                     # effects only matter while spells resolve
@@ -1631,5 +1767,7 @@ class DuelReader:
         await self._positions(client, [f.key for f in fighters if not f.me and not f.key.startswith("slot")])
         for f in fighters:
             f.pos = me_pos if f.me else self._pos.get(f.key)
+        if any(not f.me and not f.key.startswith("slot") for f in fighters):
+            self._note("positions", sum(1 for f in fighters if not f.me and f.pos is not None))
         st.fighters = fighters
         return st

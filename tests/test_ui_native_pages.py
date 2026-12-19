@@ -28,7 +28,7 @@ def test_scripts_page_select_run_pause_stop_import():
     _app()
     ctl = MockController(); ctl.rescan()
     p = ScriptsPage(ctl)
-    assert p.table.rowCount() == 2 and p.banner.text().startswith("Found 1")
+    assert p.table.rowCount() == 2 and p.banner.text().startswith("Found 2")       # v1.3.0: the rows shown
     p.table.selectRow(0)
     assert p.run_btn.isEnabled() and p.import_btn.isEnabled() and not p.pause_btn.isEnabled()
     p.run_btn.click()
@@ -47,7 +47,7 @@ def test_scripts_page_select_run_pause_stop_import():
 
 
 def test_scripts_helpers_and_precheck():
-    assert banner_text([{"origin": "DOWNLOADS", "valid": True}]).startswith("Found 1")
+    assert banner_text([{"origin": "DOWNLOADS", "valid": True}]).startswith("Found 1 script(s): 1 in Downloads")
     assert banner_text([]) == ""
     c = MockController().clients()
     assert "hooked" in hook_precheck(c)[0] and hook_precheck([])[1] == theme.WARN

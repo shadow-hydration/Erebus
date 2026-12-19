@@ -566,28 +566,39 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     if not _cherax:
         content_layout.addWidget(QFrame(frameShape=QFrame.Shape.HLine))
 
-    footer_vbox = QGridLayout()                      # 2 columns of micro-rows (cherax) / single column (legacy)
-    footer_vbox.setContentsMargins(28, 4, 28, 8) if _cherax else footer_vbox.setContentsMargins(0, 0, 0, 0)
-    footer_vbox.setHorizontalSpacing(12); footer_vbox.setVerticalSpacing(6 if _cherax else 1)
+    footer_vbox = QGridLayout()                      # legacy: single column of rows
+    footer_vbox.setContentsMargins(0, 0, 0, 0)
+    footer_vbox.setHorizontalSpacing(12); footer_vbox.setVerticalSpacing(1)
     footer_vbox.setColumnStretch(0, 1); footer_vbox.setColumnStretch(1, 1)
     _footer_n = [0]
+    telemetry = None
+    if _cherax:                                      # v1.3.0: compact strip (1 row when it fits / on a low window)
+        from src.ui.widgets.telemetry_strip import TelemetryStrip, CELL_MARGINS
+        telemetry = TelemetryStrip()
+        ctx.exports['telemetry_strip'] = telemetry
 
-    def _footer_add(widget):
+    def _footer_label(text):
+        return telemetry.make_label(text) if telemetry is not None else QLabel(text)
+
+    def _footer_add(widget, label=None):
+        if telemetry is not None:
+            telemetry.add_box(widget, label)
+            return
         i = _footer_n[0]; _footer_n[0] += 1
-        footer_vbox.addWidget(widget, i // 2, i % 2) if _cherax else footer_vbox.addWidget(widget, i, 0, 1, 2)
+        footer_vbox.addWidget(widget, i, 0, 1, 2)
 
     def _footer_row(label_widget, *buttons):
         """Label (left) ... [Copy] (right): one bounded micro-row per value, copy always after its label."""
         box = QFrame(); box.setObjectName("CopyRow" if _cherax else "")
         row = QHBoxLayout(box)
-        row.setContentsMargins(12, 6, 8, 6) if _cherax else row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(*CELL_MARGINS) if _cherax else row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         row.addWidget(label_widget, 1)
         for btn in buttons:
             row.addWidget(btn)
         return box
 
-    client_label = QLabel(tl('client') + ': ')
+    client_label = _footer_label(tl('client') + ': ')
     widget_tags['Title'] = client_label
 
     _entity_svg = svgs['entity']
@@ -610,25 +621,28 @@ def manage_gui(send_queue: queue.Queue, recv_queue: queue.Queue, theme_dict, too
     paths_btn.clicked.connect(copy_callback(send_queue, GUIKeys.copy_ui_tree))
     ctx.tracked_icon_buttons.append((paths_btn, _window_svg, 16))
 
-    _footer_add(_footer_row(client_label, entities_btn, paths_btn))
+    _footer_add(_footer_row(client_label, entities_btn, paths_btn), client_label)
 
-    zone_label = QLabel(tl('zone') + ': ')
+    zone_label = _footer_label(tl('zone') + ': ')
     widget_tags['Zone'] = zone_label
-    _footer_add(_footer_row(zone_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_zone))))
+    _footer_add(_footer_row(zone_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_zone))), zone_label)
 
-    xyz_label = QLabel(tl('position_xyz') + ' ')
+    xyz_label = _footer_label(tl('position_xyz') + ' ')
     widget_tags['xyz'] = xyz_label
-    _footer_add(_footer_row(xyz_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_position))))
+    _footer_add(_footer_row(xyz_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_position))), xyz_label)
 
-    pry_label = QLabel(tl('orientation_pry') + ' ')
+    pry_label = _footer_label(tl('orientation_pry') + ' ')
     widget_tags['pry'] = pry_label
-    _footer_add(_footer_row(pry_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_rotation))))
+    _footer_add(_footer_row(pry_label, copy_icon_btn(ctx, copy_callback(send_queue, GUIKeys.copy_rotation))), pry_label)
 
     _mono_css = f"QLabel {{ font-family: {design.MONO_FONT}; color: {design.TEXT_MUTED}; }}"
     for _w in (client_label, zone_label, xyz_label, pry_label):
         _w.setStyleSheet(_mono_css)
 
-    content_layout.addLayout(footer_vbox)
+    if telemetry is not None:
+        content_layout.addWidget(telemetry)
+    else:
+        content_layout.addLayout(footer_vbox)
 
     status_bar = StatusBar()
     main_layout.addWidget(status_bar)

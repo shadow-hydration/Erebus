@@ -190,7 +190,8 @@ class CombatOrbit:
         self._make_orient = make_orient
         self._read_state = read_state
         self._publish = publish
-        self.cam_cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ}
+        self.cam_cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ,
+                        "follow_casts": CC.DEFAULT_FOLLOW_CASTS}
         self.rig: Optional[CC.CameraRig] = None
         self.motion: Optional[CC.CameraMotionLoop] = None
         self.center = None
@@ -215,8 +216,9 @@ class CombatOrbit:
             self.state.configure(cfg)
             cam = CC.sanitize_cam_cfg(cfg)
             self.cam_cfg.update(cam)
-            if self.rig is not None and ("preset" in cam or "shake" in cam):
-                self.rig.configure(preset=cam.get("preset"), shake=cam.get("shake"))
+            if self.rig is not None and ("preset" in cam or "shake" in cam or "follow_casts" in cam):
+                self.rig.configure(preset=cam.get("preset"), shake=cam.get("shake"),
+                                   follow_casts=cam.get("follow_casts"))
         if "hz" in cam and self.motion is not None:
             self.motion.set_hz(cam["hz"])
         if "auto_off" in cfg:
@@ -267,14 +269,16 @@ class CombatOrbit:
                 return False
             self._owns_freecam = True
         self.on = True
-        self.rig = CC.CameraRig(self.state, self.cam_cfg["preset"], self.cam_cfg["shake"])
+        self.rig = CC.CameraRig(self.state, self.cam_cfg["preset"], self.cam_cfg["shake"],
+                                follow_casts=self.cam_cfg.get("follow_casts", CC.DEFAULT_FOLLOW_CASTS))
         self.motion = CC.CameraMotionLoop(self.rig, hz=self.cam_cfg["hz"], publish=self._publish)
         if self.center is not None:
             self.motion.push(center=(self.center.x, self.center.y, self.center.z))
         self.motion.start()
         self._task = asyncio.ensure_future(self._loop())
         logger.info(f"[orbit] ON (radius={self.state.radius:.0f} height={self.state.height:.0f} "
-                    f"style={self.cam_cfg['preset']} {self.motion.hz} Hz shake={self.cam_cfg['shake']:.2f})")
+                    f"style={self.cam_cfg['preset']} {self.motion.hz} Hz shake={self.cam_cfg['shake']:.2f} "
+                    f"follow casts={'on' if self.rig.director.events_on else 'off'})")
         self._notify(True)
         return True
 

@@ -1,0 +1,62 @@
+###shadow_expertmode
+# ======================================================================
+# MULTIBOX - FARM BOSS / DUNGEON IN LOOP  (template, 2-4 account)
+# Un giro: ingresso dal sigillo -> combattimenti -> uscita -> pozioni,
+# ripetuto all'infinito con `loop { }` finche' premi Stop.
+#
+# Come si usa:
+#   1. Tutti i maghi sul sigillo del dungeon, modulo Combat ON (stile
+#      caricato nella pagina Combat), modulo Dialoghi ON.
+#   2. Modifica le IMPOSTAZIONI qui sotto (numero di combattimenti, attese).
+#   3. Avvia lo script.
+# Uscita: HOME due volte = torna all'ultimo punto (come il template
+# template_dg_loop.txt); cambia il blocco `esci` se il tuo dungeon ha
+# un'uscita diversa.
+# ======================================================================
+
+# ---- IMPOSTAZIONI ----------------------------------------------------
+setvar AttesaAvviso = 1.0     # secondi per l'avviso "Vuoi entrare?"
+setvar Riposo = 3             # secondi di pausa tra un giro e il successivo
+# ----------------------------------------------------------------------
+
+block entra {
+    mass waitforfree
+    mass sendkey X, 0.2
+    sleep AttesaAvviso
+    if any windowvisible ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton'] {
+        mass clickwindow ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton']
+    }
+    mass waitforzonechange
+    mass waitforzonechange completion
+    sleep 1.5
+}
+
+block combatti {
+    # numero di combattimenti del dungeon (boss compreso): cambia `times 2`
+    times 2 {
+        mass waitforfree
+        mass tp closestmob            # tutti sul nemico piu' vicino
+        sleep 1
+        if any incombat {
+            mass waitforbattle completion
+            sleep 1.5
+        }
+    }
+}
+
+block esci {
+    mass sendkey HOME, 0.1
+    sleep 0.2
+    mass sendkey HOME, 0.1
+    mass waitforzonechange completion
+    sleep 1
+}
+
+log Farm boss in loop - avviato (premi Stop per fermare)
+loop {
+    call entra
+    call combatti
+    call esci
+    mass usepotion 45, 25             # vita < 45% o mana < 25%: pozione
+    sleep Riposo
+}

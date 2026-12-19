@@ -15,7 +15,7 @@ from src.teleports import Point, norm_zone
 from src.zone_poi import MapData, Poi, filter_pois
 from src.ui.controller import Controller
 from src.ui.pages.base import Page
-from src.ui.widgets.common import button, card, icon_button
+from src.ui.widgets.common import FlowLayout, button, card, icon_button
 from src.i18n import t
 
 
@@ -109,7 +109,6 @@ class TeleportsPage(Page):
         self._items: list[tuple[str, object]] = []   # table rows: ("poi", Poi) | ("pt", Point)
 
         fc, fl = card(t("tp.filters"))
-        row = QHBoxLayout(); row.setSpacing(8)
         self.world = DynamicPopupCombo(); self.zone = DynamicPopupCombo()
         self.world.setMinimumWidth(170); self.zone.setMinimumWidth(190)
         self.current_btn = button(t("tp.current_zone"), "locate")
@@ -131,10 +130,19 @@ class TeleportsPage(Page):
         self._sugg_key: tuple = ()
         self._book_gen = 0
         self._map: MapData | None = None
-        for lbl, w in ((t("tp.world"), self.world), (t("tp.zone"), self.zone)):
-            row.addWidget(QLabel(lbl)); row.addWidget(w)
-        row.addWidget(self.current_btn); row.addWidget(self.refresh_btn)
-        fl.addLayout(row)
+        # v1.3.0: World | Zone | buttons wrap (FlowLayout) and the combos no longer grow with their longest item:
+        # in Italian with hooked clients the row forced the page to 904 px (> 900 at a 1100 px window)
+        row_w = QWidget(); row_w.setObjectName("Bare")
+        flow = FlowLayout(row_w, hspacing=8, vspacing=8, vcenter=True); flow.setContentsMargins(0, 0, 0, 0)
+        for lbl, w, n in ((t("tp.world"), self.world, 16), (t("tp.zone"), self.zone, 18)):
+            w.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+            w.setMinimumContentsLength(n)
+            pair = QWidget(); pair.setObjectName("Bare")
+            pl = QHBoxLayout(pair); pl.setContentsMargins(0, 0, 0, 0); pl.setSpacing(8)
+            pl.addWidget(QLabel(lbl)); pl.addWidget(w)
+            flow.addWidget(pair)
+        flow.addWidget(self.current_btn); flow.addWidget(self.refresh_btn)
+        fl.addWidget(row_w)
         row2 = QHBoxLayout(); row2.setSpacing(8)
         row2.addWidget(QLabel(t("tp.category"))); row2.addWidget(self.cat); row2.addWidget(self.search, 1)
         fl.addLayout(row2)

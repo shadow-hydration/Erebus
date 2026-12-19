@@ -16,8 +16,9 @@ SCRIPTS = sorted((LIB / "scripts").glob("*.txt"))
 
 EXPECTED_COMBAT = ["01_fast_mob_farm", "02_boss_solo_standard", "03_duo_hitter", "04_duo_support", "05_leveling_low_level"]
 EXPECTED_BOT = ["template_boss_farm", "template_dg_loop", "template_quest_assist"]
-EXPECTED_SCRIPTS = ["auto_quest_leveling", "dungeon_farmer", "mob_boss_repeater", "multiclient_sync_follow",
-                    "potion_wisp_refill", "reagent_chest_collector"]
+EXPECTED_SCRIPTS = ["auto_quest_leveling", "dungeon_farmer", "mob_boss_repeater", "multibox_dialoghi_quest",
+                    "multibox_farm_boss_loop", "multibox_ingresso_dungeon", "multibox_sync_combattimento",
+                    "multiclient_sync_follow", "potion_wisp_refill", "reagent_chest_collector"]   # v1.3.0: +4 multibox
 
 
 def test_pack_contents_are_complete():

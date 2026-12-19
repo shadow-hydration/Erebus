@@ -13,8 +13,10 @@ settings.set_settings({"ui_theme": SMOKE_THEME})
 to_backend, to_gui = queue.Queue(), queue.Queue()
 errors = []
 
-SMOKE_SIZES = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("SMOKE_SIZES", "1100x700").split(",")]
-# compact window(s): no key panel may be null-sized or overflow sideways (SMOKE_SIZES=1024x680,1280x720 to widen)
+SMOKE_SIZES = [tuple(int(v) for v in s.split("x")) for s in os.environ.get("SMOKE_SIZES", "1100x700,1000x650").split(",")]
+# compact window(s): no key panel may be null-sized or overflow sideways (SMOKE_SIZES=1024x680,1280x720 to widen);
+# v1.3.0: 1000x650 is checked by default (Launcher client list / Scripts preview were cut there)
+COMPACT = (1000, 650)
 
 
 _invoker = None
@@ -424,6 +426,82 @@ def check_v125():
     assert gone is None, gone
 
 
+def check_v130_layout():
+    """v1.3.0 field fixes at a compact window (1000x650): the Launcher shows 2 hooked clients whole, the Account Manager
+    is a small box when empty, the Scripts preview shows its 6 lines and the banner counts the rows the table shows,
+    the 'Show unrecognized' checkbox is centred on the button row, the telemetry strip is slim, the quest counters say
+    Quests / Missioni (not `Z`), and the Fluid orbit 'follow casts' option is on by default."""
+    from PyQt6.QtWidgets import QApplication, QMainWindow
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src.ui import layout_audit as LA
+    from src.ui.pages.launcher import LauncherPage, MIN_VISIBLE_CARDS, ACC_LIST_EMPTY_H
+    from src.ui.pages.scripts import ScriptsPage, PREVIEW_MIN_LINES, lines_height
+    from src.ui.pages.camera import CameraPage
+    from src.ui.widgets.quest_badge import QuestProgressBadge
+    from src.ui.widgets.telemetry_strip import TelemetryStrip
+    hooked = [{"title": f"Erebus-{i}", "handle": 100 + i, "account_nick": f"acc{i}", "pid": 10 + i, "label": f"P{i}",
+               "character": f"Wizard {i}", "hook_state": "ok", "hook_error": ""} for i in (1, 2, 3)]
+    to_gui.put(GUICommand(T.UpdateHookedClients, {"hooked": hooked, "unmanaged": [], "hooking": [], "launching": [],
+                                                  "managed_accounts": [], "hook_failed": {}}))
+    lib = "C:/Users/x/Documents/Script"
+    rows = [{"path": f"{lib}/{n}.txt", "name": f"{n}.txt", "kind": "Bot Script (ShadowLang)", "origin": "LIBRARY",
+             "valid": True, "status": "OK", "error": None, "error_line": None, "mtime": time.time() - i,
+             "preview": ["###shadow_expertmode", "setvar A = True", "loop {", "    sleep 1", "    log x", "}"]}
+            for i, n in enumerate(("multibox_dialoghi_quest", "multibox_farm_boss_loop", "multibox_sync_combattimento"))]
+    to_gui.put(GUICommand(T.ScriptList, rows))
+    time.sleep(0.8)
+
+    def probe():
+        app = QApplication.instance()
+        LA.ensure_real_fonts()
+        win = next(w for w in app.topLevelWidgets() if isinstance(w, QMainWindow) and w.isVisible())
+        win.resize(*COMPACT)
+        for _ in range(4):
+            app.processEvents()
+        out, ws = {}, QApplication.allWidgets()
+        lp = next(w for w in ws if isinstance(w, LauncherPage))
+        stack = lp.parentWidget()
+        stack.setCurrentWidget(lp)
+        for _ in range(4):
+            app.processEvents()
+        cards = [c for c in lp._cards.values() if c.isVisible()]
+        two = sum(sorted(c.height() for c in cards)[:MIN_VISIBLE_CARDS]) if len(cards) >= 2 else 0
+        out["launcher"] = (len(cards), lp.area.isVisible(), lp.area.viewport().height(), two,
+                           lp.accounts_list.height() if lp.accounts_list is not None else -1,
+                           lp.accounts_list.count() if lp.accounts_list is not None else -1)
+        sp = next(w for w in ws if isinstance(w, ScriptsPage))
+        stack.setCurrentWidget(sp)
+        for _ in range(4):
+            app.processEvents()
+        rb, cb = sp.run_btn.geometry(), sp.show_bad.geometry()
+        same_row = abs(rb.top() - cb.top()) < rb.height()
+        out["scripts"] = (sp.table.rowCount(), sp.banner.text(), sp.preview.height(),
+                          lines_height(sp.preview, PREVIEW_MIN_LINES), abs(rb.center().y() - cb.center().y()),
+                          same_row, sp.splitter.count())
+        strip = next(w for w in ws if isinstance(w, TelemetryStrip))
+        out["strip"] = (strip.height(), strip.cols, strip.elide)
+        badge = next(w for w in ws if isinstance(w, QuestProgressBadge))
+        out["badge"] = (badge.overlay_text(), badge.toolTip())
+        cam = next(w for w in ws if isinstance(w, CameraPage))
+        out["follow"] = (cam.cam_follow.isChecked(), cam.ctl.combat_cam_config().get("follow_casts"))
+        win.resize(1100, 700)
+        return out
+    o = on_gui(probe, timeout=60.0)
+    n, area_vis, area_h, two, acc_h, acc_n = o["launcher"]
+    assert n == 3 and area_vis and two > 0 and area_h + 2 >= two, o["launcher"]       # 2 whole clients readable
+    assert acc_n != 0 or acc_h <= ACC_LIST_EMPTY_H, o["launcher"]                    # empty Account Manager: small
+    nrows, banner, prev_h, need_h, dy, same_row, panes = o["scripts"]
+    assert nrows == 3 and banner.startswith(("Found 3", "Trovati 3")), o["scripts"]
+    assert "Downloads" not in banner and "Download:" not in banner and ("Script" in banner), banner
+    assert prev_h >= need_h - 1 and panes == 3, o["scripts"]                         # 6 preview lines, splitter
+    assert not same_row or dy <= 2, o["scripts"]                                     # checkbox centred on the buttons
+    h, cols, elide = o["strip"]
+    assert h <= 70 and cols in (2, 4), o["strip"]                                    # was ~82 px
+    text, tip = o["badge"]
+    assert "  ·  Z " not in text and "  ·  W " not in text and "  ·  M " not in text, text
+    assert o["follow"] == (True, True), o["follow"]
+
+
 def widest_chain(w, depth=12) -> str:
     """Path of the children with the largest minimum width (what forces the window wider)."""
     from PyQt6.QtWidgets import QWidget
@@ -506,7 +584,8 @@ def check_responsive_layout():
                      "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report",
                      "quests_tree", "quests_world", "hud_offset", "minimap_offset", "boss_rules",
                      "quests_boss_rules", "minimap_bg_opacity", "combat_cam_preset", "combat_cam_shake",
-                     "combat_cam_hz"):
+                     "combat_cam_hz", "combat_cam_follow", "scripts_table", "scripts_preview", "scripts_console",
+                     "scripts_show_invalid", "launcher_clients"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -589,6 +668,7 @@ def driver():
         check_v124()
         check_v125()
         check_backend_events()
+        check_v130_layout()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
     except Exception as e:

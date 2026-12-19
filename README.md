@@ -64,6 +64,29 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
 - **On-screen texts**: the HUD bar and the Mini-Map wipe their whole canvas before each paint (no ghost of an older
   text or dot over the game); the Boss Rules banner replaces the previous one, fades out over its last 0.4 s and a
   duel banner is closed at once when its duel ends (pinned too).
+- **Compact window (~1000x650)**: pages can scroll (`Page(scroll=True)`) instead of squeezing their panes. Launcher:
+  the CLIENTS list keeps at least 2 whole cards, an empty Account Manager is a small box sized by its rows. Scripts:
+  toolbar on top, table / preview (6 whole lines) / console in a resizable vertical splitter, the *Show unrecognized /
+  invalid* checkbox centred on the button row. The Client / Zone / Position / Orientation strip
+  (`src/ui/widgets/telemetry_strip.py`) is one row when it fits, one row with elided values (full text in the tooltip)
+  on a window lower than 760 px, else a slim 2×2 grid. Teleports: World / Zone / buttons wrap. `gui_smoke` audits
+  1100x700 and 1000x650.
+- **Scripts texts**: subtitle and banner name `Documents\Script` (IT `Documenti\Script`), and the banner counts the
+  rows the table shows by origin (`Found 3 script(s): 3 in Documents\Script`); the Origin column reads Script /
+  Downloads / Extra.
+- **Top bar quest counters**: `Quests 9/12 · World 84/109` (IT `Missioni` / `Mondo`) instead of `Z` / `W`, with a
+  tooltip line saying they count quests, not the zone number. Inside an interior that counts with a zone the place
+  is `Dark Water Trench (Skall of War)` (the game's interior name when known, else the cleaned folder name).
+- **Combat Cam follows every cast in the Fluid orbit too** (*Follow casts in the Fluid orbit*, `combat_cam_follow_casts`,
+  on by default): soft caster → target shots, no shake, then a glide back into the orbit. An impact seen less than
+  1 s after its caster's shot started waits for it (the client may move HP at the card reveal) and a caster + impact
+  beat lasts at least 3 s. Diagnostics: the State Poller counts every signal (phase, round, +184, +120, HP, pips,
+  team, +188, +348, +432/+464, +80, positions) and logs once per duel the first one that reads None / 0 / fails, with
+  the fallback used, plus one `[combat-cam] duel signals` and one `duel over` summary line (how many beats came from
+  pips, blades, turn order...).
+- **4 multibox scripts** seeded in `Documents\Script` (never over a user file): `multibox_dialoghi_quest.txt`,
+  `multibox_ingresso_dungeon.txt`, `multibox_sync_combattimento.txt`, `multibox_farm_boss_loop.txt` (ShadowLang,
+  commented in Italian, 2–4 accounts).
 
 ### New in 1.2.5
 - **Combat Cam, smooth at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old spectator orbit wrote the

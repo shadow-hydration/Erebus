@@ -267,11 +267,11 @@ def test_badge_shows_zone_and_world_counts(cat, tmp_path):
         b.resize(1200, 24); b.show()
         book.on_raw({"ok": True, "zone": ZANDER, "tracked": None, "active": [], "character_id": 5,
                      "character": "Wizard D", "names": {"world": "Ahmarra", "zone": "Akasha di Zander"}})
-        assert b.label.text() == "Ahmarra · Akasha di Zander  ·  Z ?/6  ·  M ?/10"
+        assert b.label.text() == "Ahmarra · Akasha di Zander (Zanders Akasha)  ·  Missioni ?/6  ·  Mondo ?/10"   # v1.3.0: interior shown
         book.mark_zone("cid:5", "AH", "Z07", True)
-        assert b.label.text() == "Ahmarra · Akasha di Zander  ·  Z 6/6  ·  M 6/10"
+        assert b.label.text() == "Ahmarra · Akasha di Zander (Zanders Akasha)  ·  Missioni 6/6  ·  Mondo 6/10"
         book.on_raw({"ok": False, "code": "not_ready"})
-        assert "Z 6/6" in b.label.text()                                 # hooks restarting: last good text
+        assert "Missioni 6/6" in b.label.text()                          # hooks restarting: last good text
         book.on_raw({"ok": False, "code": "no_client"})
         assert b.label.text() == ""
     finally:

@@ -1,0 +1,45 @@
+###shadow_expertmode
+# ======================================================================
+# MULTIBOX - DIALOGHI QUEST IN SINCRONO  (da 2 a 4 account)
+# Avanza i dialoghi degli NPC e preme Accetta / Avanti / Completa su TUTTI
+# i client insieme, cosi' nessun account resta indietro in una missione.
+#
+# Come si usa:
+#   1. Aggancia (Hook) tutti i client nella pagina Launcher.
+#   2. Porta i maghi davanti allo stesso NPC (o lascia che lo segua il leader).
+#   3. Avvia lo script: gira finche' non premi Stop.
+# Il pulsante destro della finestra di dialogo (Avanti / Accetta / Completa)
+# e' ['WorldView', 'wndDialogMain', 'btnRight']: `mass clickwindow` lo preme
+# solo sui client che lo mostrano, gli altri vengono saltati senza errori.
+# Durante una battaglia lo script aspetta che finisca su tutti i client.
+# ======================================================================
+
+# ---- IMPOSTAZIONI ----------------------------------------------------
+setvar Pausa = 0.4            # secondi tra un controllo e il successivo
+setvar UsaSpazio = True       # True = preme anche SPAZIO per far scorrere il testo
+# ----------------------------------------------------------------------
+
+block avanza_dialoghi {
+    # pulsante Avanti / Accetta / Completa su chi ha la finestra aperta
+    if any windowvisible ['WorldView', 'wndDialogMain', 'btnRight'] {
+        mass clickwindow ['WorldView', 'wndDialogMain', 'btnRight']
+        sleep 0.3
+    }
+    # testo del dialogo ancora aperto: SPAZIO su tutti
+    if UsaSpazio = True {
+        if any hasdialogue {
+            mass sendkey SPACEBAR, 0.1
+            sleep 0.2
+        }
+    }
+}
+
+log Dialoghi quest in sincrono - avviato (premi Stop per fermare)
+loop {
+    if any incombat {
+        mass waitforbattle completion
+        sleep 1
+    }
+    call avanza_dialoghi
+    sleep Pausa
+}

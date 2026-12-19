@@ -1,0 +1,45 @@
+###shadow_expertmode
+# ======================================================================
+# MULTIBOX - INGRESSO SIGILLO / DUNGEON SU TUTTI I CLIENT  (2-4 account)
+# Tutti i maghi entrano insieme: X sul sigillo, conferma dell'avviso
+# "Vuoi entrare?" sui client che lo mostrano, poi attesa del cambio zona
+# finche' TUTTI hanno finito il caricamento.
+#
+# Come si usa:
+#   1. Porta tutti i maghi sul cerchio del sigillo / sulla porta del dungeon.
+#   2. Avvia lo script: entra una volta e si ferma (usalo prima di un farm).
+# Il pulsante dell'avviso e' ['MessageBoxModalWindow', 'messageBoxBG',
+# 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton']: viene
+# premuto solo dove la finestra e' visibile.
+# ======================================================================
+
+# ---- IMPOSTAZIONI ----------------------------------------------------
+setvar AttesaAvviso = 1.0     # secondi per far comparire l'avviso dopo X
+setvar AttesaArrivo = 1.5     # secondi dopo il caricamento, prima di muoversi
+# ----------------------------------------------------------------------
+
+block conferma_avviso {
+    if any windowvisible ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton'] {
+        mass clickwindow ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton']
+        sleep 0.3
+    }
+}
+
+block entra_tutti {
+    mass waitforfree                  # nessuno in battaglia / dialogo / caricamento
+    mass sendkey X, 0.2               # interazione con il sigillo su tutti i client
+    sleep AttesaAvviso
+    call conferma_avviso
+    mass waitforzonechange            # aspetta che il cambio zona inizi ...
+    mass waitforzonechange completion # ... e che finisca su TUTTI i client
+    sleep AttesaArrivo
+}
+
+log Ingresso dungeon - entro con tutti i client
+call entra_tutti
+if samezone {
+    log Tutti i client sono nella stessa zona - pronti
+}
+if not samezone {
+    log Attenzione - un client e' rimasto fuori, riprova lo script dal sigillo
+}

@@ -647,10 +647,20 @@ class ShellServices:
         world_seg = QC.world_dir(zone)
         zone_path = f"{world_seg}/{c['zone_dir']}" if c.get("zone_dir") else zone
 
+        has_sub = bool(QC.sub_zone(zone, c.get("zone_dir") or ""))
+
         def _resolve():
             from src import entity_collision as EC
-            return {"world": EC.get_world_display_name(world_seg, locale) if world_seg else None,
-                    "zone": EC.get_zone_display_name(zone_path, locale) if zone_path else None}
+            out = {"world": EC.get_world_display_name(world_seg, locale) if world_seg else None,
+                   "zone": EC.get_zone_display_name(zone_path, locale) if zone_path else None}
+            if has_sub:                       # v1.3.0: the interior's own name, shown as `Zone (Interior)`
+                try:
+                    sub = EC.get_zone_display_name(zone, locale)
+                except Exception:
+                    sub = None
+                if sub:                       # else the GUI uses the cleaned folder name ('Skall of War')
+                    out["sub"] = sub
+            return out
         try:
             names = await asyncio.wait_for(asyncio.to_thread(_resolve), self.QP_NAMES_S)
         except Exception as e:

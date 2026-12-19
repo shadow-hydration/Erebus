@@ -482,16 +482,16 @@ def test_quest_badge_shows_counters_and_respects_the_toggle(tmp_path):
     b.on_raw({"ok": True, "zone": "Ahmarra/AH_Z06_ForbiddenCity", "tracked": None,
               "active": [{"id": 1, "key": "QT_F1", "mainline": False}],
               "names": {"world": "Ahmarra", "zone": "Città Proibita"}})
-    assert b.label.text() == "Ahmarra · Città Proibita  ·  Z ?/2  ·  W ?/7" and texts[-1] == b.label.text()
+    assert b.label.text() == "Ahmarra · Città Proibita  ·  Quests ?/2  ·  World ?/7" and texts[-1] == b.label.text()
     tip = b.toolTip()
     assert "?/2" in tip and "?/7" in tip and "AH_Z06_ForbiddenCity" in tip     # v1.2.1: zone + world lines
     b.on_raw({"ok": False, "code": "not_ready"})                       # a later not_ready keeps the last good text
-    assert b.label.text() == "Ahmarra · Città Proibita  ·  Z ?/2  ·  W ?/7"
+    assert b.label.text() == "Ahmarra · Città Proibita  ·  Quests ?/2  ·  World ?/7"
     ctl.save_local_setting("hud_show_quests", False)
     assert b.label.text() == "Ahmarra · Città Proibita"
     ctl.save_local_setting("hud_show_quests", True)
     b.on_raw({"ok": True, "zone": "Ahmarra/AH_Z06_ForbiddenCity", "tracked": None, "active": []})
-    assert b.label.text() == "Ahmarra · Forbidden City  ·  Z ?/2  ·  W ?/7"   # no display name: cleaned folder
+    assert b.label.text() == "Ahmarra · Forbidden City  ·  Quests ?/2  ·  World ?/7"   # no display name: cleaned folder
 
 
 class _Q:

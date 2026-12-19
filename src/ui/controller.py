@@ -442,10 +442,12 @@ class Controller(QObject):
         return CC.config_from_settings(lambda k: self.setting(k, None))
 
     def set_combat_cam(self, **cfg):
-        """`preset` (orbit | cinematic | extreme), `shake` (0..1), `hz` (60 | 90 | 120): saved, then sent live."""
+        """`preset` (orbit | cinematic | extreme), `shake` (0..1), `hz` (60 | 90 | 120), `follow_casts` (bool, v1.3.0):
+        saved, then sent live."""
         from src import combat_cam as CC
         clean = CC.sanitize_cam_cfg(cfg)
-        keys = {"preset": "combat_cam_preset", "shake": "combat_cam_shake", "hz": "combat_cam_hz"}
+        keys = {"preset": "combat_cam_preset", "shake": "combat_cam_shake", "hz": "combat_cam_hz",
+                "follow_casts": "combat_cam_follow_casts"}
         for k, v in clean.items():
             if self.setting(keys[k], None) != v:
                 self.save_local_setting(keys[k], v)

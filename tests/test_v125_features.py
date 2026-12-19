@@ -286,10 +286,13 @@ def test_director_cast_during_a_fresh_hit_waits_then_plays():
     t = 0.0
     d.observe(duel("execution"), t)
     t += 0.1; d.observe(duel("execution", hp={FOE1: 2500}), t)
-    assert d.shot == d.IMPACT
+    # v1.3.0: a hit seen 0.1 s after its (expected) caster's shot started waits until the caster had CASTER_HOLD s
+    assert d.shot == d.CAST and d.subject == ME and d.pending_land is not None
+    t = CC.CASTER_HOLD + 0.01; d.update(t)
+    assert d.shot == d.IMPACT and d.caster == ME and d.subject == FOE1
     t += 0.1; d.observe(duel("execution", hp={FOE1: 2500}, pips={ALLY: 1}), t)       # next caster right away
     assert d.shot == d.IMPACT                                                         # the hit breathes first
-    d.update(t + d.tuning["hang"] + 0.7)
+    d.update(t + CC.BEAT_MIN)
     assert d.shot == d.CAST and d.subject == ALLY
 
 
@@ -302,10 +305,14 @@ def test_director_finale_on_victory_then_done_and_orbit_preset_ignores_events():
     assert not d.done
     d.update(1.0 + CC.FINALE_TIME)
     assert d.done
-    o = CC.CinematicCombatDirector("orbit")
+    o = CC.CinematicCombatDirector("orbit", follow_casts=False)
     o.observe(duel("execution"), 0.0)
     o.observe(duel("execution", hp={FOE1: 1000}, pips={ME: 0}), 0.1)
-    assert o.shot == o.PLANNING and o.history == ["planning"]                         # Fluid orbit: no cuts
+    assert o.shot == o.PLANNING and o.history == ["planning"]                         # pure Fluid orbit: no cuts
+    f = CC.CinematicCombatDirector("orbit")                                           # v1.3.0 default: follows casts
+    f.observe(duel("execution"), 0.0)
+    f.observe(duel("execution", pips={ME: 0}), 0.1)
+    assert f.shot == f.CAST and f.subject == ME and f.confirmed
 
 
 # ===================================================================== 4. camera shake
@@ -481,7 +488,7 @@ def test_cam_settings_sanitized_and_defaults():
     from src.settings_manager import DEFAULT_SETTINGS
     assert DEFAULT_SETTINGS["combat_cam_preset"] == "cinematic"
     assert DEFAULT_SETTINGS["combat_cam_shake"] == 0.6 and DEFAULT_SETTINGS["combat_cam_hz"] == 90
-    assert CC.config_from_settings({}.get) == {"preset": "cinematic", "shake": 0.6, "hz": 90}
+    assert CC.config_from_settings({}.get) == {"preset": "cinematic", "shake": 0.6, "hz": 90, "follow_casts": True}
     assert CC.sanitize_cam_cfg({"preset": "nope", "shake": 3, "hz": 1000, "x": 1}) == {"shake": 1.0, "hz": 120}
     assert CC.sanitize_cam_cfg({"shake": True, "hz": None}) == {} and CC.sanitize_cam_cfg("bad") == {}
     assert CC.sanitize_cam_cfg({"hz": 75}) == {"hz": 60} or CC.sanitize_cam_cfg({"hz": 75}) == {"hz": 90}
@@ -515,7 +522,7 @@ def test_orbit_runner_feeds_duel_state_to_the_motion_thread_and_releases_cleanly
         o = orb.CombatOrbit(freecam=fc, get_camera=lambda c: asyncio.sleep(0, cam), get_center=lambda c: asyncio.sleep(0, None),
                             read_state=lambda c: asyncio.sleep(0, next(states)), publish=pubs.append)
         o.configure({"preset": "cinematic", "shake": 0.3, "hz": 120, "radius": 1200})
-        assert o.cam_cfg == {"preset": "cinematic", "shake": 0.3, "hz": 120} and o.state.radius == 1200
+        assert o.cam_cfg == {"preset": "cinematic", "shake": 0.3, "hz": 120, "follow_casts": True} and o.state.radius == 1200
         assert await o.start()
         await asyncio.sleep(0.3)
         assert o.motion.running and o.motion.hz == 120 and o.rig.intensity == 0.3
@@ -576,7 +583,7 @@ def test_controller_orbit_cam_event_and_combat_cam_settings():
     sent = q.get_nowait()
     assert sent.com_type is GUICommandType.OrbitConfig and sent.data == {"preset": "extreme", "shake": 0.25, "hz": 120}
     ctl = MockController()
-    assert ctl.combat_cam_config() == {"preset": "cinematic", "shake": 0.6, "hz": 90}
+    assert ctl.combat_cam_config() == {"preset": "cinematic", "shake": 0.6, "hz": 90, "follow_casts": True}
 
 
 def test_camera_page_combat_cam_controls_save_and_send_live():

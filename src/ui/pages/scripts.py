@@ -6,8 +6,9 @@ from html import escape
 
 from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QFontMetrics
 from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QHeaderView, QLabel,
-                             QPlainTextEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+                             QPlainTextEdit, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from src.ui import theme
 from src.ui.controller import ClientInfo, Controller
@@ -22,11 +23,37 @@ LEVEL_COLOR = {"error": theme.ERR, "warn": theme.WARN, "warning": theme.WARN, "i
 STATE_COLOR = {"running": theme.ACCENT, "paused": theme.WARN, "error": theme.ERR,
                "stopped": theme.TEXT_MUTED, "idle": theme.TEXT_MUTED}
 KIND_SHORT = {"Bot Script (ShadowLang)": "ShadowLang", "Bot Script (legacy)": "legacy", "Combat Config": "combat"}
+TABLE_MIN_H = 110                   # header + ~3 rows
+PREVIEW_MIN_LINES = 6               # the scanner keeps 6 preview lines: all of them readable, none cut in half
+CONSOLE_MIN_LINES = 4
+
+
+def lines_height(edit: QPlainTextEdit, n: int) -> int:
+    """Height that shows `n` whole text lines of `edit` (frame + document margins included)."""
+    fm = QFontMetrics(edit.font())
+    return int(n * fm.lineSpacing() + 2 * edit.document().documentMargin() + 2 * edit.frameWidth() + 4)
+
+
+ORIGINS = (("LIBRARY", "library"), ("DOWNLOADS", "downloads"), ("EXTRA", "extra"))
+
+
+def origin_label(origin: str) -> str:
+    """Table text of a script's origin: `Script` (Documents\\Script), `Downloads`, `Extra`."""
+    key = dict(ORIGINS).get(origin)
+    return str(t(f"scripts.origin_{key}")) if key else str(origin)
 
 
 def banner_text(scripts: list) -> str:
-    n = sum(1 for s in scripts if s["origin"] == "DOWNLOADS" and s["valid"])
-    return str(t("scripts.banner", n=n)) if n else ""
+    """v1.3.0: `Found 3 script(s): 2 in Documents\\Script, 1 in Downloads` - the number is the rows the table shows
+    (before: only the valid Downloads ones, `Found 2 ... in Downloads` while the table listed 3 from the library)."""
+    if not scripts:
+        return ""
+    parts = []
+    for origin, key in ORIGINS:
+        n = sum(1 for s in scripts if s.get("origin") == origin)
+        if n:
+            parts.append(str(t(f"scripts.where_{key}", n=n)))
+    return str(t("scripts.banner", n=len(scripts), parts=", ".join(parts)))
 
 
 def hook_precheck(clients: list) -> tuple[str, str]:
@@ -41,7 +68,7 @@ def hook_precheck(clients: list) -> tuple[str, str]:
 
 class ScriptsPage(Page):
     def __init__(self, ctl: Controller):
-        super().__init__(t("page.scripts.title"), t("page.scripts.subtitle"))
+        super().__init__(t("page.scripts.title"), t("page.scripts.subtitle"), scroll=True)
         self.ctl = ctl
         self._rows: list = ctl.scripts()                       # live list shared with the palette
 
@@ -58,31 +85,12 @@ class ScriptsPage(Page):
         self.root.addWidget(top)
 
         self.banner = QLabel(); self.banner.setObjectName("Muted"); self.banner.setVisible(False)
+        self.banner.setWordWrap(True)
         self.root.addWidget(self.banner)
 
-        # ---- table ----
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels([t("scripts.col_file"), t("scripts.col_origin"), t("scripts.col_type"), t("scripts.col_status"), t("scripts.col_modified")])
-        self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(26)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.setShowGrid(False)
-        h = self.table.horizontalHeader()
-        h.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for c in (1, 2, 3, 4):
-            h.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setMinimumHeight(120)
-        self.root.addWidget(self.table, 2)
-
-        self.preview = QPlainTextEdit(); self.preview.setReadOnly(True)
-        self.preview.setMaximumHeight(72); self.preview.setPlaceholderText(t("scripts.preview"))
-        self.root.addWidget(self.preview)
-
-        # ---- actions ----
+        # ---- actions (v1.3.0: toolbar above the resizable panes, so it is never pushed out at a compact size) ----
         self.actions_box = QWidget(); self.actions_box.setObjectName("Bare")   # wraps: one row forced ~984 px (v1.1.0)
-        row = FlowLayout(self.actions_box, hspacing=8, vspacing=8); row.setContentsMargins(0, 0, 0, 0)
+        row = FlowLayout(self.actions_box, hspacing=8, vspacing=8, vcenter=True); row.setContentsMargins(0, 0, 0, 0)
         self.run_btn = button(t("ui.run"), "play", primary=True)
         self.pause_btn = button(t("ui.pause"), "pause")
         self.stop_btn = button(t("ui.stop"), "stop")
@@ -98,19 +106,51 @@ class ScriptsPage(Page):
             row.addWidget(b)
         self.show_bad = QCheckBox(t("ui.show_unrecognized_invalid"))
         self.show_bad.setChecked(ctl.show_invalid())
+        self.show_bad.setMinimumHeight(self.run_btn.sizeHint().height())    # same row height: centred on the buttons
         row.addWidget(self.show_bad)
         self.root.addWidget(self.actions_box)
 
         self.folder_lbl = QLabel(); self.folder_lbl.setObjectName("Hint"); self.folder_lbl.setWordWrap(True)
         self.root.addWidget(self.folder_lbl)
 
-        self.status = QLabel(t("ui.bot_idle")); self.status.setObjectName("Mono")
-        self.root.addWidget(self.status)
+        # ---- table | preview | console: one vertical splitter, every pane keeps a readable minimum ----
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels([t("scripts.col_file"), t("scripts.col_origin"), t("scripts.col_type"), t("scripts.col_status"), t("scripts.col_modified")])
+        self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(26)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setShowGrid(False)
+        h = self.table.horizontalHeader()
+        h.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for c in (1, 2, 3, 4):
+            h.setSectionResizeMode(c, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.setMinimumHeight(TABLE_MIN_H)
 
+        self.preview = QPlainTextEdit(); self.preview.setReadOnly(True)
+        self.preview.setPlaceholderText(t("scripts.preview"))
+        self.preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.preview.setMinimumHeight(lines_height(self.preview, PREVIEW_MIN_LINES))   # was max 72 px: ~3 lines, cut
+
+        log_box = QWidget(); log_box.setObjectName("Bare")
+        ll = QVBoxLayout(log_box); ll.setContentsMargins(0, 4, 0, 0); ll.setSpacing(6)
+        self.status = QLabel(t("ui.bot_idle")); self.status.setObjectName("Mono")
+        ll.addWidget(self.status)
         self.console = QPlainTextEdit(); self.console.setReadOnly(True)
         self.console.setMaximumBlockCount(3000)
         self.console.setObjectName("Console")
-        self.root.addWidget(self.console, 3)
+        self.console.setMinimumHeight(lines_height(self.console, CONSOLE_MIN_LINES))
+        ll.addWidget(self.console, 1)
+
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setObjectName("ScriptsSplit")
+        self.splitter.setChildrenCollapsible(False)                    # a pane is never dragged down to nothing
+        self.splitter.setHandleWidth(8)
+        for w_, stretch in ((self.table, 3), (self.preview, 2), (log_box, 3)):
+            self.splitter.addWidget(w_)
+            self.splitter.setStretchFactor(self.splitter.count() - 1, stretch)
+        self.root.addWidget(self.splitter, 1)
 
         # ---- wiring ----
         self.table.itemSelectionChanged.connect(self._on_select)
@@ -131,6 +171,19 @@ class ScriptsPage(Page):
         self.set_scripts(self._rows)
         self._refresh_buttons()
         i18n.on_change(self._relang)
+
+    def _fit_minimums(self):
+        """Pane minimums from the fonts really in use (the stylesheet's mono font is known only once polished)."""
+        self.preview.setMinimumHeight(lines_height(self.preview, PREVIEW_MIN_LINES))
+        self.console.setMinimumHeight(lines_height(self.console, CONSOLE_MIN_LINES))
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        self._fit_minimums()
+
+    def layout_keys(self) -> dict:
+        return {"scripts_table": self.table, "scripts_preview": self.preview, "scripts_console": self.console,
+                "scripts_show_invalid": self.show_bad}
 
     def _relang(self, _code=None):
         self.table.setHorizontalHeaderLabels([t("scripts.col_file"), t("scripts.col_origin"), t("scripts.col_type"),
@@ -231,7 +284,7 @@ class ScriptsPage(Page):
         self.table.blockSignals(True)
         self.table.setRowCount(len(self._rows))
         for r, s in enumerate(self._rows):
-            vals = [s["name"], s["origin"], KIND_SHORT.get(s["kind"], s["kind"]), s["status"],
+            vals = [s["name"], origin_label(s["origin"]), KIND_SHORT.get(s["kind"], s["kind"]), s["status"],
                     dt.datetime.fromtimestamp(s["mtime"]).strftime("%Y-%m-%d %H:%M")]
             for c, v in enumerate(vals):
                 it = QTableWidgetItem(v)
