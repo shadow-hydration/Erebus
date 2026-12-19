@@ -28,7 +28,10 @@ _LEGACY_WORDS = {
     "relog", "click", "clickwindow", "waitforwindow", "waitforpath", "friendtp", "friendteleport",
     "entitytp", "entityteleport", "tozone", "to_zone", "mass", "webpage", "pull", "embed", "x1", "x2",
     "x3", "x4", "glideto", "rotatingglideto", "orbit", "lookat", "setorient",
+    # v1.3.0 legacy loop blocks: `loop [N]` / `loop:` ... `endloop`, `break`
+    "loop", "loop:", "endloop", "loopend", "end_loop", "break", "exitloop",
 }
+_CLIENT_RX = re.compile(r"^(?:p\d+(?::p\d+)*|except)$", re.I)
 
 
 @dataclass
@@ -77,16 +80,25 @@ def _error_line(exc: BaseException) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def _legacy_ok(text: str) -> bool:
+def legacy_ok(text: str) -> bool:
+    """Every non-comment line looks like a legacy command; a `loop` line must be `loop`, `loop N` or `loop:` (a
+    `loop {` line is ShadowLang)."""
     cmds = 0
     for line in text.splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
             continue
-        if s.split()[0].lower() not in _LEGACY_WORDS:
+        words = s.split()
+        head = words[0].lower()
+        if head not in _LEGACY_WORDS and not _CLIENT_RX.match(head):
+            return False
+        if head in ("loop", "loop:") and not re.match(r"^loop(?:\s+\d+)?\s*:?\s*$", s, re.I):
             return False
         cmds += 1
     return cmds > 0
+
+
+_legacy_ok = legacy_ok      # pre-1.3.0 name
 
 
 def _combat_ok(text: str) -> tuple[bool, str | None]:
@@ -107,7 +119,7 @@ def _combat_ok(text: str) -> tuple[bool, str | None]:
 
 def classify_text(text: str) -> tuple[str, bool, str | None, int | None]:
     """-> (kind, valid, error, error_line)"""
-    from src.bot_runner import DIAG_ERRORS, compile_script
+    from src.bot_runner import DIAG_ERRORS, LegacySyntaxError, compile_legacy, compile_script
     stripped = text.lstrip()
     if stripped.startswith(EXPERTMODE_MARKER):
         try:
@@ -115,8 +127,14 @@ def classify_text(text: str) -> tuple[str, bool, str | None, int | None]:
             return KIND_BOT, True, None, None
         except DIAG_ERRORS as e:
             return KIND_BOT, False, f"{type(e).__name__}: {str(e).splitlines()[0]}", _error_line(e)
-    if _legacy_ok(text):
-        return KIND_LEGACY, True, None, None
+    # v1.3.0: same decision as BotRunner (bot_runner.detect_mode), so a script listed as ShadowLang always RUNS as
+    # ShadowLang (before, ShadowLang without the marker line ran in the legacy parser: `loop {` -> IndexError)
+    if legacy_ok(text):
+        try:
+            compile_legacy(text.splitlines())
+            return KIND_LEGACY, True, None, None
+        except LegacySyntaxError as e:
+            return KIND_LEGACY, False, f"{type(e).__name__}: {str(e).splitlines()[0]}", e.line
     try:  # ShadowLang without the marker line
         if stripped:
             compile_script(text)

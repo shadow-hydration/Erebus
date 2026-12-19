@@ -53,25 +53,56 @@ def theme_file() -> Path:
     return app_data_dir() / "theme.json"
 
 
+FOLDERID_DOWNLOADS = (0x374DE290, 0x123F, 0x4565, (0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+FOLDERID_DOCUMENTS = (0xFDD39AD0, 0x238F, 0x46AF, (0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7))
+SCRIPTS_FOLDER_NAME = "Script"
+
+
+def known_folder(fid: tuple) -> Path | None:
+    """A Windows known folder through SHGetKnownFolderPath (follows OneDrive redirection, user names with spaces or
+    accents, a Documents folder moved to another drive). None when unavailable (not Windows, API error)."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD),
+                        ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
+
+        guid = GUID(fid[0], fid[1], fid[2], (ctypes.c_ubyte * 8)(*fid[3]))
+        out = ctypes.c_wchar_p()
+        res = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(guid), 0, None, ctypes.byref(out))
+        try:
+            if res == 0 and out.value:
+                return Path(out.value)
+        finally:
+            if out:
+                ctypes.windll.ole32.CoTaskMemFree(out)
+    except Exception:
+        pass
+    return None
+
+
 def downloads_dir() -> Path:
     """Windows 'Downloads' known folder; falls back to ~/Downloads."""
-    if os.name == "nt":
-        try:
-            import ctypes
-            from ctypes import wintypes
+    return known_folder(FOLDERID_DOWNLOADS) or Path.home() / "Downloads"
 
-            class GUID(ctypes.Structure):
-                _fields_ = [("a", wintypes.DWORD), ("b", wintypes.WORD),
-                            ("c", wintypes.WORD), ("d", ctypes.c_ubyte * 8)]
 
-            fid = GUID(0x374DE290, 0x123F, 0x4565,
-                       (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
-            out = ctypes.c_wchar_p()
-            res = ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(fid), 0, None, ctypes.byref(out))
-            if res == 0 and out.value:
-                path = Path(out.value)
-                ctypes.windll.ole32.CoTaskMemFree(out)
-                return path
-        except Exception:
-            pass
-    return Path.home() / "Downloads"
+def documents_dir() -> Path:
+    """The user's real Documents folder ('Documenti' in Italian Explorer); falls back to ~/Documents."""
+    return known_folder(FOLDERID_DOCUMENTS) or Path.home() / "Documents"
+
+
+def scripts_dir() -> Path:
+    """v1.3.0: the user's script folder, `Documents\\Script`. `EREBUS_SCRIPTS_DIR` overrides it; with `EREBUS_HOME`
+    set (portable / tests / GUI smoke) it is `<EREBUS_HOME>\\Script`, so a test never touches the real Documents.
+    Not created here (src.script_dirs.prepare does it)."""
+    override = os.environ.get("EREBUS_SCRIPTS_DIR")
+    if override:
+        return Path(override)
+    home = os.environ.get("EREBUS_HOME")
+    if home:
+        return Path(home) / SCRIPTS_FOLDER_NAME
+    return documents_dir() / SCRIPTS_FOLDER_NAME

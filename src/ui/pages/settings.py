@@ -149,7 +149,10 @@ class SettingsPage(Page):
         c, l = self._card(tl('settings_launcher'))
         self._check(l, 'remember_chosen_clients', tl('setting_remember_chosen_clients'))
         self._check(l, 'verify_patch_files', tl('setting_verify_patch_files'))
+        self._fast_launch_rows(l)
         body.addWidget(c)
+
+        body.addWidget(self._translation_card())
 
         body.addWidget(self._updates_card())
 
@@ -475,6 +478,159 @@ class SettingsPage(Page):
     def reset_minimap_key(self):
         from src import overlay_hotkey as ov
         self.set_minimap_key(ov.MINIMAP_DEFAULT)
+
+    # ---- v1.3.0 Fast Launcher (applied live, GUI-only: no Save, no backend restart) ----
+    def _fast_launch_rows(self, l):
+        from src.fast_launch import DEFAULT_ARGS
+        l.addWidget(hairline())
+        head = QLabel(t("launch.settings_title")); head.setObjectName("Section")
+        l.addWidget(head)
+        self.fl_args = QLineEdit(); self.fl_args.setPlaceholderText(DEFAULT_ARGS)
+        self.fl_args.setMinimumWidth(260); self.fl_args.setMaximumWidth(INPUT_W)
+        self.fl_args.setToolTip(t("launch.args_tip"))
+        self.fl_reset = button(t("launch.args_default"), "reset")
+        ar = QHBoxLayout(); ar.setSpacing(8); ar.addWidget(self.fl_args, 100); ar.addWidget(self.fl_reset)
+        l.addLayout(self._labeled(t("launch.args"), ar))
+        self.fl_exe = QLineEdit(); self.fl_exe.setReadOnly(True); self.fl_exe.setPlaceholderText(t("launch.exe_auto"))
+        self.fl_exe.setMinimumWidth(200); self.fl_exe.setMaximumWidth(INPUT_W)
+        self.fl_browse = button(t("launch.pick_exe"), "folder")
+        self.fl_clear = button(t("ui.clear"), "trash")
+        er = QHBoxLayout(); er.setSpacing(8)
+        er.addWidget(self.fl_exe, 100); er.addWidget(self.fl_browse); er.addWidget(self.fl_clear)
+        l.addLayout(self._labeled(t("launch.exe"), er))
+        self.fl_status = QLabel(""); self.fl_status.setObjectName("Hint"); self.fl_status.setWordWrap(True)
+        l.addWidget(self.fl_status)
+        self.fl_args.editingFinished.connect(self.save_fast_args)
+        self.fl_reset.clicked.connect(lambda _=False: self.reset_fast_args())
+        self.fl_browse.clicked.connect(lambda _=False: self.browse_fast_exe())
+        self.fl_clear.clicked.connect(lambda _=False: self.set_fast_exe(""))
+        self._load_fast_launch()
+
+    def _load_fast_launch(self, msg: str = "", error: bool = False):
+        from src.fast_launch import DEFAULT_ARGS
+        self.fl_args.setText(str(self.ctl.setting("fast_launch_args", DEFAULT_ARGS) or DEFAULT_ARGS))
+        exe = str(self.ctl.setting("fast_launch_exe", "") or "")
+        self.fl_exe.setText(exe)
+        if not msg:
+            root = self.ctl.game_root()
+            msg = str(t("launch.root_found", path=root)) if root else str(t("launch.root_missing"))
+            error = root is None and not exe
+        self.fl_status.setText(msg)
+        self.fl_status.setStyleSheet(f"color: {theme.WARN};" if error else "")
+
+    def save_fast_args(self, text: str | None = None) -> bool:
+        from src.fast_launch import DEFAULT_ARGS, split_args
+        v = (self.fl_args.text() if text is None else text).strip() or DEFAULT_ARGS
+        try:
+            split_args(v)
+        except ValueError as e:
+            self._load_fast_launch(str(t("launch.err_bad_args", detail=e)), True)
+            return False
+        if v != self.ctl.setting("fast_launch_args"):
+            self.ctl.save_local_setting("fast_launch_args", v)
+        self._load_fast_launch(str(t("launch.args_saved", args=v)))
+        return True
+
+    def reset_fast_args(self):
+        from src.fast_launch import DEFAULT_ARGS
+        self.save_fast_args(DEFAULT_ARGS)
+
+    def browse_fast_exe(self):
+        from PyQt6.QtWidgets import QFileDialog
+        start = str(self.ctl.game_root() or "C:/ProgramData/KingsIsle Entertainment")
+        path, _ = QFileDialog.getOpenFileName(self.window(), t("launch.pick_exe"), start,
+                                              "WizardGraphicalClient.exe (WizardGraphicalClient.exe);;Exe (*.exe)")
+        if path:
+            self.set_fast_exe(path)
+
+    def set_fast_exe(self, path: str) -> bool:
+        import os
+        path = os.path.normpath(path) if path else ""
+        if path and (os.path.basename(path).lower() != "wizardgraphicalclient.exe" or not os.path.isfile(path)):
+            self._load_fast_launch(str(t("launch.err_bad_exe", path=path)), True)
+            return False
+        self.ctl.save_local_setting("fast_launch_exe", path)
+        self._load_fast_launch(str(t("launch.exe_saved", path=path)) if path else "")
+        return True
+
+    # ---- v1.3.0 Italian translation (.wad) ----
+    def _translation_card(self):
+        c, l = self._card(t("wad.title"))
+        self.wad_state = QLabel(t("wad.checking")); self.wad_state.setObjectName("Mono"); self.wad_state.setWordWrap(True)
+        l.addWidget(self.wad_state)
+        self.wad_detail = QLabel(""); self.wad_detail.setObjectName("Hint"); self.wad_detail.setWordWrap(True)
+        l.addWidget(self.wad_detail)
+        from src.ui.widgets.common import FlowLayout
+        box = QWidget(); box.setObjectName("Bare")
+        row = FlowLayout(box, hspacing=8, vspacing=8); row.setContentsMargins(0, 0, 0, 0)
+        self.wad_import_btn = button(t("wad.import"), "download")
+        self.wad_import_btn.setToolTip(t("wad.import_tip"))
+        self.wad_apply_btn = button(t("wad.apply"), "check", primary=True)
+        self.wad_apply_btn.setToolTip(t("wad.apply_tip"))
+        self.wad_restore_btn = button(t("wad.restore"), "reset")
+        self.wad_restore_btn.setToolTip(t("wad.restore_tip"))
+        self.wad_refresh_btn = button(t("wad.refresh"), "refresh")
+        for b in (self.wad_import_btn, self.wad_apply_btn, self.wad_restore_btn, self.wad_refresh_btn):
+            row.addWidget(b)
+        l.addWidget(box)
+        self.wad_msg = QLabel(""); self.wad_msg.setObjectName("Muted"); self.wad_msg.setWordWrap(True)
+        l.addWidget(self.wad_msg)
+        note = QLabel(t("wad.note")); note.setObjectName("Hint"); note.setWordWrap(True)
+        l.addWidget(note)
+        self.wad_import_btn.clicked.connect(lambda _=False: self.import_wad())
+        self.wad_apply_btn.clicked.connect(lambda _=False: self._wad("apply"))
+        self.wad_restore_btn.clicked.connect(lambda _=False: self._wad("restore"))
+        self.wad_refresh_btn.clicked.connect(lambda _=False: self._wad("status"))
+        self.ctl.wad_result.connect(self.on_wad_result)
+        self._wad_status: dict = {}
+        self._wad("status")
+        return c
+
+    def _wad(self, action: str, path: str | None = None):
+        if action != "status":
+            self.wad_msg.setText(str(t("wad.working")))
+            self.wad_msg.setStyleSheet("")
+        for b in (self.wad_import_btn, self.wad_apply_btn, self.wad_restore_btn):
+            b.setEnabled(False)
+        self.ctl.wad_action(action, path)
+
+    def import_wad(self, path: str | None = None):
+        if path is None:
+            from PyQt6.QtWidgets import QFileDialog
+            local = self.ctl.local_wads()
+            start = str(local[0].parent) if local else ""
+            path, _ = QFileDialog.getOpenFileName(self.window(), t("wad.import"), start, "Wizard101 WAD (*.wad)")
+        if path:
+            self._wad("import", path)
+
+    def on_wad_result(self, r: dict):
+        st = r.get("status") or {}
+        self._wad_status = st
+        state = st.get("state", "no_game")
+        self.wad_state.setText(str(t(f"wad.state_{state}", name=st.get("target", ""))))
+        self.wad_state.setStyleSheet(f"color: {theme.OK if state == 'translation' else (theme.WARN if state in ('no_game', 'missing') else theme.TEXT)};")
+        detail = []
+        if st.get("translation"):
+            detail.append(str(t("wad.stored", name=st.get("translation_name") or st.get("target", ""))))
+        else:
+            detail.append(str(t("wad.none_stored")))
+        detail.append(str(t("wad.backup_yes") if st.get("backup") else t("wad.backup_no")))
+        self.wad_detail.setText("  ·  ".join(detail))
+        if r.get("action") != "status" or not r.get("ok"):
+            if r.get("ok"):
+                self.wad_msg.setText(str(t(f"wad.done_{r.get('action')}")))
+                self.wad_msg.setStyleSheet(f"color: {theme.OK};")
+            else:
+                code = r.get("code", "error")
+                known = ("game_running", "game_check_failed", "no_game", "no_translation", "no_backup", "invalid_file",
+                         "empty_file", "not_wad", "permission", "other_active")
+                key = f"wad.err_{code}" if code in known else "wad.err_other"
+                self.wad_msg.setText(str(t(key, detail=r.get("message", ""))))
+                self.wad_msg.setStyleSheet(f"color: {theme.ERR};")
+        has_game = state != "no_game"
+        self.wad_import_btn.setEnabled(True)
+        self.wad_apply_btn.setEnabled(has_game and bool(st.get("translation")) and state != "translation")
+        self.wad_restore_btn.setEnabled(has_game and bool(st.get("backup")) and state == "translation")
 
     def _updates_card(self):
         ctl = self.ctl

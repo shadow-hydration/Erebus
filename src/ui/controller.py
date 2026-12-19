@@ -104,6 +104,7 @@ class Controller(QObject):
     duel_live = pyqtSignal(dict)                     # v1.2.0 tracked client: {client, zone, in_battle, hp, max_hp}
     duel_report = pyqtSignal(dict)                   # v1.2.0 Post-Duel Report (src.duel_report)
     orbit_cam_changed = pyqtSignal(dict)             # v1.2.5 Combat Cam circle + camera (<= 20 Hz push; {} = released)
+    wad_result = pyqtSignal(dict)                    # v1.3.0 translation .wad: {action, ok, code, message, status}
 
     def __init__(self):
         super().__init__()
@@ -157,6 +158,79 @@ class Controller(QObject):
     def stop_bot(self): ...
     def import_script(self, path: str): ...
     def hook_test(self): ...
+
+    # ---- v1.3.0: Documents\Script ----
+    def scripts_folder(self):
+        from src import app_dirs
+        return app_dirs.scripts_dir()
+
+    def open_scripts_folder(self) -> tuple[bool, str]:
+        from src import script_dirs
+        return script_dirs.open_in_explorer(self.scripts_folder())
+
+    # ---- v1.3.0: Fast Launcher (runs here, on the GUI side: no game hook needed) ----
+    def game_root(self):
+        """The detected Wizard101 folder (running client > saved > registry > standard > shortcuts) or None."""
+        from src.paths import ensure_game_path
+        st = ensure_game_path(self.setting("game_path") or None)
+        return st.path if st.valid else None
+
+    def launch_game(self, fast: bool = True):
+        """-> fast_launch.LaunchResult (never raises)."""
+        from loguru import logger
+        from src import fast_launch as FL
+        try:
+            manual = str(self.setting("fast_launch_exe", "") or "").strip() or None
+            root = self.game_root()
+            if fast:
+                res = FL.fast_launch(manual_exe=manual, game_root=root, args=self.setting("fast_launch_args", None))
+            else:
+                res = FL.normal_launch(manual_exe=manual, game_root=root)
+        except Exception as e:                                 # a launch button never crashes the UI
+            res = FL.LaunchResult(False, FL.ERROR, f"{type(e).__name__}: {e}")
+        logger.info(f"[launcher] {'fast' if fast else 'normal'} launch: {res.code} - {res.message}"
+                    + (f" ({' '.join(res.command)})" if res.ok and res.command else ""))
+        return res
+
+    # ---- v1.3.0: Italian translation (.wad) ----
+    def wad_manager(self):
+        from src import app_dirs
+        from src.wad_manager import WadManager
+        return WadManager(self.game_root(), app_dirs.app_data_dir() / "translations")
+
+    def wad_action(self, action: str, path: str | None = None):
+        """status | import | apply | restore, in a worker thread (big archives); the outcome arrives on wad_result as
+        {action, ok, code, message, status}."""
+        def work():
+            from src.wad_manager import WadError
+            out = {"action": action, "ok": True, "code": "ok", "message": "", "status": None}
+            try:
+                m = self.wad_manager()
+                if action == "import":
+                    st = m.import_wad(path)
+                elif action == "apply":
+                    st = m.apply()
+                elif action == "restore":
+                    st = m.restore()
+                else:
+                    st = m.status()
+                out["status"] = st.as_dict()
+            except WadError as e:
+                out.update(ok=False, code=e.code, message=str(e))
+            except Exception as e:
+                out.update(ok=False, code="error", message=f"{type(e).__name__}: {e}")
+            if out["status"] is None:
+                try:
+                    out["status"] = self.wad_manager().status().as_dict()
+                except Exception:
+                    pass
+            self.wad_result.emit(out)
+        threading.Thread(target=work, name=f"wad-{action}", daemon=True).start()
+
+    def local_wads(self) -> list:
+        """.wad files in `patches\\` / `translations\\` next to Erebus (offered before the file dialog)."""
+        from src.wad_manager import find_local_wads, local_wad_dirs
+        return find_local_wads(local_wad_dirs())
 
     # ---- hotkeys ----
     def hotkey_catalog(self) -> list: return []
@@ -601,6 +675,24 @@ class MockController(Controller):
     def stop_bot(self): self.log.append(("stop",)); self.push_bot_event({"type": "state", "state": "stopped"})
     def import_script(self, path): self.log.append(("import", path))
     def hook_test(self): self.log.append(("hook_test",)); self.push_selftest([("player hook", True, "ok")])
+
+    # v1.3.0 (mock: never starts the game, opens Explorer or writes a .wad)
+    def open_scripts_folder(self): self.log.append(("open_scripts",)); return True, ""
+    def game_root(self): return None
+
+    def launch_game(self, fast=True):
+        from src import fast_launch as FL
+        self.log.append(("launch", "fast" if fast else "normal"))
+        return FL.LaunchResult(True, FL.OK, "mock", ["WizardGraphicalClient.exe", *FL.split_args(
+            self.setting("fast_launch_args", None))] if fast else ["Wizard101.exe"])
+
+    def wad_action(self, action, path=None):
+        self.log.append(("wad", action, path))
+        self.wad_result.emit({"action": action, "ok": True, "code": "ok", "message": "",
+                              "status": {"state": "original", "target": "Locale_it-Root.wad", "target_path": "",
+                                         "translation": False, "translation_name": "", "backup": False}})
+
+    def local_wads(self): return []
 
     # hotkeys (mock)
     real_i18n = False          # tests opt in to the real JSON tables; default keeps the readable `key -> text` stub

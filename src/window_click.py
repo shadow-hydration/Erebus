@@ -12,7 +12,7 @@ Now every client is handled on its own: the node is searched (exact names first,
 surrounding spaces, then a unique search of the last name below the deepest node found), a visible match is preferred,
 the click goes through the normal guards, and each client gets one log line (`clicked`, `window not found`, `refused:
 ...`, `error: ...`). One client failing never stops or cancels the others, and the bot keeps running like the original
-Deimos command did."""
+bot command did."""
 from __future__ import annotations
 
 import asyncio

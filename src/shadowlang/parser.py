@@ -1342,9 +1342,20 @@ class Parser:
                 self.end_line()
                 return CallStmt(ident)
             case TokenKind.keyword_loop:
+                # v1.3.0: `loop {` (endless), `loop N {` (= times N) and the brace on the next line are all accepted
                 self.i += 1
+                count = None
+                if self.i < len(self.tokens) and self.tokens[self.i].kind == TokenKind.number:
+                    tok = self.tokens[self.i]
+                    if tok.value != int(tok.value) or tok.value < 1:
+                        self.err(tok, "loop count must be a whole number >= 1")
+                    count = int(tok.value)
+                    self.i += 1
+                if self.i + 1 < len(self.tokens) and self.tokens[self.i].kind == TokenKind.END_LINE \
+                        and self.tokens[self.i + 1].kind == TokenKind.curly_open:
+                    self.i += 1
                 body = self.parse_block()
-                return LoopStmt(body)
+                return LoopStmt(body) if count is None else TimesStmt(count, body)
             case TokenKind.keyword_while:
                 self.i += 1
                 expr = self.parse_expression()

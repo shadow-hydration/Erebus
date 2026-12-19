@@ -20,6 +20,7 @@ class EditorPage(Page):
     IMPORT_KEY = "import_bot"
     EXPORT_KEY = "export_bot"
     LIBRARY_SUB = ""       # bundled preset folder (library/<sub>) the Import dialog opens in
+    USE_SCRIPTS_DIR = False  # v1.3.0: import / export in Documents\Script (bot scripts)
 
     def __init__(self, ctl: Controller, widget_tags: dict | None, title: str, subtitle: str):
         super().__init__(title, subtitle)
@@ -66,9 +67,19 @@ class EditorPage(Page):
             return False
         return True
 
+    def _scripts_dir(self) -> str:
+        """v1.3.0: Documents\\Script for the pages that edit bot scripts (USE_SCRIPTS_DIR), when it exists."""
+        if not self.USE_SCRIPTS_DIR:
+            return ""
+        try:
+            d = self.ctl.scripts_folder()
+            return str(d) if d is not None and d.is_dir() else ""
+        except Exception:
+            return ""
+
     def import_file(self):
-        start = ""
-        if self.LIBRARY_SUB:
+        start = self._scripts_dir()
+        if not start and self.LIBRARY_SUB:
             from src import app_dirs
             d = app_dirs.library_dir() / self.LIBRARY_SUB
             start = str(d) if d.is_dir() else ""
@@ -77,7 +88,9 @@ class EditorPage(Page):
             self.load_file(path)
 
     def export_file(self):
-        path, _ = QFileDialog.getSaveFileName(self.window(), self.tl(self.EXPORT_KEY), self.DEFAULT_NAME, "Text Files (*.txt)")
+        start = self._scripts_dir()
+        default = os.path.join(start, self.DEFAULT_NAME) if start else self.DEFAULT_NAME
+        path, _ = QFileDialog.getSaveFileName(self.window(), self.tl(self.EXPORT_KEY), default, "Text Files (*.txt)")
         if path:
             self.save_file(path)
 

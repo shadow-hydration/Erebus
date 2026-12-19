@@ -71,9 +71,13 @@ def client_from_titles(clients: List[Client], title_str: str = 'p1') -> Client:
     # Accepts the real window title (Erebus-1) OR the short label (p1 / P1).
     from src.client_registry import registry
     want = title_str.lower()
-    return [client for client in clients
-            if client.title.lower() == want
-            or registry.label(client.window_handle).lower() == want][0]
+    found = [client for client in clients
+             if client.title.lower() == want
+             or registry.label(client.window_handle).lower() == want]
+    if not found:   # v1.3.0: was `[...][0]` -> a bare 'IndexError: list index out of range' (e.g. `loop {` in legacy)
+        raise ValueError(f"unknown command or client '{title_str}' (hooked: "
+                         f"{', '.join(registry.label(c.window_handle) or c.title for c in clients) or 'none'})")
+    return found[0]
 
 
 async def wait_for_coro(coro: Coroutine, wait_for_not: bool = False, interval: float = 0.25):
@@ -170,14 +174,17 @@ async def parse_command(clients: List[Client], command_str: str):
                 else:
                     provided_clients = [client_from_titles(all_clients, client_str)]
 
-                if is_numeric(client_str[1]):
+                if len(client_str) > 1 and is_numeric(client_str[1]):
                     if exclude:
                         # Sets client list equal to all clients except specified ones
                         clients = [client for client in all_clients.copy() if client not in provided_clients]
                     else:
                         clients = provided_clients
 
-            match split_command[1].lower():
+            if len(split_command) < 2:
+                raise ValueError(f"'{split_command[0]}': missing command after the client selector")
+
+            match str(split_command[1]).lower():
 
                 case 'teleport' | 'tp' | 'setpos':
                     # Raw TP, not navmap TP due to some limitations with navmap TP
@@ -231,7 +238,7 @@ async def parse_command(clients: List[Client], command_str: str):
                     # Waits for dialogue window to appear
                     await asyncio.gather(*[wait_for_coro(client.is_in_dialog) for client in clients])
 
-                    if split_command[1].lower() == 'completion':
+                    if str(split_command[-1]).lower() == 'completion':   # v1.3.0: read [1] (the command), never true
                         # Waits for dialogue window to disappear
                         await asyncio.gather(*[wait_for_coro(client.is_in_dialog, True) for client in clients])
 
@@ -349,6 +356,8 @@ async def parse_command(clients: List[Client], command_str: str):
                 #     await plot_cube(clients[0])
 
                 case _:
+                    # v1.3.0: an unknown / no longer supported command is reported (it was skipped silently)
+                    logger.warning(f"unknown legacy command '{split_command[1]}' ignored: {command_str.strip()}")
                     await asyncio.sleep(0.25)
 
     await asyncio.sleep(0)

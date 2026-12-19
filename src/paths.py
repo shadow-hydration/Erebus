@@ -273,6 +273,48 @@ def _running_client_exes() -> list[_Path]:
     return out
 
 
+GAME_PROCESS_NAMES = (GAME_EXE, "Wizard101.exe", "WizardClient.exe")   # client, launcher / patcher, its helper
+
+
+def running_process_names() -> set[str]:
+    """Lower-case exe names of every running process (Win32 only; empty elsewhere; OSError if unreadable)."""
+    if _sys.platform != "win32":
+        return set()
+    import ctypes
+    from ctypes import wintypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", wintypes.LONG),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260)]
+
+    k32 = ctypes.windll.kernel32
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        raise OSError("process snapshot failed")
+    out: set[str] = set()
+    try:
+        entry = PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(entry)
+        ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+        while ok:
+            out.add(entry.szExeFile.lower())
+            ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        k32.CloseHandle(snap)
+    return out
+
+
+def running_game_processes(names=None) -> list[str]:
+    """v1.3.0: which Wizard101 executables (client, patcher) are running now, e.g. ['WizardGraphicalClient.exe'].
+    Raises OSError when the process list cannot be read (callers that must be sure the game is closed refuse then)."""
+    live = {str(n).lower() for n in (names if names is not None else running_process_names())}
+    return [n for n in GAME_PROCESS_NAMES if n.lower() in live]
+
+
 def _registry_candidates() -> list[_Path]:
     if _sys.platform != "win32":
         return []

@@ -8,7 +8,7 @@ va eseguito a mano, al momento giusto.
 - Dopo, **una release a settimana, il giovedì alle 17:00 UTC** (18:00 in Italia), a partire dalla prima settimana di
   gennaio 2027.
 - I branch locali sono una catena lineare: `v1.1.0 → v1.1.1 → v1.1.2 → v1.1.3 → v1.2.0 → v1.2.1 → v1.2.2 → v1.2.3 →
-  v1.2.4 → v1.2.5`.
+  v1.2.4 → v1.2.5 → v1.3.0`.
   Ogni release è lo snapshot del suo branch.
 
 | # | Data (giovedì, 17:00 UTC) | Versione | Branch | Commit |
@@ -23,6 +23,7 @@ va eseguito a mano, al momento giusto.
 | 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `89b8c52` (cima del branch: funzionalità `9600025` + questo file) |
 | 8 | **25 feb 2027** | v1.2.4 | `v1.2.4` | `9515ff5d39c4d066d72cdc76ed01ac0520d0c964` (funzionalità) + il commit di questo file in cima al branch |
 | 9 | **4 mar 2027** | v1.2.5 | `v1.2.5` | `7045a5a16d2db7283ce22752c56d6e6fe9c8f0d9` (funzionalità) + il commit di questo file in cima al branch |
+| 10 | **11 mar 2027** | v1.3.0 | `v1.3.0` | cima del branch `v1.3.0` (rileggila con `git rev-parse v1.3.0` prima del tag) |
 
 > Se applichi i fix anticipati qui sotto, gli hash da v1.1.1 a v1.2.0 cambiano: rileggili con
 > `git rev-parse v1.1.1 v1.1.2 ...` prima di creare i tag.
@@ -356,3 +357,57 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   same friend again, with a readable error. Coordinate TPs refuse invalid targets (missing, out of range, the
   (0, 0, 0) of a client without a quest). The online friends list is found on the Italian client too. **Friend TP key
   is now Ctrl+B** (an untouched old 8 is moved once).
+
+### v1.3.0: 11 mar 2027
+
+**IT**
+- **Avvio rapido (Fast Launcher)** nella pagina Launcher → *Avvio del gioco*: avvia direttamente
+  `Bin\WizardGraphicalClient.exe` senza patcher e senza la verifica infinita dei file, con argomenti modificabili
+  (predefinito, server italiano: `-L login-it.eu.wizard101.com 12000 -A it`). In Impostazioni → Launcher → *Fast
+  Launcher* cambi o ripristini gli argomenti (es. un altro server) e, se la cartella del gioco non viene trovata,
+  scegli a mano `WizardGraphicalClient.exe`. Resta il pulsante **Avvio normale (patcher)** per gli aggiornamenti
+  ufficiali. Exe mancante, permessi negati e argomenti sbagliati vengono spiegati sotto i pulsanti.
+- **Traduzione italiana (.wad) fino ad Ahmarra** (Impostazioni → *Traduzione italiana (.wad)*): *Importa .wad…*
+  controlla il file (esiste, non è vuoto, è un archivio KIWAD) e lo salva; *Applica traduzione* fa prima il backup
+  del file del gioco (`Data\GameData\Locale_it-Root.wad`) e poi la installa; *Ripristina originale* rimette il gioco
+  vanilla con un clic. Con Wizard101 o il patcher aperti non viene scritto nulla; ogni scrittura è atomica e
+  verificata. Stato chiaro: *Originale* / *Traduzione IT attiva*. L'avvio normale (patcher) rimette il file ufficiale:
+  dopo riapplica la traduzione, oppure usa l'Avvio rapido.
+- **Cartella `Documenti\Script`**: trovata anche con OneDrive o nomi utente con spazi / accenti, creata all'avvio e
+  riempita con gli script di base **senza mai sovrascrivere i tuoi file**; gli script della vecchia cartella interna
+  vengono copiati (non spostati). La pagina Script la mostra in tempo reale, *Importa* salva lì, nuovi pulsanti **Apri
+  cartella Script** e **Aggiorna lista**.
+- **`loop` di nuovo valido nei bot.** Uno script ShadowLang senza la riga `###shadow_expertmode` veniva mostrato come
+  valido ma eseguito dal vecchio parser riga per riga, che leggeva `loop {` come nome di un client (*IndexError*). Ora
+  elenco e avvio decidono allo stesso modo. Funzionano anche `LOOP`, la `{` sulla riga dopo, `loop N { … }` e, nei bot
+  legacy, `loop [N]` … `endloop` e `break`. Un ciclo "vuoto" non può più bloccare la CPU o riempire il log.
+- **Altri fix dei bot:** `mass waitfor…` in ShadowLang controllava solo l'ULTIMO client, ora tutti; Stop non lascia
+  attese in sottofondo; `waitfordialog completion` nei bot legacy ora aspetta davvero; un client o comando sconosciuto
+  viene segnalato; le righe di log per client di `clickwindow` e dei TP ora arrivano nella console Script.
+- **Il tasto Friend TP ora è Ctrl+8** (l'8 o il Ctrl+B della 1.2.5 non modificati vengono spostati una volta).
+
+**EN**
+- **Fast launch (Fast Launcher)** on the Launcher page → *Start the game*: starts `Bin\WizardGraphicalClient.exe`
+  directly, without the patcher and its endless file check, with editable arguments (default, Italian server:
+  `-L login-it.eu.wizard101.com 12000 -A it`). Settings → Launcher → *Fast Launcher* changes or resets the arguments
+  (e.g. another server) and lets you pick `WizardGraphicalClient.exe` by hand when the game folder is not found.
+  **Normal launch (patcher)** stays for official updates. A missing exe, refused permissions and bad arguments are
+  explained under the buttons.
+- **Italian translation (.wad) up to Ahmarra** (Settings → *Italian translation (.wad)*): *Import .wad…* checks the file
+  (exists, not empty, KIWAD archive) and stores it; *Apply translation* backs up the game's file first
+  (`Data\GameData\Locale_it-Root.wad`) and installs it; *Restore original* brings the vanilla game back in one click.
+  Nothing is written while Wizard101 or its patcher is open; every write is atomic and verified. Clear status:
+  *Original* / *Italian translation active*. The normal launch (patcher) puts the official file back: re-apply
+  afterwards, or use Fast launch.
+- **`Documents\Script` folder**: found even with OneDrive or user names with spaces / accents, created at start-up and
+  seeded with the base scripts **without ever overwriting your files**; scripts of the old internal folder are copied
+  (not moved). The Scripts page shows it live, *Import* saves there, new **Open Script folder** and **Refresh list**
+  buttons.
+- **`loop` valid again in bots.** A ShadowLang script without the `###shadow_expertmode` line was listed as valid but
+  run by the old line parser, which read `loop {` as a client name (*IndexError*). The list and the runner now decide
+  the same way. `LOOP`, the `{` on the next line, `loop N { … }` and, in legacy bots, `loop [N]` … `endloop` and
+  `break` work too. An "empty" loop can no longer hog the CPU or flood the log.
+- **More bot fixes:** ShadowLang `mass waitfor…` only checked the LAST client, now every one; Stop leaves no background
+  waits; legacy `waitfordialog completion` really waits now; an unknown client or command is reported; the per-client
+  `clickwindow` and TP log lines now reach the Scripts console.
+- **Friend TP key is now Ctrl+8** (an untouched 8 or the untouched 1.2.5 Ctrl+B is moved once).

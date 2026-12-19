@@ -1,4 +1,5 @@
-"""Launcher page (pilot): status header + client list + (accounts | window title) band."""
+"""Launcher page (pilot): status header + game start (v1.3.0 Fast / Normal launch) + client list + (accounts | window
+title) band."""
 from __future__ import annotations
 
 from PyQt6.QtCore import QSize, Qt
@@ -65,6 +66,12 @@ class LauncherPage(Page):
         self.unhook_all_btn.clicked.connect(lambda _=False: self.unhook_all())
         self.root.addLayout(top)
         self.root.addWidget(hairline())
+
+        # ---- v1.3.0 game start: Fast launch (no patcher) | Normal launch (patcher) ----
+        from src.ui.widgets.game_launch import GameLaunchBar
+        self.root.addWidget(_section(t("launch.section")))
+        self.launch_bar = GameLaunchBar(ctl)
+        self.root.addWidget(self.launch_bar)
 
         # ---- clients ----
         self.root.addWidget(_section(t("ui.clients")))

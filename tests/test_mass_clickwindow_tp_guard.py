@@ -1,7 +1,7 @@
 """v1.2.5 fix: `mass clickwindow` works per client (one client with the window hidden / missing never stops or
 cancels the others, every client gets a result line), and teleports never spam: invalid XYZ is not written, the
 friend-list TP has limited tries, backoff and a cooldown, the online-friends cycling is bounded. Friend TP default key
-is Ctrl+B (old plain 8 moved once). Fake clients only, fictional names."""
+is Ctrl+8 since v1.3.0 (1.2.5: Ctrl+B; old plain 8 / untouched Ctrl+B moved once). Fake clients only, fictional names."""
 from __future__ import annotations
 
 import asyncio
@@ -490,12 +490,15 @@ def test_every_bot_path_uses_the_guards():
     assert "_tp_guard.friend_teleport(p, icon_list=1, icon_index=50)" in eb
 
 
-# ------------------------------------------------------------------ Friend TP key: Ctrl+B
-def test_friend_tp_default_is_ctrl_b_not_a_typing_key():
+# ------------------------------------------------------------------ Friend TP key: Ctrl+8 (v1.3.0; 1.2.5 had Ctrl+B)
+CTRL8 = {"key": "EIGHT", "modifiers": ["CTRL"]}
+
+
+def test_friend_tp_default_is_ctrl_8_not_a_typing_key():
     from src import hotkey_bindings as hb
     b = DEFAULT_HOTKEYS["friend_tp"]
-    assert b == {"key": "B", "modifiers": ["CTRL"]} and not hb.is_typing_key(b)
-    assert hb.describe(b) == "CTRL+B"
+    assert b == CTRL8 and not hb.is_typing_key(b)
+    assert hb.describe(b) == "CTRL+EIGHT"
 
 
 def _settings(tmp_path, hotkeys, settings=None):
@@ -504,14 +507,23 @@ def _settings(tmp_path, hotkeys, settings=None):
     return p
 
 
-def test_old_plain_8_moved_to_ctrl_b_once(tmp_path):
+def test_old_plain_8_moved_to_ctrl_8_once(tmp_path):
     p = _settings(tmp_path, {"friend_tp": {"key": "eight", "modifiers": []}})
     sm = SettingsManager(str(p))
-    assert sm.get_hotkeys()["friend_tp"] == {"key": "B", "modifiers": ["CTRL"]}
+    assert sm.get_hotkeys()["friend_tp"] == CTRL8
     data = json.loads(p.read_text(encoding="utf-8"))
     assert data["settings"]["friend_tp_hotkey_migrated"] is True
+    assert data["settings"]["friend_tp_hotkey_migrated_v130"] is True
     sm.set_hotkey("friend_tp", "EIGHT", [])                     # the user goes back to 8 on purpose
     assert SettingsManager(str(p)).get_hotkeys()["friend_tp"] == {"key": "EIGHT", "modifiers": []}
+
+
+def test_untouched_v125_ctrl_b_moved_to_ctrl_8_once(tmp_path):
+    p = _settings(tmp_path, {"friend_tp": {"key": "B", "modifiers": ["CTRL"]}}, {"friend_tp_hotkey_migrated": True})
+    sm = SettingsManager(str(p))
+    assert sm.get_hotkeys()["friend_tp"] == CTRL8
+    sm.set_hotkey("friend_tp", "B", ["CTRL"])                   # chosen again on purpose: kept from now on
+    assert SettingsManager(str(p)).get_hotkeys()["friend_tp"] == {"key": "B", "modifiers": ["CTRL"]}
 
 
 def test_custom_friend_tp_key_kept(tmp_path):
@@ -519,17 +531,18 @@ def test_custom_friend_tp_key_kept(tmp_path):
     assert SettingsManager(str(p)).get_hotkeys()["friend_tp"] == {"key": "F12", "modifiers": []}
 
 
-def test_ctrl_b_already_used_by_another_action_is_not_taken(tmp_path):
+def test_ctrl_8_already_used_by_another_action_is_not_taken(tmp_path):
     p = _settings(tmp_path, {"friend_tp": {"key": "EIGHT", "modifiers": []},
-                             "xyz_sync": {"key": "B", "modifiers": ["CTRL"]}})
+                             "xyz_sync": dict(CTRL8)})
     hk = SettingsManager(str(p)).get_hotkeys()
-    assert hk["friend_tp"] == {"key": "EIGHT", "modifiers": []} and hk["xyz_sync"]["key"] == "B"
+    assert hk["friend_tp"] == {"key": "EIGHT", "modifiers": []} and hk["xyz_sync"] == CTRL8
 
 
-def test_new_install_gets_ctrl_b(tmp_path):
+def test_new_install_gets_ctrl_8(tmp_path):
     sm = SettingsManager(str(tmp_path / "fresh.json"))
-    assert sm.get_hotkeys()["friend_tp"] == {"key": "B", "modifiers": ["CTRL"]}
+    assert sm.get_hotkeys()["friend_tp"] == CTRL8
 
 
 def test_migration_table():
-    assert [m[0] for m in HOTKEY_MIGRATIONS] == ["friend_tp"]
+    assert [m[0] for m in HOTKEY_MIGRATIONS] == ["friend_tp", "friend_tp"]
+    assert all(m[2] == CTRL8 for m in HOTKEY_MIGRATIONS)

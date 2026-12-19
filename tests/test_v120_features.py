@@ -604,6 +604,6 @@ def test_locales_parity_v120():
 
 def test_version_is_120():
     from src.version import APP_VERSION
-    assert APP_VERSION.startswith("1.2.")                               # v1.2.1 is a 1.2 patch release
+    assert tuple(int(x) for x in APP_VERSION.split(".")) >= (1, 2, 0)   # 1.2.x patches, then v1.3.0
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"**Version {APP_VERSION}**" in readme and "### New in 1.2.0" in readme and "Dynamic Chameleon" in readme

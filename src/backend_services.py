@@ -65,8 +65,18 @@ class ShellServices:
         self._to_backend = to_backend
         self._get_modules = get_modules
         self._get_speed = get_speed
-        self.scanner = BotScriptScanner(extra_dirs=[Path(p) for p in (settings.get_setting("extra_script_dirs") or [])]
-                                        + app_dirs.library_script_dirs())
+        # v1.3.0: Documents\Script is the script library (created + seeded + old bots copied on start). The bundled
+        # scripts / bot templates are seeded there, so only the bundled combat configs are scanned in place; if the
+        # folder cannot be created, the old layout (%APPDATA%\erebus\bots + every bundled folder) is used.
+        from src import script_dirs
+        prep = script_dirs.prepare()
+        self.scripts_dir = prep.folder if prep.ok else None
+        bundled = app_dirs.library_script_dirs()
+        if self.scripts_dir is not None:
+            bundled = [d for d in bundled if d.name not in script_dirs.SEED_SUBDIRS]
+        self.scanner = BotScriptScanner(library=self.scripts_dir,
+                                        extra_dirs=[Path(p) for p in (settings.get_setting("extra_script_dirs") or [])]
+                                        + bundled)
         self.waypoints = WaypointStore()
         self.runner = BotRunner(get_clients, self._on_bot_event)
         self.game_path = paths.ensure_game_path(settings.get_setting("game_path"))

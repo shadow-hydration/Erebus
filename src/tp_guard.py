@@ -1,6 +1,6 @@
 """Teleport guards: no "TP spam a vuoto" (v1.2.5 fix).
 
-The pattern seen in Deimos forks: a teleport whose target has no contact / no reachable position is retried by a loop
+The pattern seen in older bot forks: a teleport whose target has no contact / no reachable position is retried by a loop
 (questing, a bot line in a loop, a held hotkey) with no limit, so the client keeps clicking the friend list or
 teleporting to nowhere. Here:
   * `xyz_problem` validates a raw XYZ before it is written (missing, non-finite, absurdly far, or the (0, 0, 0) that a

@@ -609,10 +609,10 @@ def test_radar_canvas_merges_snapshot_and_live_orbit_cam_by_timestamp():
 # ===================================================================== 7. release
 def test_version_locales_readme_and_schedule():
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.2.5"
-    assert 'version = "1.2.5"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert tuple(int(x) for x in APP_VERSION.split(".")) >= (1, 2, 5)                  # v1.3.0 is a later release
+    assert f'version = "{APP_VERSION}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     vi = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-    assert "filevers=(1, 2, 5, 0)" in vi and "u'ProductVersion', u'1.2.5.0'" in vi
+    assert f"u'ProductVersion', u'{APP_VERSION}.0'" in vi
     en = json.loads((ROOT / "locales" / "en.json").read_text(encoding="utf-8"))
     it = json.loads((ROOT / "locales" / "it.json").read_text(encoding="utf-8"))
     assert set(en) == set(it)
@@ -622,7 +622,7 @@ def test_version_locales_readme_and_schedule():
     assert it["orbit.cam_style.extreme"] == "Azione Estrema" and it["minimap.bg_opacity"].startswith("Opacità sfondo")
     assert "340" in en["settings.minimap_offset_x_tip"] and "340" in it["settings.minimap_offset_x_tip"]
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "**Version 1.2.5**" in readme and "### New in 1.2.5" in readme
+    assert f"**Version {APP_VERSION}**" in readme and "### New in 1.2.5" in readme
     sched = (ROOT / "RELEASE_SCHEDULE.md").read_text(encoding="utf-8")
     assert "v1.2.5" in sched and "4 mar 2027" in sched and "### v1.2.5: 4 mar 2027" in sched
 

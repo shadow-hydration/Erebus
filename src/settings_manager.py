@@ -43,7 +43,11 @@ DEFAULT_SETTINGS = {
     # counts); entering a battle never starts Combat otherwise (src.combat_optin)
     "combat_auto_start": False,
     "combat_optin_migrated": False,
-    "friend_tp_hotkey_migrated": False,      # v1.2.5: untouched plain-8 Friend TP moved to Ctrl+B once
+    "friend_tp_hotkey_migrated": False,      # untouched plain-8 Friend TP moved once (1.2.5: to Ctrl+B, 1.3.0: Ctrl+8)
+    "friend_tp_hotkey_migrated_v130": False,  # v1.3.0: untouched 1.2.5 default Ctrl+B moved to Ctrl+8 once
+    # v1.3.0 Fast Launcher / Italian translation (.wad); applied live from Settings, never sent to the backend
+    "fast_launch_args": "-L login-it.eu.wizard101.com 12000 -A it",
+    "fast_launch_exe": "",                   # manual WizardGraphicalClient.exe when the game folder is not detected
     # [client]
     # Arms freeform window resizing on game clients: a draggable resize border plus
     # automatic camera-aspect correction so the 3D view fills any window size
@@ -169,7 +173,7 @@ DEFAULT_HOTKEYS = {
     "mass_tp": {"key": "F6", "modifiers": []},
     "xyz_sync": {"key": "F8", "modifiers": []},
     "x_press": {"key": "X", "modifiers": []},
-    "friend_tp": {"key": "B", "modifiers": ["CTRL"]},          # v1.2.5: was plain 8 (typed by mistake, next to 9)
+    "friend_tp": {"key": "EIGHT", "modifiers": ["CTRL"]},      # v1.3.0: Ctrl+8 (1.2.5: Ctrl+B; before: plain 8, typed by mistake)
     "kill_tool": {"key": "F9", "modifiers": []},
     "toggle_auto_pet": None,
     "toggle_auto_potion": None,
@@ -177,8 +181,11 @@ DEFAULT_HOTKEYS = {
 }
 
 # (action, old default, new default, settings flag): moved once by SettingsManager._migrate_hotkey_defaults
+FRIEND_TP_KEY = {"key": "EIGHT", "modifiers": ["CTRL"]}
 HOTKEY_MIGRATIONS = (
-    ("friend_tp", {"key": "EIGHT", "modifiers": []}, {"key": "B", "modifiers": ["CTRL"]}, "friend_tp_hotkey_migrated"),
+    # untouched plain 8 (<= 1.2.4) and untouched Ctrl+B (1.2.5 default) both go to Ctrl+8, once each
+    ("friend_tp", {"key": "EIGHT", "modifiers": []}, FRIEND_TP_KEY, "friend_tp_hotkey_migrated"),
+    ("friend_tp", {"key": "B", "modifiers": ["CTRL"]}, FRIEND_TP_KEY, "friend_tp_hotkey_migrated_v130"),
 )
 
 # Maps ini key names -> action_id

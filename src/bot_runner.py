@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import enum
+import re
 import time
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
@@ -75,6 +76,90 @@ def compile_script(text: str):
     return Compiler.from_text(text).compile()
 
 
+SHADOWLANG, LEGACY = "shadowlang", "legacy"
+# modules whose log lines belong in the Scripts console while a bot runs (v1.3.0: the per-client clickwindow / TP lines
+# and the legacy `log` command never reached it before)
+BOT_LOG_MODULES = ("src.shadowlang", "src.command_parser", "src.window_click", "src.tp_guard")
+
+
+def detect_mode(text: str) -> tuple[str, Any]:
+    """(mode, compiled program or None): the ONE decision used both by the Scripts list and by the runner.
+
+    v1.3.0 fix (`loop` "not valid"): the scanner accepted ShadowLang written without the `###shadow_expertmode` line
+    (it compiles), but the runner chose the engine only by that line, so such a script ran in the legacy line parser,
+    which read `loop {` as a client name (IndexError, 'list index out of range'). Now: marker -> ShadowLang; every
+    line a legacy command (incl. legacy `loop` / `endloop`) -> legacy; otherwise ShadowLang when it compiles; else
+    legacy (its errors are reported per line)."""
+    from src.script_scanner import legacy_ok
+    if text.lstrip().startswith(EXPERTMODE_MARKER):
+        return SHADOWLANG, None
+    if legacy_ok(text):
+        return LEGACY, None
+    try:
+        return SHADOWLANG, compile_script(text)
+    except DIAG_ERRORS:
+        return LEGACY, None
+
+
+# ---------------------------------------------------------------- legacy loop blocks (v1.3.0)
+_LOOP_RX = re.compile(r"^loop(?:\s+(\d+))?\s*:?\s*$", re.I)
+_ENDLOOP_RX = re.compile(r"^(?:endloop|end\s+loop|loopend|end_loop)\s*$", re.I)
+_BREAK_RX = re.compile(r"^(?:break|exitloop)\s*$", re.I)
+_KILL_WORDS = {"kill", "killbot", "stop", "stopbot", "end", "exit"}
+LEGACY_MIN_ITERATION_S = 0.05    # one legacy loop iteration never repeats faster than this (no busy spin / log spam)
+
+
+class LegacySyntaxError(ValueError):
+    def __init__(self, msg: str, line: int):
+        super().__init__(f"{msg} (Line: {line})")
+        self.line = line
+
+
+@dataclass
+class _Op:
+    kind: str           # cmd | loop | endloop | break | kill
+    line: int
+    raw: str = ""
+    count: int | None = None
+    jump: int = -1      # loop -> index after its endloop; endloop -> index of its loop
+
+
+def compile_legacy(lines: list[str]) -> list[_Op]:
+    """Lines -> ops with matched `loop [N]` / `endloop` blocks (case-insensitive, `loop:` accepted, `break` exits the
+    innermost loop). A `loop` without `endloop` repeats up to the end of the file."""
+    ops: list[_Op] = []
+    stack: list[int] = []
+    for i, raw in enumerate(lines, start=1):
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        if m := _LOOP_RX.match(s):
+            n = int(m.group(1)) if m.group(1) else None
+            if n is not None and n < 1:
+                raise LegacySyntaxError("loop count must be >= 1", i)
+            stack.append(len(ops))
+            ops.append(_Op("loop", i, s, n))
+        elif _ENDLOOP_RX.match(s):
+            if not stack:
+                raise LegacySyntaxError("endloop without loop", i)
+            start = stack.pop()
+            ops.append(_Op("endloop", i, s, jump=start))
+            ops[start].jump = len(ops)
+        elif _BREAK_RX.match(s):
+            if not stack:
+                raise LegacySyntaxError("break outside of a loop", i)
+            ops.append(_Op("break", i, s))
+        elif s.split()[0].lower() in _KILL_WORDS and len(s.split()) == 1:
+            ops.append(_Op("kill", i, s))
+        else:
+            ops.append(_Op("cmd", i, raw))
+    while stack:                                   # unclosed loop: up to the end of the file
+        start = stack.pop()
+        ops.append(_Op("endloop", ops[start].line, "<end of file>", jump=start))
+        ops[start].jump = len(ops)
+    return ops
+
+
 class BotRunner:
     def __init__(self, get_clients: Callable[[], list], emit: Callable[[str, Any], None]):
         self._get_clients = get_clients
@@ -114,16 +199,18 @@ class BotRunner:
             self._set(state=BotState.ERROR, name=name, line=None, error=msg)
             self._log("error", f"{name}: cannot start - {msg}")
             return False
-        expert = text.lstrip().startswith(EXPERTMODE_MARKER)
-        program = None
-        if expert:
-            try:
+        mode, program = await asyncio.to_thread(detect_mode, text)
+        expert = mode == SHADOWLANG
+        try:
+            if expert and program is None:
                 program = await asyncio.to_thread(compile_script, text)
-            except DIAG_ERRORS as e:
-                diag = format_diagnostic(name, e, text)
-                self._set(state=BotState.ERROR, name=name, error=diag)
-                self._log("error", diag)
-                return False
+            elif not expert:
+                compile_legacy(text.splitlines())          # loop / endloop pairing checked before anything runs
+        except (*DIAG_ERRORS, LegacySyntaxError) as e:
+            diag = format_diagnostic(name, e, text)
+            self._set(state=BotState.ERROR, name=name, error=diag)
+            self._log("error", diag)
+            return False
         self._gate.set()
         self._set(state=BotState.RUNNING, name=name, line=None, error=None, started_at=time.time())
         self._log("info", f"{name}: started ({'shadowlang' if expert else 'legacy'}, {len(clients)} client(s))")
@@ -203,7 +290,7 @@ class BotRunner:
                 lambda m: self._emit("log", {"level": m.record["level"].name.lower(),
                                               "msg": m.record["message"], "ts": time.time()}),
                 level="DEBUG", format="{message}",
-                filter=lambda r: r["name"].startswith("src.shadowlang") or r["extra"].get("bot"),
+                filter=lambda r: (r["name"] or "").startswith(BOT_LOG_MODULES) or r["extra"].get("bot"),
             )
             if program is not None:
                 await self._run_vm(text, name, program)
@@ -252,6 +339,7 @@ class BotRunner:
         self._set(state=BotState.STOPPED)
 
     async def _run_legacy(self, text: str, name: str):
+        """Legacy line bot: one command per line, plus `loop [N]` ... `endloop` blocks (v1.3.0)."""
         from src.command_parser import parse_command
         from src.tokenizer import tokenize
         from src.utils import read_webpage
@@ -265,20 +353,60 @@ class BotRunner:
                 lines.extend(fetched)
             else:
                 lines.append(raw)
-        for i, raw in enumerate(lines, start=1):
+        src_text = "\n".join(lines)
+        try:
+            ops = compile_legacy(lines)
+        except LegacySyntaxError as e:
+            diag = format_diagnostic(name, e, src_text, e.line)
+            self._set(state=BotState.ERROR, error=diag, line=e.line)
+            self._log("error", diag)
+            return
+        loop = asyncio.get_running_loop()
+        counters: dict[int, int] = {}          # loop op index -> iterations started
+        started: dict[int, float] = {}         # loop op index -> start time of the current iteration
+        ip = 0
+        while ip < len(ops):
             await self._gate.wait()
-            if not raw.strip() or raw.lstrip().startswith("#"):
-                continue
-            self.status.line = i
-            self._emit("state", self.status.as_dict())
-            try:
-                await parse_command(self._get_clients(), raw)
-            except asyncio.CancelledError:
-                raise
-            except Exception as e:
-                diag = format_diagnostic(name, e, text, i)
-                self._set(state=BotState.ERROR, error=diag, line=i)
-                self._log("error", diag)
+            op = ops[ip]
+            if op.line != self.status.line:
+                self.status.line = op.line
+                self._emit("state", self.status.as_dict())
+            if op.kind == "loop":
+                n = counters.get(ip, 0)
+                if op.count is not None and n >= op.count:
+                    counters.pop(ip, None)
+                    ip = op.jump
+                    continue
+                counters[ip] = n + 1
+                started[ip] = loop.time()
+                if op.count is None or op.count > 1:
+                    logger.bind(bot=True).debug(f"loop line {op.line}: iteration {n + 1}"
+                                                + (f"/{op.count}" if op.count else ""))
+                ip += 1
+            elif op.kind == "endloop":
+                spent = loop.time() - started.get(op.jump, 0.0)
+                if spent < LEGACY_MIN_ITERATION_S:     # a loop of instant lines never spins / floods the log
+                    await asyncio.sleep(LEGACY_MIN_ITERATION_S - spent)
+                await asyncio.sleep(0)
+                ip = op.jump
+            elif op.kind == "break":
+                inner = max(k for k in counters if k < ip < ops[k].jump)    # innermost enclosing loop
+                counters.pop(inner, None)
+                ip = ops[inner].jump
+            elif op.kind == "kill":
+                self._log("info", f"{name}: killed by script (line {op.line})")
+                self._set(state=BotState.STOPPED)
                 return
+            else:
+                try:
+                    await parse_command(self._get_clients(), op.raw)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    diag = format_diagnostic(name, e, src_text, op.line)
+                    self._set(state=BotState.ERROR, error=diag, line=op.line)
+                    self._log("error", diag)
+                    return
+                ip += 1
         self._log("info", f"{name}: finished")
         self._set(state=BotState.STOPPED)

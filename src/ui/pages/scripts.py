@@ -87,17 +87,22 @@ class ScriptsPage(Page):
         self.pause_btn = button(t("ui.pause"), "pause")
         self.stop_btn = button(t("ui.stop"), "stop")
         self.import_btn = button(t("ui.import"), "download")
-        self.reload_btn = button(t("ui.reload"), "retry")
+        self.reload_btn = button(t("scripts.refresh_list"), "retry")
+        self.folder_btn = button(t("scripts.open_folder"), "folder")      # v1.3.0: Documents\Script in Explorer
         self.run_btn.setToolTip(t("scripts.run_tip"))
         self.stop_btn.setToolTip(t("scripts.stop_tip"))
         self.import_btn.setToolTip(t("scripts.import_tip"))
         self.reload_btn.setToolTip(t("scripts.reload_tip"))
-        for b in (self.run_btn, self.pause_btn, self.stop_btn, self.import_btn, self.reload_btn):
+        self.folder_btn.setToolTip(t("scripts.open_folder_tip"))
+        for b in (self.run_btn, self.pause_btn, self.stop_btn, self.import_btn, self.reload_btn, self.folder_btn):
             row.addWidget(b)
         self.show_bad = QCheckBox(t("ui.show_unrecognized_invalid"))
         self.show_bad.setChecked(ctl.show_invalid())
         row.addWidget(self.show_bad)
         self.root.addWidget(self.actions_box)
+
+        self.folder_lbl = QLabel(); self.folder_lbl.setObjectName("Hint"); self.folder_lbl.setWordWrap(True)
+        self.root.addWidget(self.folder_lbl)
 
         self.status = QLabel(t("ui.bot_idle")); self.status.setObjectName("Mono")
         self.root.addWidget(self.status)
@@ -115,7 +120,9 @@ class ScriptsPage(Page):
         self.stop_btn.clicked.connect(ctl.stop_bot)
         self.import_btn.clicked.connect(self.do_import)
         self.reload_btn.clicked.connect(lambda: ctl.rescan(self.show_bad.isChecked()))
+        self.folder_btn.clicked.connect(lambda _=False: self.open_folder())
         self.show_bad.toggled.connect(lambda v: ctl.rescan(v))
+        self._setup_watcher()
         ctl.scripts_changed.connect(self.set_scripts)
         ctl.bot_event.connect(self.on_bot_event)
         ctl.selftest_done.connect(self.on_selftest)
@@ -131,6 +138,40 @@ class ScriptsPage(Page):
         self._on_clients(self.ctl.clients())
         self.set_scripts(self._rows)
         self._refresh_buttons()
+        self._show_folder()
+
+    # ---- v1.3.0 Documents\Script: live list + Explorer ----
+    def _setup_watcher(self):
+        """A file added / changed / removed in the Script folder re-scans the list (debounced 600 ms)."""
+        from PyQt6.QtCore import QFileSystemWatcher, QTimer
+        self._rescan_timer = QTimer(self); self._rescan_timer.setSingleShot(True); self._rescan_timer.setInterval(600)
+        self._rescan_timer.timeout.connect(lambda: self.ctl.rescan(self.show_bad.isChecked()))
+        self.watcher = QFileSystemWatcher(self)
+        self.watcher.directoryChanged.connect(lambda _p: self._rescan_timer.start())
+        self._watch_folder()
+        self._show_folder()
+
+    def _watch_folder(self):
+        try:
+            folder = self.ctl.scripts_folder()
+            if folder is not None and folder.is_dir() and str(folder) not in self.watcher.directories():
+                self.watcher.addPath(str(folder))
+        except Exception:
+            pass
+
+    def _show_folder(self, error: str = ""):
+        try:
+            folder = self.ctl.scripts_folder()
+        except Exception:
+            folder = None
+        self.folder_lbl.setText(error or str(t("scripts.folder", path=folder or "?")))
+        self.folder_lbl.setStyleSheet(f"color: {theme.ERR};" if error else "")
+
+    def open_folder(self) -> bool:
+        ok, err = self.ctl.open_scripts_folder()
+        self._watch_folder()                       # created on demand: watch it from now on
+        self._show_folder("" if ok else str(t("scripts.open_folder_err", detail=err)))
+        return ok
 
     # ---- helpers ----
     def selected(self) -> dict | None:
@@ -182,6 +223,8 @@ class ScriptsPage(Page):
 
     # ---- backend feeds ----
     def set_scripts(self, items: list):
+        if hasattr(self, "watcher"):
+            self._watch_folder()                   # the backend creates the folder at start-up
         if items is not self._rows:
             self._rows[:] = items
         keep = (self.selected() or {}).get("path")

@@ -12,6 +12,7 @@ from src.ui.pages._editor import EditorPage
 class BotPage(EditorPage):
     CATEGORY, TAG, WIKI = "bot", "bot_creator", "Bots"
     LIBRARY_SUB = "bot"
+    USE_SCRIPTS_DIR = True
     DEFAULT_NAME, IMPORT_KEY, EXPORT_KEY = "bot.txt", "import_bot", "export_bot"
 
     def __init__(self, ctl: Controller, widget_tags: dict | None = None):

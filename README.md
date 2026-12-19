@@ -5,7 +5,44 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.5**
+**Version 1.3.0**
+
+### New in 1.3.0
+- **Fast Launcher** (Launcher page → *Start the game*). **Fast launch** starts `Bin\WizardGraphicalClient.exe`
+  directly, without the patcher and its endless file check, with editable arguments (default, Italian server:
+  `-L login-it.eu.wizard101.com 12000 -A it`). Settings → Launcher → *Fast Launcher*: change / reset the arguments
+  (e.g. another server), saved when you leave the field; choose `WizardGraphicalClient.exe` by hand when the game folder
+  is not detected (running client → saved path → registry → standard folders → shortcuts). **Normal launch
+  (patcher)** stays available for official game updates. Missing exe, refused permissions (incl. elevation) and bad
+  arguments are shown in plain words under the buttons.
+- **Italian translation (.wad)** (Settings → *Italian translation (.wad)*): *Import .wad…* checks the file (exists, not
+  empty, KIWAD archive) and stores it; *Apply translation* backs up the game's file first
+  (`Data\GameData\Locale_it-Root.wad`, or the archive with the same name as the imported file) and installs it;
+  *Restore original* puts the vanilla file back in one click. Nothing is written while Wizard101 or its patcher is
+  running (or when that cannot be checked); writes are atomic and verified by SHA-256; after a game update the new
+  official file becomes the backup. Status: *Original* / *Italian translation active*. `.wad` files in `patches\` or
+  `translations\` next to Erebus are offered first. The normal launch puts the official file back: re-apply afterwards
+  or use Fast launch.
+- **`Documents\Script`** (`Documenti\Script`): found through the Windows known-folder API (OneDrive, user names with
+  spaces / accents, moved Documents), created at start-up and seeded with the bundled scripts and bot templates
+  **without ever overwriting your files** (an untouched copy is updated with a new Erebus, an edited or deleted one is
+  left alone). Scripts of the old `%APPDATA%\Erebus\bots` folder are copied once (never moved). The Scripts page lists
+  the folder live (it rescans when a file changes), *Import* copies there, the Bot page opens / saves there, new
+  buttons **Open Script folder** and **Refresh list**. With `EREBUS_HOME` set (portable / tests) the folder is
+  `<EREBUS_HOME>\Script`; `EREBUS_SCRIPTS_DIR` overrides it.
+- **`loop` fixed in bots.** A ShadowLang script written without the `###shadow_expertmode` line was listed as valid
+  ShadowLang but ran in the legacy line parser, which read `loop {` as a client name (*IndexError: list index out of
+  range*). The Scripts list and the runner now take the same decision. Also: `LOOP` / `loop` with the `{` on the next
+  line, `loop N { … }` (= `times N`), and in legacy bots `loop [N]` / `loop:` … `endloop` and `break`. A loop that does
+  nothing that waits can no longer spin the CPU or flood the log (≥ 20 ms per ShadowLang iteration, ≥ 50 ms legacy).
+- **Bot audit fixes:** `mass waitforbattle / waitfordialog / waitforfree / waitforwindow / waitforzonechange` in
+  ShadowLang polled only the **last** client (closures bound late), now every client; background `waitfor` tasks are
+  cancelled on Stop / kill / restart and `restart` no longer leaves extra tasks; legacy `waitfordialog completion`
+  never waited for the dialog to close; a legacy line with an unknown client or command now says so instead of
+  *IndexError* or being skipped silently; a legacy `kill` stops cleanly. The per-client `[clickwindow]` and `[tp]` log
+  lines and the legacy `log` command now reach the Scripts console.
+- **Friend TP key is now Ctrl+8** (an untouched plain 8 or the untouched 1.2.5 default Ctrl+B is moved once; a key you
+  chose is kept).
 
 ### New in 1.2.5
 - **Combat Cam, smooth at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old spectator orbit wrote the

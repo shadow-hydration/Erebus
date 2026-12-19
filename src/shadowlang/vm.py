@@ -61,6 +61,9 @@ class VMError(Exception):
     pass
 
 
+MIN_LOOP_PERIOD_S = 0.02      # v1.3.0: shortest time between two iterations of one loop (see VM._loop_pace)
+
+
 class UntilInfo:
     def __init__(self, expr: Expression, id: int, exit_point: int, stack_size: int):
         self.expr = expr
@@ -95,10 +98,18 @@ class VM:
         # This means that the stack must be rolled back to the index stored here and the rhs of this list is discarded.
         self._until_infos: list[UntilInfo] = []
 
+    def _cancel_waitfors(self):
+        """v1.3.0: background `waitfor` tasks never outlive the bot (stop / kill / restart)."""
+        for t in list(self._scheduler.tasks):
+            w, t.waitfor = t.waitfor, None
+            if w is not None and not w.done():
+                w.cancel()
+
     def reset(self):
         self.program = []
-        for _ in self._scheduler.tasks:
-            self._scheduler.tasks.pop()
+        self._cancel_waitfors()
+        self._scheduler.tasks.clear()             # was a pop() while iterating the same list: left tasks behind
+        self._scheduler.current_task_index = 0
         self._scheduler.add_task(Task())
         self.current_task = self._scheduler.get_current_task()
         self._until_infos = []
@@ -117,10 +128,24 @@ class VM:
 
     def stop(self):
         self.running = False
+        self._cancel_waitfors()
 
     def kill(self):
         self.stop()
         self.killed = True
+
+    async def _loop_pace(self, offset: int):
+        """v1.3.0: a backward jump (next iteration of loop / while / times) waits until MIN_LOOP_PERIOD_S has passed
+        since the previous one, so a loop whose body does nothing that waits (e.g. only `log`) can not spin the
+        backend at 100 % or flood the log; real bot loops take far longer than this and are not slowed down."""
+        if offset >= 0:
+            return
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        last = getattr(self, "_last_back_jump", None)
+        if last is not None and now - last < MIN_LOOP_PERIOD_S:
+            await asyncio.sleep(MIN_LOOP_PERIOD_S - (now - last))
+        self._last_back_jump = loop.time()
 
     
     async def define_constant(self, name, value):
@@ -1450,12 +1475,14 @@ class VM:
                     WaitforKind.battle: Client.in_battle,
                     WaitforKind.free: is_free,
                 }
+                # v1.3.0 fix: every proxy binds ITS client (c=client). The closures used to read the loop variable when
+                # they first ran (after the loop), so `mass waitfor...` polled only the last client N times.
                 if args[0] in method_map:
                     method = method_map[args[0]]
                     async with asyncio.TaskGroup() as tg:
                         for client in clients:
-                            async def proxy(): # type: ignore
-                                return await method(client)
+                            async def proxy(c=client): # type: ignore
+                                return await method(c)
                             tg.create_task(waitfor_impl(proxy))
                 else:
                     match args[0]:
@@ -1468,15 +1495,15 @@ class VM:
                                 async with asyncio.TaskGroup() as tg:
                                     for client in clients:
                                         starting_zone = await client.zone_name()
-                                        async def proxy():
-                                            return starting_zone != (await client.zone_name())
+                                        async def proxy(c=client, z=starting_zone):
+                                            return z != (await c.zone_name())
                                         tg.create_task(waitfor_coro(proxy, False))
                         case WaitforKind.window:
                             window_path = await eval_arg(args[1], clients[0] if clients else None)
                             async with asyncio.TaskGroup() as tg:
                                 for client in clients:
-                                    async def proxy():
-                                        return await is_visible_by_path(client, window_path)
+                                    async def proxy(c=client):
+                                        return await is_visible_by_path(c, window_path)
                                     tg.create_task(waitfor_impl(proxy))
                         case _:
                             raise VMError(f"Unimplemented waitfor kind: {instruction}")
@@ -1674,12 +1701,14 @@ class VM:
                 self.current_task.ip += 1
             case InstructionKind.jump:
                 assert type(instruction.data) == int
+                await self._loop_pace(instruction.data)
                 self.current_task.ip += instruction.data
             case InstructionKind.jump_if:
                 assert type(instruction.data) == list
                 try:
                     condition_met = await self.eval(instruction.data[0])
                     if condition_met:
+                        await self._loop_pace(instruction.data[1])
                         self.current_task.ip += instruction.data[1]
                     else:
                         self.current_task.ip += 1
