@@ -230,23 +230,25 @@ def test_director_planning_cast_animation_impact_on_enemy_and_back():
     d.observe(duel("planning"), t)
     assert d.shot == d.PLANNING
     t += 5; d.observe(duel("execution"), t)
-    assert d.shot == d.WIDE                                                           # execution, nobody acting yet
+    # v1.3.0: the round starts on whoever is expected to act first (execution order), not on a wide shot
+    assert d.shot == d.CAST and d.subject == ME and not d.confirmed
     t += 0.1; d.observe(duel("execution", pips={ME: 1}), t)                           # we spend 2 pips: our card
-    assert d.shot == d.CAST and d.subject == ME and d.target in (FOE1, FOE2)
-    d.update(t + tu["cast_time"] - 0.01)
+    assert d.shot == d.CAST and d.subject == ME and d.confirmed and d.target in (FOE1, FOE2)
+    d.update(t + tu["cast_time"] - 0.2)
     assert d.shot == d.CAST
     t += tu["cast_time"]; d.update(t)
     assert d.shot == d.ANIMATION and d.variant in d.VARIANTS
     t += 1.0; ev = d.observe(duel("execution", hp={FOE1: 2100}, pips={ME: 1}), t)     # -30 % on an enemy
     assert any(e["kind"] == "hit" for e in ev)
     assert d.shot == d.IMPACT and d.subject == FOE1 and d.kind == "hit" and d.pct == pytest.approx(0.3)
+    assert d.caster == ME and d.mode == "single"
     d.update(t + 0.5)
     assert d.shot == d.IMPACT                                                         # dramatic hang
     t += tu["hang"] + 0.7; d.update(t)
-    assert d.shot == d.WIDE
+    assert d.shot == d.CAST and d.subject == ALLY and not d.confirmed                 # next expected caster
     t += 1; d.observe(duel("planning", hp={FOE1: 2100}, pips={ME: 2}), t)
     assert d.shot == d.PLANNING
-    assert d.history[:6] == ["planning", "wide", "cast", "animation", "impact", "wide"]
+    assert d.history[:6] == ["planning", "cast", "animation", "impact", "cast", "planning"]
 
 
 def test_director_enemy_cast_targets_us_and_heavy_hit_on_us_is_a_close_up():
@@ -356,8 +358,9 @@ def test_clamp_safe_floor_radius_models_and_aim():
     x, y, z = CC.clamp_safe((9000.0, 0.0, 500.0), None, c, 100.0)
     assert math.hypot(x, y) == pytest.approx(CC.SAFE_MAX_RADIUS)
     x, y, z = CC.clamp_safe((5.0, 250.0, 150.0), None, c, 100.0, [(0.0, 250.0, 100.0)])
-    assert math.hypot(x - 0.0, y - 250.0) == pytest.approx(CC.MODEL_CLEARANCE)         # pushed out of the model
-    assert y > 250.0 or x > 0                                                         # away from it, not through it
+    assert (x, y) == (5.0, 250.0) and z == 100.0 + CC.MODEL_HEIGHT                   # v1.3.0: lifted over the model
+    x, y, z = CC.clamp_safe((0.0, 250.0 + CC.MODEL_CLEARANCE + CC.DOME_W, 200.0), None, c, 100.0, [(0.0, 250.0, 100.0)])
+    assert z == 200.0                                                                 # outside the slope: untouched
     x, y, z = CC.clamp_safe((5.0, 250.0, 500.0), None, c, 100.0, [(0.0, 250.0, 100.0)])
     assert (x, y) == (5.0, 250.0)                                                     # high above the model: fine
     x, y, z = CC.clamp_safe((0.0, 0.0, 180.0), (0.0, 0.0, 170.0), c, 100.0)
@@ -428,7 +431,7 @@ def test_motion_loop_thread_runs_near_target_rate_and_stops_cleanly():
     m.stop()
     n = len(sink.poses)
     assert not m.running
-    assert 35 <= n <= 70, n                                                           # ~60 frames in 0.5 s
+    assert m.rate == 240 and 90 <= n <= 135, n                  # v1.3.0: 120 Hz oversampled x2 -> ~120 in 0.5 s
     assert len(pubs) <= 12                                                            # <= 20 Hz
     time.sleep(0.05)
     assert len(sink.poses) == n                                                       # nothing after stop()

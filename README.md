@@ -43,6 +43,27 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   lines and the legacy `log` command now reach the Scripts console.
 - **Friend TP key is now Ctrl+8** (an untouched plain 8 or the untouched 1.2.5 default Ctrl+B is moved once; a key you
   chose is kept).
+- **Combat Cam: every spell of every duelist.** 1.2.5 only reacted to pips going down and used the first cast of a poll,
+  so 0-pip spells (blades, shields, traps, wands, NPC basic attacks) were never seen and an AoE was "one cast, then
+  nothing". The poller now also reads each duelist's hanging effects and auras (with their beneficial / harmful
+  disposition), stun, seat, the team acting first and the duel's global effect; `src/combat_cast.py` turns them into
+  casts and landings with their caster (open pip cast → drain heal / consumed blades → execution order) and targets.
+  Each spell gets a caster shot (over-the-shoulder or low three-quarter), then a target shot: whip to a single target,
+  wide lateral pan over every target of an AoE / bubble, beneficiary shot for blades / shields / heals. Casts seen
+  together are queued, never dropped; the camera goes to the duelist expected to act next, so 0-pip casters are
+  framed before their spell lands; detection re-arms every poll and every round.
+- **Combat Cam direction**: planning and waiting alternate a repertoire of shots (slow lateral dolly, low heroic shot
+  behind the team, high diagonal wide shot, shot / reverse shot, slow zoom on your wizard on a critical turn, breathing
+  orbit), never the same twice in a row, blended with smootherstep + springs on both position and aim; long moves arc
+  around the arena instead of crossing it.
+- **Combat Cam micro-stutter removed**: the pose is written at ≥ 240 Hz (the chosen Smoothness × 2–4) so it no longer
+  beats against the game's frame rate; duelists lift the camera along a smooth dome instead of a hard sideways push
+  (which kinked the speed and could flip it to the other side of two close duelists); floor / radius limits are soft
+  knees; centre / positions from the poller glide (targets only, never the camera); the wait ends with a perf_counter
+  spin, the thread runs above normal priority with a 1 ms GIL switch interval and both memory writes go back to back.
+- **On-screen texts**: the HUD bar and the Mini-Map wipe their whole canvas before each paint (no ghost of an older
+  text or dot over the game); the Boss Rules banner replaces the previous one, fades out over its last 0.4 s and a
+  duel banner is closed at once when its duel ends (pinned too).
 
 ### New in 1.2.5
 - **Combat Cam, smooth at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old spectator orbit wrote the

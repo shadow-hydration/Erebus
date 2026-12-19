@@ -9,6 +9,8 @@ Three states:
   3. controls  - 📌 Pin: no auto-hide, stays above the game and can be dragged anywhere during the duel;
                  🌐 Wiki: the boss page on Wizard101 Central (complete text + credit);
                  ✕ Close / I read it: gone for this duel / zone / quest (BossWatch anti-spam).
+v1.3.0: one banner at a time (a new one replaces the old, fully opaque again), the countdown's last 0.4 s fade it
+out, and a duel banner is cleared at once when its duel ends or another duel starts (pinned too).
 Placement (src.overlay_prefs.boss_popup_position): centred, below the HUD bar, never on a visible Mini-Map.
 Classic and Liquid Glass 3D plates (same look as the Post-Duel Report card); window opacity follows the HUD opacity.
 
@@ -30,6 +32,7 @@ from src.ui import theme
 TAG_COLORS = {"forbidden": "#F25F5C", "interrupt": "#F59E0B", "round": "#60A5FA", "phase": "#B07CF2",
               "tip": "#3DD68C"}
 TICK_MS = 100
+FADE_MS = 400                     # v1.3.0: the countdown's last FADE_MS fade the popup out instead of a hard cut
 POPUP_W = 420
 RULES_MAX_H = 300
 DRAG_SLOP = 4
@@ -143,10 +146,25 @@ class BossRulesPopup(QWidget):
             f"#BossBar {{ background: rgba(255,255,255,26); border: none; border-radius: 1px; }}"
             f"#BossBar::chunk {{ background: {acc}; border-radius: 1px; }}"
             f"QLabel#BossRuleText {{ color: {text}; }}")
+        self._apply_opacity()
+
+    def base_opacity(self) -> float:
         try:
-            self.setWindowOpacity(float(self.opacity_fn()))
+            return float(self.opacity_fn())
         except Exception:
-            self.setWindowOpacity(1.0)
+            return 1.0
+
+    def fade(self) -> float:
+        """v1.3.0: 1 while the popup is fully shown, down to 0 over the countdown's last FADE_MS (never while pinned,
+        paused or hidden)."""
+        if self.state == "hidden":
+            return 0.0
+        if self.pinned or self.paused:
+            return 1.0
+        return max(0.0, min(1.0, self.remaining_ms() / FADE_MS))
+
+    def _apply_opacity(self):
+        self.setWindowOpacity(max(0.0, min(1.0, self.base_opacity() * (self.fade() if self.state != "hidden" else 1.0))))
 
     def paintEvent(self, _e):
         p = QPainter(self)
@@ -221,6 +239,7 @@ class BossRulesPopup(QWidget):
         self.paused = False
         self._restart()
         self._sync_bar()
+        self._apply_opacity()                               # replaces the previous banner, fully opaque again
         self.place()
         self.show()
         self.raise_()
@@ -308,6 +327,7 @@ class BossRulesPopup(QWidget):
             self._timer.stop()
             return
         self._sync_bar()
+        self._apply_opacity()                               # fade-out over the last FADE_MS
         if not self.pinned and not self.paused and self.remaining_ms() <= 0:
             rid = self.record.id if self.record else ""
             self._hide()
@@ -318,6 +338,13 @@ class BossRulesPopup(QWidget):
         self.state = "hidden"
         self.paused = False
         self.hide()
+        self._apply_opacity()                               # the next banner starts fully opaque
+
+    def clear(self):
+        """v1.3.0: gone at once, pinned or not (duel over, another duel): no banner outlives its duel."""
+        if self.pinned:
+            self.set_pinned(False)
+        self._hide()
 
     def dismiss(self):
         rid = self.record.id if self.record else ""
@@ -436,9 +463,24 @@ class BossRulesService(QObject):
             self.show_hit(hit)
 
     def on_duel(self, payload: dict):
-        hit = self.watch.on_duel(dict(payload or {}))         # always fed: duel contexts stay right while off
+        payload = dict(payload or {})
+        hit = self.watch.on_duel(payload)                   # always fed: duel contexts stay right while off
+        self._clear_stale_duel_banner(payload)
         if hit is not None and self.enabled():
             self.show_hit(hit)
+
+    def _clear_stale_duel_banner(self, payload: dict):
+        """v1.3.0: a duel banner never outlives its duel: cleared when the duel ends (`in_battle` False) or when a
+        different duel starts, also if pinned. Quest / manual / preview banners are left alone."""
+        p = self._popup
+        if p is None or p.state == "hidden" or p.source != "duel":
+            return
+        if payload.get("in_battle") is False:
+            p.clear()
+            return
+        ctx = p.context
+        if payload.get("in_battle") is True and isinstance(ctx, tuple) and len(ctx) >= 4                 and ctx[3] != getattr(self.watch, "_duel_n", ctx[3]):
+            p.clear()
 
     def show_hit(self, hit: BR.Hit):
         self.popup.show_record(hit.record, hit.source, hit.context, self.timeout_s())

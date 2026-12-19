@@ -152,6 +152,9 @@ class HudLabel(QLabel):
 
     def paintEvent(self, _e):
         p = QPainter(self)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)     # v1.3.0: never paint over the
+        p.fillRect(self.rect(), Qt.GlobalColor.transparent)                      # previous text (no ghost labels)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         if self.bg_opacity > 0:

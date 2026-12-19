@@ -225,6 +225,9 @@ class RadarCanvas(QWidget):
         w, h = self.width(), self.height()
         if self.compact:
             from src import overlay_prefs as OP
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)   # v1.3.0: over the game the whole
+            p.fillRect(self.rect(), Qt.GlobalColor.transparent)                    # canvas is wiped first: no dot / N /
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)  # name of a past frame stays
             a = OP.minimap_bg_alphas(self.bg_opacity)       # v1.2.5: 0 % = no square, no border (dots only)
             if a["fill"] or a["border"]:
                 p.setPen(QPen(QColor(255, 255, 255, a["border"]), 1) if a["border"] else Qt.PenStyle.NoPen)

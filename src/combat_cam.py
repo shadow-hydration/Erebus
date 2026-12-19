@@ -1,4 +1,4 @@
-"""Combat Cam (v1.2.5): smooth 60-120 Hz spectator camera + dynamic cinematic direction for duels.
+"""Combat Cam (v1.2.5, v1.3.0): smooth 60-120 Hz spectator camera + dynamic cinematic direction for duels.
 
 Why the v1.1.3-1.2.4 orbit stuttered: its single asyncio loop slept `asyncio.sleep(0.02)` on the backend event loop
 (Windows timer granularity ~15.6 ms -> ~32 Hz with uneven steps, shared with every bot task), and every 1.5 s, inside
@@ -23,7 +23,23 @@ itself (only the user's own freecam keys / mouse would), so our writes are not f
 The radar circle is published from the motion loop at most RADAR_HZ times per second (`RateLimiter`), so the PyQt6
 main thread never sees the 60-120 Hz rate.
 
-Everything above the sinks is pure and unit-tested (tests/test_v125_features.py)."""
+v1.3.0, the micro-stutter still seen at 90-120 Hz had four causes, all fixed here:
+1. beat between two clocks: the pose was written at the Smoothness rate (60-120 Hz) while the game draws at its own
+   frame rate, so successive game frames saw 1, 2, 1, 2... updates. The loop now writes at `loop_rate` (an integer
+   multiple of the setting, >= 240 Hz): every drawn frame gets a pose at most ~4 ms old.
+2. hard safety projections: a duelist's model or the floor was enforced by moving the spring state in one frame (a
+   speed kink at every contact; two duelists side by side even flipped it to the other side, ~200 units). Duelists
+   now only lift the camera along a C1 dome (`model_floor`), limits are C1 soft knees (`soft_min`) on the written
+   pose, the spring state is only held at the inner edge of the knee.
+3. geometry steps: every 3-s position scan and every flip of the duel centre between the circle and the duelists'
+   mean moved the springs' targets in one frame. `GeometryFilter` glides them; shot changes blend their targets with a
+   smootherstep from where the old ones were (`arc_blend` around the arena for long moves, never over the aim point).
+4. timing / tearing: the wait ends with a pure perf_counter spin (`precise_wait`, no sleep(0)), the thread runs above
+   normal priority with a 1 ms GIL switch interval, and the two WriteProcessMemory calls are issued back to back
+   (both payloads built first). dt is the real elapsed time, clamped.
+Cast detection for every duelist (0-pip spells included) is in src.combat_cast.
+
+Everything above the sinks is pure and unit-tested (tests/test_v125_features.py, tests/test_v130_combat_cam.py)."""
 from __future__ import annotations
 
 import asyncio
@@ -256,32 +272,64 @@ class CameraShake:
 
 
 # ---------------------------------------------------------------------------------------------------- safety
-def clamp_safe(pos, aim, center, floor_z: float, obstacles=()) -> tuple[float, float, float]:
-    """Keep the camera above the arena floor, inside SAFE_MAX_RADIUS of the duel centre, out of the duelists' models and
-    never right on top of its aim point."""
-    x, y, z = (float(v) for v in pos)
-    z = max(z, floor_z + MIN_CLEARANCE)
-    if center is not None:
-        dx, dy = x - center[0], y - center[1]
-        d = math.hypot(dx, dy)
-        if d > SAFE_MAX_RADIUS:
-            x, y = center[0] + dx / d * SAFE_MAX_RADIUS, center[1] + dy / d * SAFE_MAX_RADIUS
+SOFT_CLEARANCE = 45.0                            # width of the C1 soft margin of the clamps used on the written pose
+
+
+def soft_min(v: float, lo: float, k: float = 0.0) -> float:
+    """max(v, lo) with a C1-continuous knee of half-width k: identical to v above lo + k, exactly lo below lo - k, a
+    quadratic in between (value AND slope continuous). Never below lo, so a soft clamp is as safe as the hard one, but a
+    camera sliding into the limit decelerates instead of being stopped in one frame (v1.3.0 micro-stutter)."""
+    if k <= 0:
+        return max(v, lo)
+    if v >= lo + k:
+        return v
+    if v <= lo - k:
+        return lo
+    return lo + (v - (lo - k)) ** 2 / (4.0 * k)
+
+
+def soft_max(v: float, hi: float, k: float = 0.0) -> float:
+    return -soft_min(-v, -hi, k)
+
+
+DOME_W = 220.0                                   # width of the slope around a duelist's no-fly cylinder
+
+
+def model_floor(x: float, y: float, obstacles=()) -> float:
+    """Lowest camera height allowed at (x, y) by the duelists (v1.3.0): their model top (oz + MODEL_HEIGHT) within
+    MODEL_CLEARANCE, then a C1 slope (smoothstep) down to nothing over DOME_W. The camera passes OVER a duelist it
+    would cross; v1.2.5 pushed it sideways, which jumps to the other side when two duelists' discs overlap."""
+    zmin = -math.inf
     for o in obstacles or ():
         if o is None:
             continue
-        ox, oy, oz = o
-        if z >= oz + MODEL_HEIGHT:
+        d = math.hypot(x - o[0], y - o[1])
+        if d >= MODEL_CLEARANCE + DOME_W:
             continue
-        dx, dy = x - ox, y - oy
+        f = 1.0 if d <= MODEL_CLEARANCE else 1.0 - ease((d - MODEL_CLEARANCE) / DOME_W)
+        zmin = max(zmin, o[2] + MODEL_HEIGHT * f)
+    return zmin
+
+
+def clamp_safe(pos, aim, center, floor_z: float, obstacles=(), soft: float = 0.0,
+               margin: float = 0.0) -> tuple[float, float, float]:
+    """Keep the camera inside SAFE_MAX_RADIUS of the duel centre, above the arena floor, above any duelist it is within
+    MODEL_CLEARANCE of (and on a smooth slope around it), never right on top of its aim point. Only z is changed for
+    the floor / duelists, x / y only for the radius, so the result is continuous in `pos`. `soft` > 0: the limits are
+    soft_min knees (C1); `margin` > 0 loosens floor / radius by that much (the rig's inner bound on the spring)."""
+    x, y, z = (float(v) for v in pos)
+    if center is not None:
+        dx, dy = x - center[0], y - center[1]
         d = math.hypot(dx, dy)
-        if d < MODEL_CLEARANCE:
-            if center is not None:
-                ux, uy = _norm2(dx, dy, _norm2(ox - center[0], oy - center[1]))
-            else:
-                ux, uy = _norm2(dx, dy)
-            x, y = ox + ux * MODEL_CLEARANCE, oy + uy * MODEL_CLEARANCE
-    if aim is not None and math.hypot(x - aim[0], y - aim[1]) < MIN_AIM_DIST and abs(z - aim[2]) < MIN_AIM_DIST:
-        z = aim[2] + MIN_AIM_DIST
+        nd = soft_max(d, SAFE_MAX_RADIUS + margin, soft)
+        if nd != d and d > 1e-9:
+            x, y = center[0] + dx / d * nd, center[1] + dy / d * nd
+    lo = max(floor_z + MIN_CLEARANCE - margin, model_floor(x, y, obstacles))
+    if aim is not None:                                 # never on top of the aim point: a small dome above it
+        d = math.hypot(x - aim[0], y - aim[1])
+        if d < 2.0 * MIN_AIM_DIST:
+            lo = max(lo, aim[2] + MIN_AIM_DIST * (1.0 - ease((d - MIN_AIM_DIST) / MIN_AIM_DIST)))
+    z = soft_min(z, lo, soft)
     return x, y, z
 
 
@@ -309,6 +357,9 @@ class Fighter:
     pips: Optional[int] = None                  # normal + power + shadow (a drop = a card being cast)
     me: bool = False                            # the freecam client's own wizard
     pos: Optional[tuple] = None                 # (x, y, z) when known
+    effects: Optional[dict] = None              # v1.3.0: hanging effects + auras {address: good | bad | both}
+    stunned: bool = False                       # v1.3.0: cannot act this round
+    seat: Optional[int] = None                  # v1.3.0: subcircle (execution order inside the team)
 
 
 @dataclass
@@ -318,6 +369,8 @@ class DuelState:
     center: Optional[tuple] = None              # duel circle position (Duel +148), None when not believable
     fighters: list = field(default_factory=list)
     ts: float = 0.0
+    first_team: Optional[int] = None            # v1.3.0: Duel +184 (team that acts first this round)
+    global_sig: Optional[int] = None            # v1.3.0: combat resolver's global effect (bubble) address
 
 
 def _sane(v) -> bool:
@@ -402,41 +455,97 @@ class Geometry:
     lift: float
 
 
+def smootherstep(u: float) -> float:
+    """C2-continuous easing (zero velocity AND acceleration at both ends): shot-to-shot blends start and stop softly."""
+    u = min(1.0, max(0.0, u))
+    return u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+
+
+def _lerp3(a, b, s: float) -> tuple:
+    return (a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s)
+
+
+def _centroid(pts) -> tuple:
+    n = max(1, len(pts))
+    return (sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n, sum(p[2] for p in pts) / n)
+
+
+def arc_blend(a, b, center, radius: float, s: float, span: float) -> tuple:
+    """Camera point of a LONG shot-to-shot move (shot -> reverse shot, coverage -> far cast) at blend fraction s: it
+    swings around the arena centre (polar interpolation along the shorter arc, pushed outwards and up in the middle)
+    instead of a straight line through the duelists and over its own aim point (where the view direction spins)."""
+    cx, cy = center[0], center[1]
+    a0, a1 = math.atan2(a[0] - cx, a[1] - cy), math.atan2(b[0] - cx, b[1] - cy)
+    ang = a0 + angle_diff(a0, a1) * s
+    r0, r1 = math.hypot(a[0] - cx, a[1] - cy), math.hypot(b[0] - cx, b[1] - cy)
+    bump = math.sin(math.pi * s)
+    r = r0 + (r1 - r0) * s + 0.3 * radius * bump
+    z = a[2] + (b[2] - a[2]) * s + 0.12 * span * bump
+    return (cx + r * math.sin(ang), cy + r * math.cos(ang), z)
+
+
 class CinematicCombatDirector:
-    """State machine of the shots. Fed `observe(DuelState)` by the poller (via the rig) and ticked every frame:
+    """State machine of the shots (v1.3.0). Fed `observe(DuelState)` by the poller (via the rig), ticked every frame.
 
-        planning (slow crane-breathing orbit) --pips spent--> cast (low heroic dolly-in on the caster)
-        cast --cast_time--> animation (crane rise | S / figure-8 | grazing fly-by, never the same twice in a row)
-        any --HP drop--> impact (soft whip to the target, shake, short hang) --hang--> wide / planning
-        victory / ended --> finale (ascending spiral) --FINALE_TIME--> done
-
-    Preset "orbit" never leaves the breathing orbit (no events, no shake)."""
+    Every spell of every duelist (player, allies, NPCs, 0-pip spells included) is a beat of two shots, from the events of
+    `src.combat_cast.CastTracker`:
+        CAST       on the caster: over-the-shoulder towards the target, or a dynamic low three-quarter (alternating);
+        ANIMATION  caster -> target move while the spell plays (crane | S / figure-8 | fly-by, never twice in a row);
+        IMPACT     on the result: single target = soft whip (+ shake on damage, close-up on our wizard for a heavy hit);
+                   AoE / global = wide lateral pan across every target; buff / heal / shield = beneficiary shot.
+    A pip cast is known when it starts; a 0-pip spell only when it lands, so in the execution phase the camera goes to
+    the duelist expected to act next (`CastTracker.predict_next`, execution order) and is corrected by what lands.
+    Casts arriving while a shot plays are queued (never dropped, stale ones expire), a 2+ backlog plays faster.
+    Planning / waiting: a repertoire of coverage shots that alternate (slow lateral dolly, low heroic shot behind the
+    team, high diagonal wide shot, shot / reverse shot on the two teams, slow zoom on our wizard on a critical turn,
+    breathing orbit), never the same twice in a row. Victory / end -> FINALE (ascending spiral) -> done.
+    Every shot or coverage change bumps `revision`: the rig blends from the old targets with a smootherstep curve and
+    the springs, so no change is ever a cut. Preset "orbit" never leaves the breathing orbit (no events, no shake)."""
 
     IDLE, PLANNING, WIDE, CAST, ANIMATION, IMPACT, FINALE = (
         "idle", "planning", "wide", "cast", "animation", "impact", "finale")
     VARIANTS = ("crane", "figure8", "flyby")
+    COVERAGE = ("orbit", "dolly", "hero_low", "wide_diag", "reverse")
+    CAST_STYLES = ("shoulder", "three_quarter")
+    QUEUE_MAX = 6
+    QUEUE_STALE = 12.0                                 # s: a queued caster older than this is skipped
+    CRIT_HP = 0.35                                     # our wizard at or under this share of max HP = critical turn
 
     def __init__(self, preset: str = DEFAULT_PRESET, seed: Optional[int] = None):
+        from src.combat_cast import CastTracker
         self.preset = preset if preset in PRESETS else DEFAULT_PRESET
         self.shot = self.IDLE
         self.since = 0.0
-        self.subject: Optional[str] = None             # caster (cast / animation) or hit participant (impact)
-        self.target: Optional[str] = None              # guessed target of the animation
-        self.kind = ""                                 # impact kind: hit | heal
+        self.subject: Optional[str] = None             # caster (cast / animation) or main target (impact)
+        self.target: Optional[str] = None              # guessed target of the cast / animation
+        self.kind = ""                                 # impact kind: hit | heal | buff | debuff | global
         self.pct = 0.0
         self.variant = ""
         self.side = 1.0
         self.turns = 0
         self.phase = ""
+        self.round = 0
         self.fighters: dict[str, Fighter] = {}
-        self._prev: dict = {}
-        self._queued_cast: Optional[str] = None
+        self.tracker = CastTracker()
+        self.queue: list[tuple[str, float]] = []       # confirmed casters waiting for their beat (key, time)
+        self.confirmed = False                         # current CAST seen (pips / land) vs expected (execution order)
+        self.caster: Optional[str] = None              # caster of the current IMPACT
+        self.targets: list[str] = []                   # every target of the current IMPACT
+        self.mode = ""                                 # IMPACT framing: single | aoe | ally | self
+        self.cast_style = self.CAST_STYLES[1]
+        self.coverage = ""
+        self.cover_since = 0.0
+        self.cover_time = 6.0
+        self._cover_next: Optional[str] = None
+        self.crit_round = None
+        self.revision = 0
         self.done = False
         self.history: list[str] = []                   # shot names entered (tests / logs)
+        self.beats: list[tuple[str, str]] = []         # (caster, how) of every cast beat started (tests / logs)
         self._rng = random.Random(seed)
-        self._enter_cam = None                         # camera position when the current shot started
+        self._enter_cam = None
         self.finale_angle = 0.0
-        self._now = 0.0                                # last clock value seen (same clock as the caller's `now`)
+        self._now = 0.0
 
     @property
     def tuning(self) -> dict:
@@ -447,6 +556,9 @@ class CinematicCombatDirector:
             self.preset = name
             if not self.tuning["events"] and self.shot in (self.CAST, self.ANIMATION, self.IMPACT, self.WIDE):
                 self._enter(self.PLANNING, self._now)
+            elif self.shot in (self.PLANNING, self.WIDE):
+                self._pick_coverage(self._now)
+                self.revision += 1
 
     def _enter(self, shot: str, now: float, cam=None):
         self._now = now
@@ -456,9 +568,15 @@ class CinematicCombatDirector:
                 del self.history[:32]
         self.shot, self.since = shot, now
         self._enter_cam = cam
+        self.revision += 1
+        if shot in (self.PLANNING, self.WIDE):
+            self._pick_coverage(now)
 
     def _orbit_shot(self) -> str:
         return self.WIDE if self.phase in EXEC_PHASES and self.tuning["events"] else self.PLANNING
+
+    def _me(self) -> Optional[Fighter]:
+        return next((f for f in self.fighters.values() if f.me), None)
 
     def _guess_target(self, caster: str) -> Optional[str]:
         c = self.fighters.get(caster)
@@ -474,30 +592,157 @@ class CinematicCombatDirector:
         options = [v for v in self.VARIANTS if v != self.variant]
         return self._rng.choice(options)
 
-    def _start_cast(self, key: str, now: float, cam=None):
+    def _pace(self) -> float:
+        """Backlog: beats play faster while casters wait, so the camera never lags far behind the duel."""
+        n = len(self.queue)
+        return 1.0 if n == 0 else (0.7 if n < 3 else 0.5)
+
+    # ---- coverage repertoire ----
+    def _pick_coverage(self, now: float):
+        if not self.tuning["events"]:
+            self.coverage = "orbit"
+        elif self._cover_next:
+            self.coverage, self._cover_next = self._cover_next, None
+        else:
+            me = self._me()
+            crit = (me is not None and isinstance(me.hp, int) and isinstance(me.max_hp, int) and me.max_hp > 0
+                    and 0 < me.hp <= self.CRIT_HP * me.max_hp)
+            if crit and self.crit_round != self.round and self.shot == self.PLANNING:
+                self.crit_round = self.round
+                self.coverage = "crit_zoom"
+            else:
+                base = "reverse" if self.coverage.startswith("reverse") else self.coverage
+                c = self._rng.choice([x for x in self.COVERAGE if x != base])
+                if c == "reverse":
+                    c, self._cover_next = "reverse_a", "reverse_b"
+                self.coverage = c
+        self.cover_since = now
+        tt = 6.5 if self.shot == self.PLANNING else 5.0
+        if self.preset == "extreme":
+            tt *= 0.75
+        if self.coverage.startswith("reverse"):
+            tt *= 0.6
+        elif self.coverage == "orbit":
+            tt *= 1.4
+        self.cover_time = tt
+
+    # ---- beats ----
+    def _start_cast(self, key: str, now: float, cam=None, confirmed: bool = True):
+        if self.shot in (self.CAST, self.ANIMATION) and self.subject == key:
+            self._confirm(key, confirmed)
+            return
         self.turns += 1
         self.side = -self.side
         self.subject, self.target = key, self._guess_target(key)
-        self._queued_cast = None
+        self.confirmed = confirmed
+        self.cast_style = self.CAST_STYLES[self.turns % 2]
+        self.queue = [q for q in self.queue if q[0] != key]
+        self.beats.append((key, "confirmed" if confirmed else "expected"))
+        if len(self.beats) > 128:
+            del self.beats[:64]
         self._enter(self.CAST, now, cam)
+
+    def _confirm(self, key: str, confirmed: bool):
+        """The expected caster really casts (pips): the running beat becomes a confirmed one."""
+        if confirmed:
+            self.confirmed = True
+            if self.beats and self.beats[-1][0] == key:
+                self.beats[-1] = (key, "confirmed")
+
+    def _queue(self, key: str, now: float):
+        if self.shot in (self.CAST, self.ANIMATION) and key == self.subject:
+            return
+        if any(k == key for k, _t in self.queue):
+            return
+        self.queue.append((key, now))
+        del self.queue[:-self.QUEUE_MAX]
+
+    def _on_cast(self, key: str, now: float, cam=None):
+        if key not in self.fighters:
+            return
+        if self.shot in (self.CAST, self.ANIMATION) and self.subject == key:
+            self._confirm(key, True)
+            return
+        if self.shot == self.IMPACT and now - self.since < self.tuning["hang"] * 0.5:
+            self._queue(key, now)                                   # let the hit breathe first
+            return
+        if self.shot in (self.CAST, self.ANIMATION) and self.confirmed and now - self.since < 0.6:
+            self._queue(key, now)                                   # never cut away from a caster at once
+            return
+        self._start_cast(key, now, cam, confirmed=True)
+
+    def _on_land(self, e: dict, now: float, cam=None):
+        effect = e.get("effect", "hit")
+        targets = [k for k in (e.get("targets") or []) if k in self.fighters]
+        if effect == "global" and not targets:
+            targets = list(self.fighters)
+        if not targets:
+            return
+        pcts = e.get("pcts") or {}
+        harmful = effect in ("hit", "debuff")
+        caster = e.get("caster")
+        if e.get("merge") and self.shot == self.IMPACT and self.caster == caster:
+            for k in targets:                                       # AoE still landing: widen, no whip back and forth
+                if k not in self.targets:
+                    self.targets.append(k)
+            if len(self.targets) >= 2:
+                self.mode = "aoe"
+            self.pct = max(self.pct, float(e.get("pct") or 0.0))
+            return
+        self.caster = caster
+        self.queue = [q for q in self.queue if q[0] != caster]
+        self.targets = list(targets)
+        if effect == "global" or len(targets) >= 2:
+            self.mode = "aoe"
+        elif harmful:
+            self.mode = "single"
+        else:
+            self.mode = "self" if targets[0] == caster else "ally"
+        self.subject = max(targets, key=lambda k: pcts.get(k, 0.0)) if harmful else targets[0]
+        self.kind = effect
+        self.pct = float(e.get("pct") or 0.0)
+        self._enter(self.IMPACT, now, cam)
+
+    def _next_beat(self, now: float, cam=None):
+        self.queue = [q for q in self.queue if now - q[1] <= self.QUEUE_STALE and q[0] in self.fighters]
+        if self.queue and self.phase in EXEC_PHASES:
+            key, _t = self.queue.pop(0)
+            self._start_cast(key, now, cam, confirmed=True)
+            return
+        if self.phase in EXEC_PHASES:
+            nxt = self.tracker.predict_next()
+            if nxt is not None:
+                self._start_cast(nxt, now, cam, confirmed=False)
+                return
+        self._enter(self._orbit_shot(), now, cam)
+
+    def _hang_time(self) -> float:
+        h = self.tuning.get("hang", 0.9)
+        if self.mode == "aoe":
+            return h + 1.1
+        return h + (0.6 if self.kind == "hit" else 0.3)
 
     def observe(self, state: Optional[DuelState], now: float, cam=None) -> list[dict]:
         """New poll. Returns the events found (the rig sizes the shake from the 'hit' ones)."""
         if state is None:
             return []
         self._now = now
-        fighters = list(state.fighters or [])
-        events = detect_events(self._prev, fighters, state.phase) if self._prev else []
-        self._prev = {f.key: (f.hp, f.max_hp, f.pips) for f in fighters}
-        self.fighters = {f.key: f for f in fighters}
+        events = self.tracker.observe(state, now)
+        self.fighters = {f.key: f for f in (state.fighters or [])}
+        was = self.phase
         self.phase = state.phase or ""
+        self.round = state.round
         if self.phase in END_PHASES:
             if self.shot != self.FINALE:
+                self.queue.clear()
                 self._enter(self.FINALE, now, cam)
             return events
         if self.shot == self.FINALE:                   # a new duel right after the last one
+            from src.combat_cast import CastTracker
             self.done = False
-            self._prev = {f.key: (f.hp, f.max_hp, f.pips) for f in fighters}
+            self.tracker = CastTracker()
+            self.tracker.observe(state, now)
+            self.queue.clear()
             self._enter(self.PLANNING, now, cam)
             return []
         if self.shot == self.IDLE:
@@ -506,51 +751,59 @@ class CinematicCombatDirector:
             if self.shot != self.PLANNING:
                 self._enter(self.PLANNING, now, cam)
             return events
-        hits = [e for e in events if e["kind"] == "hit"]
-        heals = [e for e in events if e["kind"] == "heal"]
+        execute = self.phase in EXEC_PHASES
         casts = [e for e in events if e["kind"] == "cast"]
-        if hits:
-            big = max(hits, key=lambda e: e["pct"])
-            if self.shot == self.IMPACT and self.kind == "hit" and now - self.since < 0.35:
-                self.pct = max(self.pct, big["pct"])             # multi-hit / AoE: no whip back and forth
-            else:
-                self.subject, self.kind, self.pct = big["key"], "hit", big["pct"]
-                self._enter(self.IMPACT, now, cam)
-            if casts:
-                self._queued_cast = casts[0]["key"]
-        elif casts:
-            key = casts[0]["key"]
-            if self.shot == self.IMPACT and now - self.since < self.tuning["hang"] * 0.5:
-                self._queued_cast = key                             # let the hit breathe first
-            else:
-                self._start_cast(key, now, cam)
-        elif heals and self.shot in (self.WIDE, self.ANIMATION):
-            big = max(heals, key=lambda e: e["pct"])
-            self.subject, self.kind, self.pct = big["key"], "heal", big["pct"]
-            self._enter(self.IMPACT, now, cam)
-        elif self.shot in (self.PLANNING, self.WIDE) and self.shot != self._orbit_shot():
-            self._enter(self._orbit_shot(), now, cam)
+        lands = [e for e in events if e["kind"] == "land"]
+        if execute and was not in EXEC_PHASES:
+            self.queue.clear()
+            if not casts and not lands:                # the round starts: on whoever acts first
+                nxt = self.tracker.predict_next()
+                if nxt is not None:
+                    self._start_cast(nxt, now, cam, confirmed=False)
+        for e in casts:
+            self._on_cast(e["key"], now, cam)
+        for e in lands:
+            self._on_land(e, now, cam)
+        if not execute:
+            self.queue.clear()
+            if self.shot in (self.CAST, self.ANIMATION, self.WIDE):
+                self._enter(self.PLANNING, now, cam)
+        elif self.shot == self.PLANNING:
+            self._enter(self.WIDE, now, cam)
         return events
 
     def update(self, now: float, cam=None):
-        """Timers: cast -> animation -> wide, impact hang -> wide / queued cast, finale -> done."""
+        """Timers: cast -> animation -> next beat, impact hang -> next beat, coverage rotation, finale -> done."""
         self._now = now
         t = now - self.since
         tu = self.tuning
-        if self.shot == self.CAST and t >= tu.get("cast_time", 1.4):
+        pace = self._pace()
+        if self.shot == self.CAST and t >= tu.get("cast_time", 1.4) * pace:
             self.variant = self._next_variant()
             self._enter(self.ANIMATION, now, cam)
-        elif self.shot == self.ANIMATION and t >= tu.get("anim_time", 3.0):
-            self._enter(self._orbit_shot(), now, cam)
-        elif self.shot == self.IMPACT and t >= tu.get("hang", 0.9) + (0.6 if self.kind == "hit" else 0.3):
-            if self._queued_cast and self._queued_cast in self.fighters:
-                self._start_cast(self._queued_cast, now, cam)
-            else:
-                self._enter(self._orbit_shot(), now, cam)
+        elif self.shot == self.ANIMATION and t >= tu.get("anim_time", 3.0) * pace * (1.0 if self.confirmed else 0.6):
+            if not self.confirmed:
+                self.tracker.mark_acted(self.subject)               # nothing landed: a pass / a card we cannot see
+            self._next_beat(now, cam)
+        elif self.shot == self.IMPACT and t >= self._hang_time() * pace:
+            self._next_beat(now, cam)
         elif self.shot == self.FINALE and t >= FINALE_TIME:
             self.done = True
+        elif self.shot in (self.PLANNING, self.WIDE) and now - self.cover_since >= self.cover_time:
+            self._pick_coverage(now)
+            self.revision += 1
 
     # ---- framing ----
+    def blend_time(self) -> float:
+        """Seconds of the smootherstep blend from the previous shot's targets to this one's."""
+        if self.shot == self.IMPACT:
+            return 0.3 if self.mode == "single" and self.kind == "hit" else 0.6
+        if self.shot in (self.CAST, self.ANIMATION):
+            return 0.55
+        if self.shot == self.FINALE:
+            return 0.8
+        return 1.2
+
     def omegas(self) -> tuple[float, float]:
         tu = self.tuning
         m = tu.get("omega_mult", 1.0)
@@ -559,6 +812,8 @@ class CinematicCombatDirector:
         if self.shot == self.ANIMATION:
             return 3.0 * m, 3.6 * m
         if self.shot == self.IMPACT:
+            if self.mode == "aoe":
+                return 2.6 * m, 3.4 * m
             whip = tu.get("whip", 1.0)
             return (4.5 * whip, 9.0 * whip) if self.kind == "hit" else (3.0, 4.5)
         if self.shot == self.FINALE:
@@ -576,6 +831,119 @@ class CinematicCombatDirector:
         p = geo.positions.get(key) if key else None
         return p if p is not None else geo.center
 
+    def _sides(self, geo: Geometry):
+        """(our team centroid, enemy centroid, unit axis us -> them, its normal) or None."""
+        me = self._me()
+        if me is None:
+            return None
+        a = [geo.positions[k] for k, f in self.fighters.items() if f.team == me.team and k in geo.positions]
+        b = [geo.positions[k] for k, f in self.fighters.items() if f.team != me.team and k in geo.positions]
+        if not a or not b:
+            return None
+        A, B = _centroid(a), _centroid(b)
+        ax = _norm2(B[0] - A[0], B[1] - A[1])
+        return A, B, ax, (-ax[1], ax[0])
+
+    def _orbit_framing(self, now: float, geo: Geometry, angle: float) -> tuple[tuple, tuple]:
+        tu = self.tuning
+        C, R, H, lift = geo.center, geo.radius, geo.height, geo.lift
+        br, bh = tu["breathe_r"], tu["breathe_h"]
+        r = R * (1.0 + br * math.sin(math.tau * now / 9.0))
+        h = H * (1.0 + bh * math.sin(math.tau * now / 7.0 + 1.3))
+        if self.shot == self.WIDE:
+            r, h = r * 1.1, h * 1.05
+        return ((C[0] + r * math.sin(angle), C[1] + r * math.cos(angle), C[2] + h), (C[0], C[1], C[2] + lift))
+
+    def _coverage_framing(self, now: float, geo: Geometry, angle: float) -> tuple[tuple, tuple]:
+        cov = self.coverage if self.shot != self.IDLE else "orbit"
+        sides = self._sides(geo) if cov != "orbit" else None
+        if sides is None:
+            return self._orbit_framing(now, geo, angle)
+        A, B, ax, nx = sides
+        C, F, R, H, lift = geo.center, geo.floor, geo.radius, geo.height, geo.lift
+        e = ease((now - self.cover_since) / max(0.1, self.cover_time))
+        s = self.side
+        if cov == "dolly":                              # slow lateral dolly along the arena, side-on to both teams
+            along = (-0.55 + 1.1 * e) * R * s
+            cam = (C[0] + nx[0] * 0.95 * R * s + ax[0] * along, C[1] + nx[1] * 0.95 * R * s + ax[1] * along,
+                   C[2] + H * 0.5)
+            aim = (C[0] + ax[0] * along * 0.35, C[1] + ax[1] * along * 0.35, C[2] + lift + 40.0)
+        elif cov == "hero_low":                         # low heroic shot behind our team, the enemies in front
+            back = (0.55 - 0.12 * e) * R
+            cam = (A[0] - ax[0] * back + nx[0] * 0.2 * R * s, A[1] - ax[1] * back + nx[1] * 0.2 * R * s,
+                   F + 70.0 + 25.0 * e)
+            aim = (B[0], B[1], B[2] + 120.0)
+        elif cov == "wide_diag":                        # high diagonal wide shot over the whole arena
+            d = _rot2(ax, math.radians(140.0 - 18.0 * e) * s)
+            cam = (C[0] + d[0] * 1.3 * R, C[1] + d[1] * 1.3 * R, C[2] + H * (1.35 + 0.1 * e))
+            aim = (C[0], C[1], C[2] + lift)
+        elif cov == "reverse_a":                        # shot: over the enemies' shoulders, on our team
+            cam = (B[0] + ax[0] * 0.5 * R + nx[0] * 0.18 * R * s, B[1] + ax[1] * 0.5 * R + nx[1] * 0.18 * R * s,
+                   F + 120.0)
+            aim = (A[0], A[1], A[2] + 110.0)
+        elif cov == "reverse_b":                        # reverse shot: over our shoulders, on the enemies
+            cam = (A[0] - ax[0] * 0.5 * R - nx[0] * 0.18 * R * s, A[1] - ax[1] * 0.5 * R - nx[1] * 0.18 * R * s,
+                   F + 120.0)
+            aim = (B[0], B[1], B[2] + 110.0)
+        elif cov == "crit_zoom":                        # critical turn: slow zoom on our wizard
+            me = self._me()
+            M = self._pos(geo, me.key if me else None)
+            v = _rot2(_norm2(C[0] - M[0], C[1] - M[1]), math.radians(25.0) * s)
+            dist = 430.0 - 170.0 * e
+            cam = (M[0] + v[0] * dist, M[1] + v[1] * dist, F + 100.0)
+            aim = (M[0], M[1], M[2] + 105.0)
+        else:
+            return self._orbit_framing(now, geo, angle)
+        return cam, aim
+
+    def _cast_framing(self, t: float, geo: Geometry) -> tuple[tuple, tuple]:
+        tu = self.tuning
+        C, F = geo.center, geo.floor
+        S = self._pos(geo, self.subject)
+        T = self._pos(geo, self.target) if self.target else C
+        u = ease(t / tu["cast_time"])
+        d = _norm2(T[0] - S[0], T[1] - S[1], _norm2(C[0] - S[0], C[1] - S[1]))
+        if self.cast_style == "shoulder":               # over the caster's shoulder, towards the target
+            n = (-d[1] * self.side, d[0] * self.side)
+            back = 260.0 - 60.0 * u
+            cam = (S[0] - d[0] * back + n[0] * 95.0, S[1] - d[1] * back + n[1] * 95.0, S[2] + 150.0 - 20.0 * u)
+            aim = (S[0] + d[0] * 220.0, S[1] + d[1] * 220.0, S[2] + 95.0)
+            return cam, aim
+        v = _rot2(d, math.radians(38.0) * self.side)    # dynamic low three-quarter front, slow dolly-in
+        dist = tu["cast_dist"][0] + (tu["cast_dist"][1] - tu["cast_dist"][0]) * u
+        return ((S[0] + v[0] * dist, S[1] + v[1] * dist, F + tu["cast_h"]), (S[0], S[1], S[2] + tu["cast_aim"]))
+
+    def _impact_framing(self, t: float, geo: Geometry) -> tuple[tuple, tuple]:
+        tu = self.tuning
+        C, F = geo.center, geo.floor
+        u = ease(t / max(0.1, self._hang_time()))
+        if self.mode == "aoe":                          # wide lateral pan across every target
+            pts = [self._pos(geo, k) for k in self.targets] or [C]
+            G = _centroid(pts)
+            src = self._pos(geo, self.caster) if self.caster else C
+            back = _norm2(src[0] - G[0], src[1] - G[1], _norm2(C[0] - G[0], C[1] - G[1]))
+            n = (-back[1], back[0])
+            proj = sorted(pts, key=lambda p: (p[0] - G[0]) * n[0] + (p[1] - G[1]) * n[1])
+            span = max([abs((p[0] - G[0]) * n[0] + (p[1] - G[1]) * n[1]) for p in pts] + [0.0])
+            lat = (-1.0 + 2.0 * u) * (span * 0.8 + 60.0) * self.side
+            dist = 1.1 * span + 330.0
+            cam = (G[0] + back[0] * dist + n[0] * lat, G[1] + back[1] * dist + n[1] * lat, F + 210.0 + 40.0 * u)
+            p0, p1 = (proj[0], proj[-1]) if self.side > 0 else (proj[-1], proj[0])
+            aim = (p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, G[2] + 90.0)
+            return cam, aim
+        T = self._pos(geo, self.subject)
+        if self.mode in ("ally", "self"):               # the beneficiary of a blade / shield / heal, slow rise
+            v = _rot2(_norm2(C[0] - T[0], C[1] - T[1]), math.radians(30.0 + 25.0 * u) * self.side)
+            dist = (270.0 if self.mode == "self" else 320.0) - 30.0 * u
+            return ((T[0] + v[0] * dist, T[1] + v[1] * dist, F + 120.0 + 50.0 * u), (T[0], T[1], T[2] + 110.0))
+        v = _rot2(_norm2(C[0] - T[0], C[1] - T[1]), math.radians(20.0) * self.side)
+        f = self.fighters.get(self.subject)
+        heavy_me = bool(f.me) if f is not None else False
+        heavy_me = heavy_me and self.kind == "hit" and self.pct >= 0.2          # dramatic close-up on our wizard
+        dist = 240.0 if heavy_me else tu["impact_dist"]
+        z = F + (115.0 if heavy_me else 170.0)
+        return ((T[0] + v[0] * dist, T[1] + v[1] * dist, z), (T[0], T[1], T[2] + 95.0))
+
     def framing(self, now: float, geo: Geometry, angle: float) -> tuple[tuple, tuple]:
         """(camera target, aim target) for the current shot; `angle` = the orbit angle (rad) for orbit shots."""
         tu = self.tuning
@@ -583,18 +951,9 @@ class CinematicCombatDirector:
         R, H, lift = geo.radius, geo.height, geo.lift
         t = now - self.since
         if self.shot in (self.IDLE, self.PLANNING, self.WIDE):
-            br, bh = tu["breathe_r"], tu["breathe_h"]
-            r = R * (1.0 + br * math.sin(math.tau * now / 9.0))
-            h = H * (1.0 + bh * math.sin(math.tau * now / 7.0 + 1.3))
-            if self.shot == self.WIDE:
-                r, h = r * 1.1, h * 1.05
-            return ((C[0] + r * math.sin(angle), C[1] + r * math.cos(angle), C[2] + h), (C[0], C[1], C[2] + lift))
+            return self._coverage_framing(now, geo, angle)
         if self.shot == self.CAST:
-            S = self._pos(geo, self.subject)
-            u = ease(t / tu["cast_time"])
-            v = _rot2(_norm2(C[0] - S[0], C[1] - S[1]), math.radians(24.0) * self.side)
-            dist = tu["cast_dist"][0] + (tu["cast_dist"][1] - tu["cast_dist"][0]) * u
-            return ((S[0] + v[0] * dist, S[1] + v[1] * dist, F + tu["cast_h"]), (S[0], S[1], S[2] + tu["cast_aim"]))
+            return self._cast_framing(t, geo)
         if self.shot == self.ANIMATION:
             S = self._pos(geo, self.subject)
             T = self._pos(geo, self.target)
@@ -622,13 +981,7 @@ class CinematicCombatDirector:
                 aim = (S[0] + (T[0] - S[0]) * w, S[1] + (T[1] - S[1]) * w, S[2] + 80.0)
             return cam, aim
         if self.shot == self.IMPACT:
-            T = self._pos(geo, self.subject)
-            v = _rot2(_norm2(C[0] - T[0], C[1] - T[1]), math.radians(20.0) * self.side)
-            me = bool(self.fighters.get(self.subject).me) if self.subject in self.fighters else False
-            heavy_me = me and self.kind == "hit" and self.pct >= 0.2           # dramatic close-up on our wizard
-            dist = 240.0 if heavy_me else tu["impact_dist"]
-            z = F + (115.0 if heavy_me else 170.0)
-            return ((T[0] + v[0] * dist, T[1] + v[1] * dist, z), (T[0], T[1], T[2] + 95.0))
+            return self._impact_framing(t, geo)
         # FINALE: ascending spiral
         u = ease(t / FINALE_TIME)
         a = self.finale_angle + 0.9 * t
@@ -638,8 +991,39 @@ class CinematicCombatDirector:
 
 
 # ---------------------------------------------------------------------------------------------------- rig
+class GeometryFilter:
+    """The duel geometry seen by the camera glides (v1.3.0). Centre, floor and duelist positions follow the poller's
+    values with a frame-rate independent exponential smoothing, so a 3-s position scan that replaces the guessed seats
+    with the real ones, or a centre that flips between the duel circle and the duelists' mean, only moves the
+    interpolators' TARGETS, never the camera in one frame. New duelists and a new arena (jump > SNAP_DIST) snap."""
+    STIFFNESS = 2.5
+    SNAP_DIST = 1500.0
+
+    def __init__(self):
+        self.center: Optional[tuple] = None
+        self.floor = 0.0
+        self.positions: dict = {}
+
+    def step(self, geo: Geometry, dt: float) -> Geometry:
+        if self.center is None or math.dist(self.center, geo.center) > self.SNAP_DIST:
+            self.center, self.floor, self.positions = tuple(geo.center), float(geo.floor), dict(geo.positions)
+        else:
+            k = smooth_factor(self.STIFFNESS, dt)
+            self.center = _lerp3(self.center, geo.center, k)
+            self.floor += (geo.floor - self.floor) * k
+            pos = {}
+            for key, p in geo.positions.items():
+                old = self.positions.get(key)
+                pos[key] = tuple(p) if old is None else _lerp3(old, p, k)
+            self.positions = pos
+        return Geometry(self.center, self.floor, self.positions, geo.radius, geo.height, geo.lift)
+
+
 class CameraRig:
-    """Director + springs + angle smoothing + shake + safety, one `frame(now, dt)` per motion tick (pure, no I/O)."""
+    """Director + shot blends + springs + angle smoothing + shake + safety, one `frame(now, dt)` per motion tick
+    (pure, no I/O). Continuity rules (v1.3.0): the camera position is only ever moved by the springs; new poller data,
+    a new shot or a new coverage shot only change the springs' targets, and those targets themselves change through
+    a smootherstep blend (`CinematicCombatDirector.blend_time`) from where the previous ones were."""
 
     def __init__(self, orbit_state, preset: str = DEFAULT_PRESET, shake: float = DEFAULT_SHAKE,
                  seed: Optional[int] = None):
@@ -654,6 +1038,11 @@ class CameraRig:
         self.yaw: Optional[float] = None
         self.pitch: Optional[float] = None
         self._last_shot = ""
+        self._rev = -1
+        self._cam_t: Optional[tuple] = None
+        self._aim_t: Optional[tuple] = None
+        self._blend: Optional[tuple] = None             # (from cam, from aim, t0, duration)
+        self.geo_filter = GeometryFilter()
         self.last_pose: Optional[Pose] = None
         self.geo: Optional[Geometry] = None
 
@@ -704,20 +1093,28 @@ class CameraRig:
         return Geometry(center, floor, fallback_positions(center, fighters), float(o.radius), float(o.height),
                         float(getattr(o, "lift", 0.0)))
 
+    def _reenter_orbit(self, geo: Geometry):
+        if self.pos_spring is not None:
+            p = self.pos_spring.pos                       # re-enter the orbit where the camera is: no swing across
+            self.orbit.angle = math.atan2(p[0] - geo.center[0], p[1] - geo.center[1]) % math.tau
+
     def frame(self, now: float, dt: float) -> Optional[Pose]:
         dt = min(MAX_DT, max(0.0, dt))
-        geo = self.geo = self.geometry()
-        if geo is None:
+        raw = self.geometry()
+        if raw is None:
             return None
+        geo = self.geo = self.geo_filter.step(raw, dt)
         d = self.director
         d.update(now, tuple(self.pos_spring.pos) if self.pos_spring else None)
-        if d.shot != self._last_shot:
-            if d.shot in (d.PLANNING, d.WIDE, d.IDLE) and self.pos_spring is not None:
-                p = self.pos_spring.pos                       # re-enter the orbit where the camera is: no swing across
-                self.orbit.angle = math.atan2(p[0] - geo.center[0], p[1] - geo.center[1]) % math.tau
-            if d.shot == d.FINALE and self.pos_spring is not None:
+        if d.revision != self._rev:
+            self._rev = d.revision
+            if d.shot in (d.PLANNING, d.WIDE, d.IDLE) and (d.coverage == "orbit" or d.shot == d.IDLE):
+                self._reenter_orbit(geo)
+            if d.shot == d.FINALE and d.shot != self._last_shot and self.pos_spring is not None:
                 p = self.pos_spring.pos
                 d.finale_angle = math.atan2(p[0] - geo.center[0], p[1] - geo.center[1])
+            if self._cam_t is not None:
+                self._blend = (self._cam_t, self._aim_t, now, max(0.05, d.blend_time()))
             self._last_shot = d.shot
         w = self.orbit.angular_speed() * d.speed_factor()
         if w:
@@ -725,17 +1122,35 @@ class CameraRig:
         if getattr(self.orbit, "targets", None) and hasattr(self.orbit, "step_targets"):
             self.orbit.step_targets(dt)                         # preset glide (radius / height / lift)
         cam_t, aim_t = d.framing(now, geo, self.orbit.angle)
+        if self._blend is not None:
+            fc, fa, t0, dur = self._blend
+            u = (now - t0) / dur
+            if u >= 1.0:
+                self._blend = None
+            else:
+                s = smootherstep(u)
+                span = math.hypot(cam_t[0] - fc[0], cam_t[1] - fc[1])
+                if span > geo.radius * 0.6:
+                    cam_t = arc_blend(fc, cam_t, geo.center, geo.radius, s, span)
+                else:
+                    cam_t = _lerp3(fc, cam_t, s)
+                aim_t = _lerp3(fa, aim_t, s)
         obstacles = [p for k, p in geo.positions.items()]
         cam_t = clamp_safe(cam_t, aim_t, geo.center, geo.floor, obstacles)
+        self._cam_t, self._aim_t = tuple(cam_t), tuple(aim_t)
         wp, wa = d.omegas()
         if self.pos_spring is None:
             self.pos_spring, self.aim_spring = Spring3(cam_t), Spring3(aim_t)
         else:
             self.pos_spring.step(cam_t, wp, dt)
             self.aim_spring.step(aim_t, wa, dt)
-        cam = clamp_safe(self.pos_spring.pos, self.aim_spring.pos, geo.center, geo.floor, obstacles)
-        if tuple(cam) != tuple(self.pos_spring.pos):
-            self.pos_spring.pos = list(cam)                     # stay outside, do not push into the wall each frame
+        # v1.3.0: the spring state is only held back (floor / radius) at the INNER edge of the soft margin; the
+        # written pose is that state through the soft knees, which are flat there, so reaching a limit is a smooth
+        # deceleration, never a kink. Duelists only lift the camera (model_floor), never push it sideways.
+        inner = clamp_safe(self.pos_spring.pos, None, geo.center, geo.floor, (), margin=SOFT_CLEARANCE)
+        if inner != tuple(self.pos_spring.pos):
+            self.pos_spring.pos = list(inner)
+        cam = clamp_safe(inner, self.aim_spring.pos, geo.center, geo.floor, obstacles, SOFT_CLEARANCE)
         aim = tuple(self.aim_spring.pos)
         yaw_t, pitch_t = look_at(cam, aim)
         if self.yaw is None:
@@ -745,7 +1160,8 @@ class CameraRig:
             self.pitch = damp(self.pitch, pitch_t, ORIENT_STIFFNESS, dt)
         sx, sy, sz, syaw, spitch = self.shake.sample(now)
         if sx or sy or sz:                                      # the shake never pushes into the floor / a model
-            x, y, z = clamp_safe((cam[0] + sx, cam[1] + sy, cam[2] + sz), aim, geo.center, geo.floor, obstacles)
+            x, y, z = clamp_safe((cam[0] + sx, cam[1] + sy, cam[2] + sz), aim, geo.center, geo.floor, obstacles,
+                                 SOFT_CLEARANCE)
         else:
             x, y, z = cam
         pitch = min(PITCH_LIMIT[1], max(PITCH_LIMIT[0], self.pitch + spitch))
@@ -781,12 +1197,16 @@ class RawCameraSink:
         self.stale = False
 
     def write(self, pose: Pose):
-        self._w(self.ctl_addr + self.POSE_OFFSET,
-                struct.pack("<6f", pose.x, pose.y, pose.z, pose.pitch, pose.roll, pose.yaw))
+        """Both payloads are built BEFORE the first write, so the two WriteProcessMemory calls land back to back (v1.2.5
+        computed the matrix between them: a frame drawn in that gap had the new position with the old view)."""
+        block = struct.pack("<6f", pose.x, pose.y, pose.z, pose.pitch, pose.roll, pose.yaw)
+        view = None
         if self.view_addr and self.base:
             from src.erebus_core.utils import Orient
-            m = self._mat(self.base, Orient(pose.pitch, pose.roll, pose.yaw))
-            self._w(self.view_addr + self.VIEW_OFFSET, struct.pack("<9f", *m))
+            view = struct.pack("<9f", *self._mat(self.base, Orient(pose.pitch, pose.roll, pose.yaw)))
+        self._w(self.ctl_addr + self.POSE_OFFSET, block)
+        if view is not None:
+            self._w(self.view_addr + self.VIEW_OFFSET, view)
 
     @classmethod
     async def resolve(cls, cam) -> Optional["RawCameraSink"]:
@@ -846,13 +1266,70 @@ class AsyncCamSink:
 
 
 # ---------------------------------------------------------------------------------------------------- motion loop
-def precise_wait(target: float, clock=time.perf_counter, sleep=time.sleep, stop: Optional[threading.Event] = None):
-    """Sleep until `target` (clock seconds): coarse sleep, then a short yield-spin for the last ~1.5 ms."""
+SPIN_S = 0.001                                   # s: final busy-wait window of precise_wait
+WRITE_RATE_MIN = 240                             # Hz: the pose is written at least this often (see loop_rate)
+GIL_SWITCH_S = 0.001                             # s: interpreter switch interval while the camera thread runs
+
+
+def loop_rate(hz) -> int:
+    """Motion-loop steps per second for a Smoothness setting: an integer multiple of `hz`, at least WRITE_RATE_MIN
+    (60 -> 240, 90 -> 270, 120 -> 240). The game draws at its own frame rate and samples whatever pose is in memory:
+    with writes at the same ~60-120 Hz the two clocks beat (a frame sees 1, then 2, then 1 update...) and the motion
+    judders even with perfect timing. Writing 2-4x per game frame keeps every frame's pose at most ~4 ms old."""
+    hz = sanitize_cam_cfg({"hz": hz}).get("hz", DEFAULT_HZ)
+    return int(hz * max(1, math.ceil(WRITE_RATE_MIN / hz)))
+
+
+def precise_wait(target: float, clock=time.perf_counter, sleep=time.sleep, stop: Optional[threading.Event] = None,
+                 spin: float = SPIN_S):
+    """Hybrid wait until `target` (clock seconds): an OS sleep until `spin` s before it, then a busy spin on `clock`
+    (no sleep(0) / thread yield, so no timer granularity: the frame starts within a few microseconds of `target`)."""
     while stop is None or not stop.is_set():
         rem = target - clock()
         if rem <= 0:
             return
-        sleep(rem - 0.0015 if rem > 0.002 else 0)
+        if rem > spin:
+            sleep(rem - spin)
+            continue
+        while clock() < target:
+            pass
+        return
+
+
+def _raise_thread_priority():
+    """Windows: the camera thread above normal priority, so a busy machine delays its frames less (best effort)."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        k32.SetThreadPriority(k32.GetCurrentThread(), 1)      # THREAD_PRIORITY_ABOVE_NORMAL
+    except Exception:
+        pass
+
+
+_gil_lock = threading.Lock()
+_gil_users = [0, None]                           # [running camera loops, switch interval to restore]
+
+
+def _gil_acquire():
+    import sys
+    with _gil_lock:
+        if _gil_users[0] == 0:
+            _gil_users[1] = sys.getswitchinterval()
+            sys.setswitchinterval(min(_gil_users[1], GIL_SWITCH_S))
+        _gil_users[0] += 1
+
+
+def _gil_release():
+    import sys
+    with _gil_lock:
+        if _gil_users[0] <= 0:
+            return
+        _gil_users[0] -= 1
+        if _gil_users[0] == 0 and _gil_users[1] is not None:
+            sys.setswitchinterval(_gil_users[1])
 
 
 class CameraMotionLoop:
@@ -937,13 +1414,26 @@ class CameraMotionLoop:
                     pass
         return pose
 
+    @property
+    def rate(self) -> int:
+        """Steps (pose writes) per second: `hz` oversampled, see loop_rate."""
+        return loop_rate(self.hz)
+
     def _run(self):
+        _raise_thread_priority()
+        _gil_acquire()
+        try:
+            self._run_frames()
+        finally:
+            _gil_release()
+
+    def _run_frames(self):
         clock = self._clock
         last = clock()
         nxt = last
         while not self._stop.is_set():
             now = clock()
-            dt, last = now - last, now
+            dt, last = now - last, now                   # real elapsed time (clamped in the rig), never the nominal one
             try:
                 self.step(now, dt)
             except Exception as e:                       # a bug must not leave a dead camera thread spinning
@@ -952,7 +1442,7 @@ class CameraMotionLoop:
                     logger.warning(f"[combat-cam] frame failed: {type(e).__name__}: {e}")
             if self.rig.director.done:
                 break
-            period = 1.0 / self.hz
+            period = 1.0 / self.rate
             nxt += period
             now = clock()
             if nxt < now - period:                       # fell behind (GIL / system hiccup): resync, no burst
@@ -1010,6 +1500,53 @@ class DuelReader:
     def _reset(self, client):
         self._client, self._addr, self._addr_at, self._me_id = client, 0, -math.inf, None
         self._pos, self._pos_at = {}, -math.inf
+        self._seat: dict = {}
+        self._disp: dict = {}
+
+    EFFECT_LISTS = (432, 464)                           # CombatParticipant: hanging effects, aura effects (std::list)
+    MAX_EFFECTS = 24
+
+    async def _addr_list(self, p, offset: int) -> list:
+        """Node addresses of a std::list member (bounded: a torn read never walks garbage for long)."""
+        from src.erebus_core.constants import Primitive as P
+        head = await _safe(p.read_value_from_offset(offset, P.int64), 0, 0.3)
+        size = await _safe(p.read_value_from_offset(offset + 8, P.int32), 0, 0.3)
+        if not head or not isinstance(size, int) or not 0 < size <= self.MAX_EFFECTS:
+            return []
+        out, node, seen = [], head, set()
+        for _ in range(size):
+            node = await _safe(p.read_typed(node, P.int64), 0, 0.3)
+            if not node or node in seen or node == head:
+                break
+            seen.add(node)
+            out.append(node + 16)
+        return out
+
+    async def _effects(self, client, p) -> Optional[dict]:
+        """{effect address: good | bad | both} of the hanging effects + auras; dispositions cached per address."""
+        from src.erebus_core.memory.memory_objects.spell_effect import DynamicSpellEffect
+        out: dict = {}
+        for off in self.EFFECT_LISTS:
+            for addr in await self._addr_list(p, off):
+                disp = self._disp.get(addr)
+                if disp is None:
+                    d = await _safe(DynamicSpellEffect(client.hook_handler, addr).disposition(), None, 0.3)
+                    name = getattr(d, "name", "")
+                    disp = {"beneficial": "good", "harmful": "bad"}.get(name, "both")
+                    if len(self._disp) > 2048:
+                        self._disp.clear()
+                    self._disp[addr] = disp
+                out[addr] = disp
+        return out
+
+    async def _global_sig(self, duel) -> Optional[int]:
+        """Address of the combat resolver's global effect (a bubble), 0 when none; None when unreadable."""
+        res = await _safe(duel.combat_resolver(), None, 0.5)
+        if res is None:
+            return None
+        from src.erebus_core.constants import Primitive as P
+        a = await _safe(res.read_value_from_offset(120, P.int64), None, 0.5)     # CombatResolver.global_effect
+        return a if isinstance(a, int) and not isinstance(a, bool) else None
 
     async def _duel(self, client):
         from src.erebus_core.memory.memory_objects.duel import DynamicDuel
@@ -1060,6 +1597,11 @@ class DuelReader:
         if center is not None and me_pos is not None and math.hypot(center[0] - me_pos[0], center[1] - me_pos[1]) > 2500:
             center = None                                   # not this duel's circle: use the participants instead
         st.center = center
+        ft = await _safe(duel.first_team_to_act(), None, 0.5)
+        st.first_team = ft if isinstance(ft, int) and not isinstance(ft, bool) and 0 <= ft < 16 else None
+        execute = st.phase in EXEC_PHASES
+        if execute:
+            st.global_sig = await self._global_sig(duel)
         parts = await _safe(duel.participant_list(), [], 1.5) or []
         fighters = []
         for p in parts[:16]:
@@ -1075,8 +1617,17 @@ class DuelReader:
                     pips = sum(vals)
             team = await _safe(p.team_id(), -1, 0.5)
             me = oid is not None and oid == self._me_id
-            fighters.append(Fighter(key, int(team) if isinstance(team, int) else -1,
-                                    hp if isinstance(hp, int) else None, mx if isinstance(mx, int) else None, pips, me))
+            f = Fighter(key, int(team) if isinstance(team, int) else -1,
+                        hp if isinstance(hp, int) else None, mx if isinstance(mx, int) else None, pips, me)
+            stun = await _safe(p.stunned(), 0, 0.5)
+            f.stunned = isinstance(stun, int) and 0 < stun < 100
+            if key not in self._seat:
+                seat = await _safe(p.subcircle(), None, 0.5)
+                self._seat[key] = seat if isinstance(seat, int) and 0 <= seat < 32 else None
+            f.seat = self._seat[key]
+            if execute:                                     # effects only matter while spells resolve
+                f.effects = await self._effects(client, p)
+            fighters.append(f)
         await self._positions(client, [f.key for f in fighters if not f.me and not f.key.startswith("slot")])
         for f in fighters:
             f.pos = me_pos if f.me else self._pos.get(f.key)

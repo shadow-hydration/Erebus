@@ -385,6 +385,17 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   attese in sottofondo; `waitfordialog completion` nei bot legacy ora aspetta davvero; un client o comando sconosciuto
   viene segnalato; le righe di log per client di `clickwindow` e dei TP ora arrivano nella console Script.
 - **Il tasto Friend TP ora è Ctrl+8** (l'8 o il Ctrl+B della 1.2.5 non modificati vengono spostati una volta).
+- **Combat Cam: ogni incantesimo di tutti.** Prima reagiva solo al calo dei pip e solo al primo lancio di ogni lettura:
+  lame, scudi, trappole, bacchetta e attacchi base degli NPC (0 pip) non venivano mai visti. Ora legge anche effetti
+  appesi e aure di ogni mago / NPC, stordimento, posto nel cerchio e bolle: ogni lancio ha la sua inquadratura sul
+  lanciatore e poi sul bersaglio (colpo singolo, panoramica su tutti per un AoE, inquadratura sul beneficiario per
+  lame / scudi / cure). I lanci arrivati insieme vanno in coda, non si perdono, e il rilevamento si riarma sempre.
+- **Regia varia**: in pianificazione si alternano carrellata laterale, ripresa bassa eroica, campo lungo diagonale,
+  campo-controcampo e zoom sul tuo mago nel turno critico, con transizioni morbide.
+- **Niente più scatti**: la posa viene scritta ad almeno 240 Hz, i maghi vicini fanno alzare la camera con una curva
+  morbida invece di spingerla di lato, i dati nuovi spostano solo il bersaglio della camera, attesa precisa con spin.
+- **Scritte a schermo pulite**: HUD e Mini-Mappa ripuliscono tutto prima di ridisegnare; il banner Boss Rules sostituisce
+  il precedente, sfuma e si chiude da solo a fine duello.
 
 **EN**
 - **Fast launch (Fast Launcher)** on the Launcher page → *Start the game*: starts `Bin\WizardGraphicalClient.exe`
@@ -411,3 +422,14 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   waits; legacy `waitfordialog completion` really waits now; an unknown client or command is reported; the per-client
   `clickwindow` and TP log lines now reach the Scripts console.
 - **Friend TP key is now Ctrl+8** (an untouched 8 or the untouched 1.2.5 Ctrl+B is moved once).
+- **Combat Cam: every spell of everyone.** It used to react only to pips going down, and only to the first cast of a
+  poll: blades, shields, traps, wands and NPC basic attacks (0 pips) were never seen. It now also reads every
+  duelist's hanging effects and auras, stun, seat and bubbles: each cast gets a shot on the caster, then on the target
+  (single hit, pan over everyone for an AoE, beneficiary shot for blades / shields / heals). Casts arriving together are
+  queued, never lost, and detection always re-arms.
+- **Varied direction**: planning alternates a lateral dolly, a low heroic shot, a diagonal wide shot, shot / reverse
+  shot and a zoom on your wizard on a critical turn, with soft transitions.
+- **No more stutter**: the pose is written at 240 Hz or more, close duelists lift the camera on a smooth curve instead
+  of pushing it sideways, new data only moves the camera's target, precise spin wait.
+- **Clean on-screen texts**: HUD and Mini-Map wipe everything before redrawing; the Boss Rules banner replaces the old
+  one, fades out and closes by itself when the duel ends.

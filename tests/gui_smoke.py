@@ -310,7 +310,9 @@ def check_v120():
         else:
             rim, restored = False, True
         return got, saved, popup, world, rim, restored, [bar.formation.itemData(i) for i in range(bar.formation.count())]
-    got, saved, popup, world, rim, restored, forms = on_gui(probe)
+    # 60 s: the Liquid Glass world-tint animation restyles the whole app once per step, synchronously in this probe;
+    # on a busy machine that alone ran past the default 20 s (the GUI was slow, not stuck)
+    got, saved, popup, world, rim, restored, forms = on_gui(probe, timeout=60.0)
     assert got and saved and os.path.getsize(png) > 2000, "Post-Duel Report card not fed / not exported"
     assert popup, "Post-Duel Report popup did not open"
     if SMOKE_THEME == "liquid_glass":
