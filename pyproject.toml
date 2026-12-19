@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "erebus"
-version = "1.2.4"
+version = "1.2.5"
 description = "Erebus: Wizard101 utility & overlay GUI"
 license = "GPL-3.0-only"
 requires-python = ">=3.13"

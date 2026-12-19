@@ -168,6 +168,19 @@ def distance(a: tuple[float, float, float], b: tuple[float, float, float]) -> fl
     return math.dist(a, b)
 
 
+def merge_orbit_info(current, snap_orbit):
+    """v1.2.5: orbit circle to draw when a RadarSnapshot (4 Hz) arrives while the Combat Cam also pushes its own
+    throttled updates (<= 20 Hz): the newer of the two by backend `ts`. A snapshot without orbit = orbit off."""
+    if not isinstance(snap_orbit, dict):
+        return None
+    try:
+        if isinstance(current, dict) and float(current.get("ts", 0)) > float(snap_orbit.get("ts", 0)):
+            return current
+    except (TypeError, ValueError):
+        pass
+    return snap_orbit
+
+
 def filter_entities(ents: Iterable[RadarEntity], *, category: str = "", query: str = "",
                     origin: tuple[float, float, float] | None = None,
                     visible: set[str] | None = None) -> list[RadarEntity]:

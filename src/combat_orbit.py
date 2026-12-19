@@ -3,7 +3,11 @@ orbits it through 360 degrees (auto-rotate or manual angle), with adjustable rad
 
 Pure math (`OrbitState`, `pose_for`, `circle_center`) is separate from the runner (`CombatOrbit`) so it can be tested
 without a game. The runner rides on `FreecamController`: it enables freecam if needed and, on stop, hands back the
-standard elastic camera through the same controller (so the movement unpatch / is_freecam reset stay in one place)."""
+standard elastic camera through the same controller (so the movement unpatch / is_freecam reset stay in one place).
+
+v1.2.5: the runner is split in a State Poller (asyncio task, ~10 Hz: duel state, centre, camera addresses, auto-off)
+and the Camera Motion Loop (own thread, 60 / 90 / 120 Hz: pose + writes only) of `src.combat_cam`, with the
+`CinematicCombatDirector` choosing the shots (`combat_cam_preset`: orbit | cinematic | extreme)."""
 from __future__ import annotations
 
 import asyncio
@@ -13,6 +17,7 @@ from typing import Awaitable, Callable, Iterable, Optional
 
 from loguru import logger
 
+from src import combat_cam as CC
 from src.teleport_math import calculate_pitch, calculate_yaw
 
 MIN_RADIUS, MAX_RADIUS = 200.0, 4000.0
@@ -29,9 +34,8 @@ PRESETS: dict[str, dict] = {
     "lowhero": {"radius": 650.0, "height": 110.0, "lift": 230.0, "speed": 6.0, "auto_rotate": True},
     "free":    {},
 }
-TICK = 0.02
-CENTER_EVERY = 1.5
-MAX_FAILS = 25
+TICK = CC.POLL_S          # v1.2.5: State Poller period (was the 0.02 s camera tick of the single async loop)
+CENTER_EVERY = 1.5        # fallback centre (participants' mean) + auto-off check, only when the duel gives no centre
 COORD_LIMIT = 1e6
 
 
@@ -91,6 +95,10 @@ class OrbitState:
         w = self.angular_speed()
         if w:
             self.angle = (self.angle + w * dt) % math.tau
+        self.step_targets(dt)
+
+    def step_targets(self, dt: float):
+        """Preset glide only (radius / height / lift); the v1.2.5 camera rig advances the angle itself."""
         if self.targets and dt > 0:
             k = 1.0 - math.exp(-BLEND_RATE * dt)
             for name, goal in list(self.targets.items()):
@@ -160,13 +168,18 @@ def pose_for(center, state: OrbitState):
 
 
 class CombatOrbit:
-    """Runs the orbit on the freecam client. All game access is injected:
-    get_camera(client) -> free camera controller (write_position / update_orientation / roll)
-    get_center(client) -> centre of the duel circle (or None)"""
+    """Runs the Combat Cam on the freecam client. All game access is injected:
+    get_camera(client) -> free camera controller (raw addresses for the motion thread, or async write_position /
+                          update_orientation as a fallback)
+    get_center(client) -> centre of the duel circle (or None): fallback when `read_state` gives no centre
+    read_state(client) -> combat_cam.DuelState (v1.2.5 State Poller; None = plain orbit around get_center)
+    publish(dict)      -> throttled radar / Mini-Map circle push ({} when the camera is released)"""
 
     def __init__(self, *, freecam, get_camera: Callable[[object], Awaitable], get_center: Callable[[object], Awaitable],
                  in_battle: Optional[Callable[[object], Awaitable[bool]]] = None, notify: Callable[[bool], None] = lambda on: None,
-                 state: Optional[OrbitState] = None, auto_off: bool = False, make_orient: Optional[Callable] = None):
+                 state: Optional[OrbitState] = None, auto_off: bool = False, make_orient: Optional[Callable] = None,
+                 read_state: Optional[Callable[[object], Awaitable]] = None,
+                 publish: Optional[Callable[[dict], None]] = None):
         self.freecam, self._get_camera, self._get_center = freecam, get_camera, get_center
         self._in_battle, self._notify = in_battle, notify
         self.state = state or OrbitState()
@@ -175,15 +188,37 @@ class CombatOrbit:
         self._owns_freecam = False
         self._task: Optional[asyncio.Task] = None
         self._make_orient = make_orient
+        self._read_state = read_state
+        self._publish = publish
+        self.cam_cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ}
+        self.rig: Optional[CC.CameraRig] = None
+        self.motion: Optional[CC.CameraMotionLoop] = None
         self.center = None
         self.last_pose: Optional[tuple] = None
 
     def radar_info(self) -> Optional[dict]:
         """Orbit circle + camera position for the Radar overlay (v1.1.3), None while the orbit is off."""
+        m = self.motion
+        if self.on and m is not None and m.last_pose is not None and self.rig is not None:
+            return self.rig.radar_info(m.last_pose)
         return radar_info(self.on, self.center, self.state, self.last_pose)
 
+    def _locked(self):
+        """The motion thread's lock while it runs (state / rig shared with it), else a no-op context."""
+        import contextlib
+        return self.motion.lock if self.motion is not None and self.motion.running else contextlib.nullcontext()
+
     def configure(self, cfg: dict):
-        self.state.configure(cfg)
+        """Orbit sliders (radius / height / angle / speed / reverse / auto_rotate / auto_off) and, v1.2.5, the Combat
+        Cam settings (preset / shake / hz). Applied live, also while the camera runs."""
+        with self._locked():
+            self.state.configure(cfg)
+            cam = CC.sanitize_cam_cfg(cfg)
+            self.cam_cfg.update(cam)
+            if self.rig is not None and ("preset" in cam or "shake" in cam):
+                self.rig.configure(preset=cam.get("preset"), shake=cam.get("shake"))
+        if "hz" in cam and self.motion is not None:
+            self.motion.set_hz(cam["hz"])
         if "auto_off" in cfg:
             self.auto_off = bool(cfg["auto_off"])
 
@@ -193,7 +228,9 @@ class CombatOrbit:
     async def apply_preset(self, name: str, source: str = "gui") -> bool:
         """Cinematic preset in one click: starts the orbit if needed and glides to the preset. 'free' stops the
         orbit but keeps the freecam on, so the user can fly from where the orbit left the camera."""
-        if not self.state.apply_preset(name, snap=not self.on):
+        with self._locked():
+            ok = self.state.apply_preset(name, snap=not self.on)
+        if not ok:
             logger.warning(f"[orbit] unknown preset {name!r}")
             return self.on
         if name == "free":
@@ -230,14 +267,26 @@ class CombatOrbit:
                 return False
             self._owns_freecam = True
         self.on = True
+        self.rig = CC.CameraRig(self.state, self.cam_cfg["preset"], self.cam_cfg["shake"])
+        self.motion = CC.CameraMotionLoop(self.rig, hz=self.cam_cfg["hz"], publish=self._publish)
+        if self.center is not None:
+            self.motion.push(center=(self.center.x, self.center.y, self.center.z))
+        self.motion.start()
         self._task = asyncio.ensure_future(self._loop())
-        logger.info(f"[orbit] ON (radius={self.state.radius:.0f} height={self.state.height:.0f})")
+        logger.info(f"[orbit] ON (radius={self.state.radius:.0f} height={self.state.height:.0f} "
+                    f"style={self.cam_cfg['preset']} {self.motion.hz} Hz shake={self.cam_cfg['shake']:.2f})")
         self._notify(True)
         return True
 
     async def stop(self, source: str = "gui", *, restore: bool = True) -> bool:
         was_on = self.on
         self.on = False
+        motion = self.motion
+        if motion is not None:
+            motion.stop()                                   # joined first: no write lands after the hand-back
+            if motion.last_pose is not None:
+                p = motion.last_pose
+                self.last_pose = (p.x, p.y, p.z)
         task, self._task = self._task, None
         if task is not None and task is not asyncio.current_task():
             task.cancel()
@@ -249,7 +298,12 @@ class CombatOrbit:
             await self.freecam.toggle(f"orbit-{source}-off")           # elastic camera is restored by the freecam controller
         self._owns_freecam = False
         if was_on:
-            logger.info("[orbit] OFF")
+            logger.info(f"[orbit] OFF ({source})")
+            if self._publish is not None:
+                try:
+                    self._publish({})                           # radar / Mini-Map: circle gone at once
+                except Exception:
+                    pass
         self._notify(False)
         return False
 
@@ -263,35 +317,71 @@ class CombatOrbit:
             c = None
         if c is not None and all(_sane(getattr(c, a, None)) for a in "xyz"):
             self.center = c
+            if self.motion is not None:
+                self.motion.push(center=(float(c.x), float(c.y), float(c.z)))
 
-    async def tick(self, client, dt: float):
-        """One frame: advance the angle, write position + orientation. Raises on camera write errors."""
-        self.state.step(dt)
-        if self.center is None:
-            return False
-        x, y, z, yaw, pitch = pose_for(self.center, self.state)
-        self.last_pose = (x, y, z)
-        cam = await self._get_camera(client)
-        from src.erebus_core import XYZ, Orient
-        await cam.write_position(XYZ(x, y, z))
-        roll = 0.0
-        await cam.update_orientation((self._make_orient or Orient)(pitch, roll, yaw))
-        return True
+    async def _make_sink(self, client):
+        """Camera sink for the motion thread: raw addresses (2 writes per frame, no read) when the controller exposes
+        them, else the async controller methods through this loop."""
+        try:
+            cam = await asyncio.wait_for(self._get_camera(client), 2.0)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.debug(f"[orbit] camera controller unreadable: {type(e).__name__}: {e}")
+            return None
+        if cam is None:
+            return None
+        try:
+            raw = await asyncio.wait_for(CC.RawCameraSink.resolve(cam), 2.0)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.debug(f"[orbit] raw camera addresses unreadable: {type(e).__name__}: {e}")
+            raw = None
+        return raw or CC.AsyncCamSink(cam, asyncio.get_running_loop(), self._make_orient)
 
     async def _loop(self):
-        fails, last_center, loop = 0, -1e9, asyncio.get_running_loop()
-        last = loop.time()
+        """State Poller: ~10 Hz duel state + camera addresses + auto-off; never writes the camera itself."""
+        loop = asyncio.get_running_loop()
+        last_center = last_sink = -1e9
+        sink = None
         try:
             while self.on:
                 await asyncio.sleep(TICK)
                 now = loop.time()
-                dt, last = now - last, now
                 client = self.freecam.client
                 if not self.freecam.on or client is None:                  # freecam was switched off from the UI / F1
                     break
+                motion = self.motion
+                if motion is None or motion.failed:
+                    logger.warning("[orbit] too many camera write failures: stopping")
+                    break
+                if self.rig is not None and self.rig.director.done:
+                    logger.info("[orbit] duel over: closing spiral done, camera handed back")
+                    break
+                if sink is None or sink.stale or now - last_sink >= CC.SINK_REFRESH:
+                    last_sink = now
+                    new = await self._make_sink(client)
+                    if new is not None:
+                        sink = new
+                        motion.set_sink(sink)
+                state = None
+                if self._read_state is not None:
+                    try:
+                        state = await asyncio.wait_for(self._read_state(client), 1.5)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as e:
+                        logger.debug(f"[orbit] duel state unreadable: {type(e).__name__}: {e}")
+                if state is not None:
+                    if state.center is not None:
+                        self.center = _P(*state.center)
+                    motion.push(state=state)
                 if now - last_center >= CENTER_EVERY:
                     last_center = now
-                    await self._refresh_center(client)
+                    if state is None or state.center is None:
+                        await self._refresh_center(client)
                     if self.auto_off and self._in_battle is not None:
                         try:
                             if not await self._in_battle(client):
@@ -301,19 +391,11 @@ class CombatOrbit:
                             raise
                         except Exception:
                             pass
-                try:
-                    await self.tick(client, dt)
-                    fails = 0
-                except asyncio.CancelledError:
-                    raise
-                except Exception as e:
-                    fails += 1
-                    if fails == 1:
-                        logger.warning(f"[orbit] camera write failed: {type(e).__name__}: {e}")
-                    if fails >= MAX_FAILS:
-                        logger.warning("[orbit] too many camera write failures: stopping")
-                        break
         except asyncio.CancelledError:
+            if self.motion is not None and not self.on:
+                self.motion.stop(0)                         # stop() joins it; here only make sure it ends
+            elif self.motion is not None:
+                self.motion._stop.set()                     # loop shutting down under us: no orphan camera thread
             return
         # natural end (not via stop()): hand the camera back
         if self.on:

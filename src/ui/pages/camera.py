@@ -105,6 +105,7 @@ class CameraPage(Page):
         self.on_combat_status(self.combat)
         if hasattr(ctl, "combat_cam_changed"):
             ctl.combat_cam_changed.connect(self.on_combat_status)
+        self._combat_cam_controls(ol)                      # v1.2.5: direction style, shake, motion rate
         self.orbit_btn = button(t("orbit.toggle"), "view", primary=True)
         self.orbit_btn.setCheckable(True)
         self.orbit_btn.clicked.connect(lambda _=False: ctl.toggle_orbit())
@@ -177,7 +178,73 @@ class CameraPage(Page):
         return {"camera": self.camera_card, "utilities": self.utilities_card, "combat_orbit_cam": self.orbit_card,
                 "orbit_presets": self.preset_btns["free"], "auto_orbit": self.auto_orbit_btn,
                 "auto_rotate": self.orbit_auto, "combat_mode": self.mode_btns["spectator"],
-                "orbit_reverse": self.orbit_reverse}
+                "orbit_reverse": self.orbit_reverse, "combat_cam_preset": self.cam_preset,
+                "combat_cam_shake": self.cam_shake, "combat_cam_hz": self.cam_hz}
+
+    # ---- v1.2.5: Combat Cam (style / shake / Hz), saved and sent live ----
+    def _combat_cam_controls(self, ol):
+        from PyQt6.QtWidgets import QComboBox, QSizePolicy
+        from src import combat_cam as CC
+        ctl = self.ctl
+        lbl = QLabel(t("orbit.cam_style")); lbl.setObjectName("Section")
+        ol.addWidget(lbl)
+        self.cam_preset = QComboBox()
+        self.cam_preset.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.cam_preset.setMinimumContentsLength(10)
+        self.cam_preset.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        for key in CC.PRESETS:
+            self.cam_preset.addItem(str(t(f"orbit.cam_style.{key}")), key)
+        self.cam_preset.setToolTip(str(t("orbit.cam_style_tip")))
+        ol.addWidget(self.cam_preset)
+        self.cam_style_hint = QLabel(); self.cam_style_hint.setObjectName("Muted"); self.cam_style_hint.setWordWrap(True)
+        ol.addWidget(self.cam_style_hint)
+        self.cam_shake_lbl = QLabel(); self.cam_shake_lbl.setObjectName("Muted")
+        self.cam_shake = QSlider(Qt.Orientation.Horizontal); self.cam_shake.setRange(0, 100)
+        self.cam_shake.setToolTip(str(t("orbit.cam_shake_tip")))
+        self.cam_hz_lbl = QLabel(); self.cam_hz_lbl.setObjectName("Muted")
+        self.cam_hz = QSlider(Qt.Orientation.Horizontal); self.cam_hz.setRange(0, len(CC.HZ_CHOICES) - 1)
+        self.cam_hz.setPageStep(1); self.cam_hz.setTickPosition(QSlider.TickPosition.TicksBelow); self.cam_hz.setTickInterval(1)
+        self.cam_hz.setToolTip(str(t("orbit.cam_hz_tip")))
+        for w in (self.cam_shake_lbl, self.cam_shake, self.cam_hz_lbl, self.cam_hz):
+            ol.addWidget(w)
+        self.cam_preset.currentIndexChanged.connect(
+            lambda _=0: ctl.set_combat_cam(preset=self.cam_preset.currentData() or CC.DEFAULT_PRESET))
+        self.cam_shake.valueChanged.connect(lambda v: self._cam_label_shake(v))
+        self.cam_shake.sliderReleased.connect(lambda: ctl.set_combat_cam(shake=round(self.cam_shake.value() / 100, 2)))
+        self.cam_shake.valueChanged.connect(
+            lambda v: None if self.cam_shake.isSliderDown() else ctl.set_combat_cam(shake=round(v / 100, 2)))
+        self.cam_hz.valueChanged.connect(lambda i: ctl.set_combat_cam(hz=CC.HZ_CHOICES[int(i)]))
+        self.cam_hz.valueChanged.connect(lambda i: self._cam_label_hz(CC.HZ_CHOICES[int(i)]))
+        ctl.settings_changed.connect(lambda ch: self.load_combat_cam() if set(ch) & {
+            "combat_cam_preset", "combat_cam_shake", "combat_cam_hz"} else None)
+        self.load_combat_cam()
+
+    def _cam_label_shake(self, v: int):
+        self.cam_shake_lbl.setText(str(t("orbit.cam_shake", n=int(v))))
+
+    def _cam_label_hz(self, hz: int):
+        self.cam_hz_lbl.setText(str(t("orbit.cam_hz", n=int(hz))))
+
+    def load_combat_cam(self):
+        from src import combat_cam as CC
+        try:
+            cfg = self.ctl.combat_cam_config()
+        except Exception:
+            cfg = {"preset": CC.DEFAULT_PRESET, "shake": CC.DEFAULT_SHAKE, "hz": CC.DEFAULT_HZ}
+        ws = (self.cam_preset, self.cam_shake, self.cam_hz)
+        for w in ws:
+            w.blockSignals(True)
+        try:
+            self.cam_preset.setCurrentIndex(max(0, self.cam_preset.findData(cfg["preset"])))
+            if not self.cam_shake.isSliderDown():
+                self.cam_shake.setValue(int(round(cfg["shake"] * 100)))
+            self.cam_hz.setValue(CC.HZ_CHOICES.index(cfg["hz"]))
+        finally:
+            for w in ws:
+                w.blockSignals(False)
+        self._cam_label_shake(self.cam_shake.value())
+        self._cam_label_hz(cfg["hz"])
+        self.cam_style_hint.setText(str(t(f"orbit.cam_style.{cfg['preset']}_tip")))
 
     # ---- v1.1.3: in-combat freecam mode ----
     def pick_combat_mode(self, mode: str):

@@ -103,6 +103,7 @@ class Controller(QObject):
     combat_cam_changed = pyqtSignal(dict)            # v1.1.3 in-combat freecam mode: {in_battle, client, mode, orbit, can_select}
     duel_live = pyqtSignal(dict)                     # v1.2.0 tracked client: {client, zone, in_battle, hp, max_hp}
     duel_report = pyqtSignal(dict)                   # v1.2.0 Post-Duel Report (src.duel_report)
+    orbit_cam_changed = pyqtSignal(dict)             # v1.2.5 Combat Cam circle + camera (<= 20 Hz push; {} = released)
 
     def __init__(self):
         super().__init__()
@@ -304,6 +305,7 @@ class Controller(QObject):
     def request_worlds(self): ...                                      # -> worlds_changed
     def toggle_orbit(self): ...                                        # Combat Orbit Cam on / off
     def set_orbit_config(self, cfg: dict): ...                         # radius / height / angle / speed / auto_rotate / auto_off
+    #                                                                    v1.2.5: + preset / shake / hz (Combat Cam)
     def travel_to_zone(self, zone: str, mass: bool = False): ...       # -> travel_status
     def cancel_travel(self): ...
     def set_combat_cam_mode(self, mode: str): ...                      # free | spectator -> combat_cam_changed
@@ -359,6 +361,23 @@ class Controller(QObject):
         merged = {**self.orbit_prefs(), **sanitize_prefs(prefs)}
         if merged != self.orbit_prefs():
             self.save_local_setting("orbit_prefs", merged)
+
+    # ---- v1.2.5: Combat Cam style / shake / motion rate (GUI-only settings, sent live as OrbitConfig) ----
+    def combat_cam_config(self) -> dict:
+        from src import combat_cam as CC
+        return CC.config_from_settings(lambda k: self.setting(k, None))
+
+    def set_combat_cam(self, **cfg):
+        """`preset` (orbit | cinematic | extreme), `shake` (0..1), `hz` (60 | 90 | 120): saved, then sent live."""
+        from src import combat_cam as CC
+        clean = CC.sanitize_cam_cfg(cfg)
+        keys = {"preset": "combat_cam_preset", "shake": "combat_cam_shake", "hz": "combat_cam_hz"}
+        for k, v in clean.items():
+            if self.setting(keys[k], None) != v:
+                self.save_local_setting(keys[k], v)
+        if clean:
+            self.set_orbit_config(clean)
+        return clean
 
     def book_add_from_reply(self, d: dict):
         """CurrentPosReply -> user waypoint; failures surface through `teleport_result`."""
@@ -720,7 +739,8 @@ class MockController(Controller):
 
 UI_EVENTS = ("UpdateHookedClients", "REResult", "ClientStatus", "CurrentPosReply", "TeleportResult", "QuestProgress",
              "RadarSnapshot", "RadarAction", "EngineHealth", "SyncStatus", "ZonePOIs", "TravelStatus", "Worlds",
-             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot", "CombatCamStatus", "DuelLive", "DuelReport")
+             "OrbitStatus", "DuelRoster", "FreecamSpeed", "DeckSnapshot", "CombatCamStatus", "DuelLive", "DuelReport",
+             "OrbitCam")
 """Backend -> UI command types `QueueController.on_backend` turns into signals. The GUI queue pump (src.gui.main)
 forwards exactly this list: a type handled here but missing from the pump is silently dropped (v1.1.0: Radar stuck on
 "Waiting for a hooked client...", Engine Health stuck on "Checking...", Sync Bar status never updated)."""
@@ -800,6 +820,9 @@ class QueueController(Controller):
             return
         if com.com_type is GUICommandType.DuelReport:
             self.push_duel_report(dict(com.data or {}))
+            return
+        if com.com_type is GUICommandType.OrbitCam:
+            self.orbit_cam_changed.emit(dict(com.data or {}))
             return
         if com.com_type is not GUICommandType.UpdateHookedClients:
             return

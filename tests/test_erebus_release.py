@@ -15,14 +15,14 @@ def _tracked():
 
 def test_version_and_metadata():
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.2.4"
+    assert APP_VERSION == "1.2.5"
     vi = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-    assert "u'FileVersion', u'1.2.4.0'" in vi and "u'ProductVersion', u'1.2.4.0'" in vi
-    assert "filevers=(1, 2, 4, 0)" in vi and "prodvers=(1, 2, 4, 0)" in vi
+    assert "u'FileVersion', u'1.2.5.0'" in vi and "u'ProductVersion', u'1.2.5.0'" in vi
+    assert "filevers=(1, 2, 5, 0)" in vi and "prodvers=(1, 2, 5, 0)" in vi
     assert "u'ProductName', u'Erebus'" in vi and "u'InternalName', u'Erebus'" in vi
     assert "u'OriginalFilename', u'erebus.exe'" in vi
     py = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'name = "erebus"' in py and 'version = "1.2.4"' in py
+    assert 'name = "erebus"' in py and 'version = "1.2.5"' in py
 
 
 def test_build_outputs_named_erebus():
@@ -48,7 +48,7 @@ def test_report_header_and_smoke_use_new_name():
     from src.re_studio import readers
     assert readers.report_text([], "").startswith("Erebus offset / AOB report")
     smoke = (ROOT / "tests" / "gui_smoke.py").read_text(encoding="utf-8")
-    assert '"Erebus", "1.2.4"' in smoke and "EREBUS_HOME" in smoke
+    assert '"Erebus", "1.2.5"' in smoke and "EREBUS_HOME" in smoke
 
 
 def test_no_trace_of_the_previous_project_name():

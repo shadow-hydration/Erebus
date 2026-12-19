@@ -15,15 +15,25 @@ CAPTION_RESERVE = 150             # right-hand strip of a title bar holding the 
 MINIMAP_DEFAULT_SIZE = 240
 MINIMAP_MIN_SIZE = 120
 MINIMAP_MAX_SIZE = 900
-# v1.2.4: the Mini-Map's right edge sits 270 px left of the game window's right edge (was 16 px up to v1.2.3, on top
-# of Wizard101's Friends button and of the open Friends list column under it, both ~250 px wide from the right edge).
-# `minimap_offset_x` / `minimap_offset_y` (Settings -> Overlays, applied live) move it at any resolution.
-MINIMAP_DEFAULT_OFFSET = (270, 48)          # (px from the RIGHT edge to the map's right edge, px from the TOP edge)
+# v1.2.5: the Mini-Map's right edge sits 340 px left of the game window's right edge. v1.2.4 used 270 px, and in game
+# the map still touched the left border of the open Friends list (~250-270 px wide from the right edge with its
+# frame); v1.1.1-1.2.3 used 16 px, on top of the Friends button. The 70 px leave a clear gap at any resolution.
+# `minimap_offset_x` / `minimap_offset_y` (Settings -> Overlays, applied live) move it.
+MINIMAP_DEFAULT_OFFSET = (340, 48)          # (px from the RIGHT edge to the map's right edge, px from the TOP edge)
+V124_MINIMAP_OFFSET_X = 270                 # v1.2.4 default: a stored copy (Reset button) is migrated once to the new one
 LEGACY_MINIMAP_OFFSET = (16, 48)            # v1.1.1-1.2.3 default
 FRIENDS_RESERVE = 250                       # right-hand strip of the game window: Friends button + open Friends list
+FRIENDS_LIST_EDGE = 270                     # left border of the open Friends list (frame included), from the right edge
+MINIMAP_FRIENDS_GAP = 60                    # minimum clear air between the default Mini-Map and that border
 MINIMAP_OFFSET_X_RANGE = (0, 1600)
 MINIMAP_OFFSET_Y_RANGE = (0, 900)
 OPACITY_RANGE = (0.25, 1.0)
+# v1.2.5: Mini-Map background (square + border + rings) opacity, separate from the window opacity of the markers.
+# 0 (default) = no background, no border, no rings: only the dots / arrows / stars and N over the game.
+MINIMAP_BG_DEFAULT = 0.0
+MINIMAP_BG_FILL_ALPHA = 235                 # alpha of the background square at 100 %
+MINIMAP_BG_BORDER_ALPHA = 80
+MINIMAP_BG_GRID_ALPHA = 50
 # v1.2.4 Boss Rules popup (top centre of the game window)
 BOSS_POPUP_TOP = 44                         # below the HUD bar (y 8, ~24 px tall)
 BOSS_POPUP_GAP = 8
@@ -96,12 +106,39 @@ def clamp_opacity(v) -> float:
     return round(min(hi, max(lo, _num(v, 0.85))), 2)
 
 
+def clamp_bg_opacity(v) -> float:
+    """`minimap_bg_opacity` -> 0.0 .. 1.0 (anything malformed / a bool -> the default 0 = dots only)."""
+    if isinstance(v, bool):
+        return MINIMAP_BG_DEFAULT
+    return round(min(1.0, max(0.0, _num(v, MINIMAP_BG_DEFAULT))), 2)
+
+
+def minimap_bg_alphas(v) -> dict:
+    """{fill, border, grid} alpha (0..255) of the Mini-Map background for `minimap_bg_opacity` `v`. All 0 at 0 %: the
+    painter then draws no square, no border and no distance rings / cross-hair, only the markers."""
+    op = clamp_bg_opacity(v)
+    return {"fill": int(round(MINIMAP_BG_FILL_ALPHA * op)), "border": int(round(MINIMAP_BG_BORDER_ALPHA * op)),
+            "grid": int(round(MINIMAP_BG_GRID_ALPHA * op))}
+
+
+def minimap_offset_migration(get) -> dict:
+    """Settings to write once at start (v1.2.5): a stored `minimap_offset_x` equal to the v1.2.4 default (270, written
+    by its Reset button) is a default, not a choice, so it moves to the new default. Other values are kept."""
+    if get("minimap_offset_migrated") is True:
+        return {}
+    out = {"minimap_offset_migrated": True}
+    x = get("minimap_offset_x")
+    if not isinstance(x, bool) and isinstance(x, (int, float)) and int(x) == V124_MINIMAP_OFFSET_X:
+        out["minimap_offset_x"] = MINIMAP_DEFAULT_OFFSET[0]
+    return out
+
+
 def clamp_zoom(v, levels: int) -> int:
     return int(min(levels - 1, max(0, _num(v, 3))))
 
 
 def minimap_offset_xy(x=None, y=None) -> tuple[int, int]:
-    """`minimap_offset_x` / `minimap_offset_y` clamped to the Settings ranges; a missing one = the v1.2.4 default."""
+    """`minimap_offset_x` / `minimap_offset_y` clamped to the Settings ranges; a missing one = the default."""
     return (_clamp(MINIMAP_DEFAULT_OFFSET[0] if x is None else x, MINIMAP_OFFSET_X_RANGE, MINIMAP_DEFAULT_OFFSET[0]),
             _clamp(MINIMAP_DEFAULT_OFFSET[1] if y is None else y, MINIMAP_OFFSET_Y_RANGE, MINIMAP_DEFAULT_OFFSET[1]))
 
@@ -132,8 +169,8 @@ def minimap_offset_from_rect(anchor: Rect, rect: Rect) -> tuple[int, int]:
 
 
 def minimap_default_geometry(anchor: Rect, size: int = MINIMAP_DEFAULT_SIZE, offset=MINIMAP_DEFAULT_OFFSET) -> Rect:
-    """Top-right area of the game window, left of the Friends button / Friends list column (v1.2.4), below the
-    caption bar."""
+    """Top-right area of the game window, left of the Friends button / Friends list column with a clear gap (v1.2.5),
+    below the caption bar."""
     ax, ay, aw, ah = anchor
     s = min(size, max(MINIMAP_MIN_SIZE, min(aw, ah) // 2))
     x, y = minimap_position(anchor, (s, s), offset)

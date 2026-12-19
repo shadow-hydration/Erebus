@@ -261,7 +261,8 @@ class SettingsPage(Page):
         l.addWidget(mm_title)
         self.minimap_controls = MinimapControls(ctl)
         l.addWidget(self.minimap_controls)
-        # v1.2.4: exact Mini-Map position (px from the game window's RIGHT / TOP edge), applied live
+        # v1.2.4: exact Mini-Map position (px from the game window's RIGHT / TOP edge), applied live; the v1.2.5
+        # background opacity slider sits in MinimapControls above (Offset X, Offset Y, Background opacity: all live)
         self.mm_x = _Spin(); self.mm_x.setRange(*OP.MINIMAP_OFFSET_X_RANGE); self.mm_x.setSuffix(" px")
         self.mm_y = _Spin(); self.mm_y.setRange(*OP.MINIMAP_OFFSET_Y_RANGE); self.mm_y.setSuffix(" px")
         for sb, tip in ((self.mm_x, "settings.minimap_offset_x_tip"), (self.mm_y, "settings.minimap_offset_y_tip")):
@@ -658,6 +659,7 @@ class SettingsPage(Page):
     def layout_keys(self) -> dict:
         return {"overlay_settings": self.minimap_controls, "hud_settings": self.hud_lock, "hud_bg": self.hud_bg,
                 "theme": self.theme_combo, "hud_offset": self.hud_x, "minimap_offset": self.mm_x,
+                "minimap_bg_opacity": self.minimap_controls.bg,
                 "boss_rules": self.boss_preview_btn}
 
     def exports(self) -> dict:

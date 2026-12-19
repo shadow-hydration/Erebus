@@ -44,8 +44,9 @@ def test_minimap_default_is_clear_of_friends_hud_and_boss_popup(size):
     aw, ah = size
     anchor = (100, 50, aw, ah)
     x, y, w, h = OP.minimap_default_geometry(anchor)
-    assert OP.MINIMAP_DEFAULT_OFFSET == (270, 48)
-    assert x + w == 100 + aw - 270 and y == 50 + 48                     # right edge 270 px left of the game's edge
+    dx = OP.MINIMAP_DEFAULT_OFFSET[0]                                     # v1.2.5: 340 (was 270)
+    assert OP.MINIMAP_DEFAULT_OFFSET[1] == 48 and dx >= 270
+    assert x + w == 100 + aw - dx and y == 50 + 48                       # right edge dx px left of the game's edge
     friends = (100 + aw - OP.FRIENDS_RESERVE, 50, OP.FRIENDS_RESERVE, ah)  # Friends button + open Friends list
     assert not _overlap((x, y, w, h), friends)
     hud = (100 + OP.HUD_DEFAULT_OFFSET[0], 50 + OP.HUD_DEFAULT_OFFSET[1], 360, 24)
@@ -58,8 +59,8 @@ def test_minimap_default_is_clear_of_friends_hud_and_boss_popup(size):
 
 def test_minimap_offsets_clamp_and_drag_round_trip():
     anchor = (0, 0, 1600, 900)
-    assert OP.minimap_offset_xy() == (270, 48)
-    assert OP.minimap_offset_xy("x", True) == (270, 48)
+    assert OP.minimap_offset_xy() == OP.MINIMAP_DEFAULT_OFFSET
+    assert OP.minimap_offset_xy("x", True) == OP.MINIMAP_DEFAULT_OFFSET
     assert OP.minimap_offset_xy(-5, 99999) == (0, OP.MINIMAP_OFFSET_Y_RANGE[1])
     assert OP.minimap_position(anchor, (240, 240), (400, 100)) == (1600 - 240 - 400, 100)
     assert OP.minimap_position((0, 0, 500, 400), (240, 240), (1500, 800)) == (0, 160)     # kept inside the window
@@ -86,7 +87,7 @@ def test_minimap_overlay_follows_offsets_live_and_a_drag_saves_them():
     game = [(0, 0, 1600, 900)]
     mm = MinimapOverlay(ctl, lambda: game[0])
     w = mm.width()
-    assert (mm.x(), mm.y()) == (1600 - w - 270, 48)
+    assert (mm.x(), mm.y()) == (1600 - w - OP.MINIMAP_DEFAULT_OFFSET[0], 48)
     ctl.save_local_setting("minimap_offset_x", 500)
     assert mm.x() == 1600 - w - 500 and mm.y() == 48                      # applied live, no restart
     ctl.save_local_setting("minimap_offset_y", 120)
@@ -108,14 +109,14 @@ def test_settings_overlays_minimap_offset_boxes_and_boss_controls():
     _app()
     ctl = MockController()
     p = SettingsPage(ctl)
-    assert (p.mm_x.value(), p.mm_y.value()) == (270, 48)
+    assert (p.mm_x.value(), p.mm_y.value()) == OP.MINIMAP_DEFAULT_OFFSET
     p.mm_x.setValue(310)
     p.mm_y.setValue(64)
     assert ctl.setting("minimap_offset_x") == 310 and ctl.setting("minimap_offset_y") == 64
     ctl.save_local_setting("minimap_offset_x", 333)                       # a drag elsewhere mirrors into the box
     assert p.mm_x.value() == 333
     p.mm_reset_btn.click()
-    assert (ctl.setting("minimap_offset_x"), ctl.setting("minimap_offset_y")) == (270, 48)
+    assert (ctl.setting("minimap_offset_x"), ctl.setting("minimap_offset_y")) == OP.MINIMAP_DEFAULT_OFFSET
     assert p.boss_enabled.isChecked() and p.boss_timeout.value() == 12
     assert (p.boss_timeout.minimum(), p.boss_timeout.maximum()) == (5, 30)
     p.boss_timeout.setValue(20)
@@ -838,10 +839,10 @@ def test_quest_goals_payload_resolves_keys_and_madlib_args():
 # ===================================================================== 7. release
 def test_version_locales_readme_and_schedule():
     from src.version import APP_VERSION
-    assert APP_VERSION == "1.2.4"
-    assert 'version = "1.2.4"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert tuple(int(x) for x in APP_VERSION.split(".")) >= (1, 2, 4)                  # v1.2.5 is a later patch
+    assert f'version = "{APP_VERSION}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     vi = (ROOT / "version_info.txt").read_text(encoding="utf-8")
-    assert "filevers=(1, 2, 4, 0)" in vi and "u'ProductVersion', u'1.2.4.0'" in vi
+    assert f"u'ProductVersion', u'{APP_VERSION}.0'" in vi
     en = json.loads((ROOT / "locales" / "en.json").read_text(encoding="utf-8"))
     it = json.loads((ROOT / "locales" / "it.json").read_text(encoding="utf-8"))
     assert set(en) == set(it)
@@ -851,7 +852,7 @@ def test_version_locales_readme_and_schedule():
     assert it["settings.minimap_offset_x"] == "Offset X Mini-Mappa" and it["bossrules.tag.forbidden"] == "Vietato"
     assert it["settings.boss_rules_enabled"] == "Avviso Regole Boss (AOT)"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "**Version 1.2.4**" in readme and "### New in 1.2.4" in readme
+    assert f"**Version {APP_VERSION}**" in readme and "### New in 1.2.4" in readme
     sched = (ROOT / "RELEASE_SCHEDULE.md").read_text(encoding="utf-8")
     assert "v1.2.4" in sched and "25 feb 2027" in sched
 

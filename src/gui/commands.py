@@ -156,6 +156,8 @@ class GUICommandType(Enum):
     CombatCamStatus = auto()   # Backend -> GUI: data = dict(in_battle, client, mode, orbit, can_select)
     DuelLive = auto()          # Backend -> GUI: data = dict(client, zone, in_battle, hp, max_hp, enemies=[dict(name, key)] v1.2.4)
     DuelReport = auto()        # Backend -> GUI: data = Post-Duel Report dict (src.duel_report.build_report)
+    OrbitCam = auto()          # Backend -> GUI: data = dict(on, cx, cy, cz, radius, x, y, angle, shot, ts) Combat Cam
+                               # circle + camera, <= 20 Hz from the motion thread; {} = camera released (v1.2.5)
 
 
 

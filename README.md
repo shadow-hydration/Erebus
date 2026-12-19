@@ -5,7 +5,31 @@ configs, quick teleports, a freecam with live speed control and a reverse-engine
 all in a native PyQt6 interface. Local-first: no telemetry, no Discord RPC, no remote ban-list check.
 User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environment variable).
 
-**Version 1.2.4**
+**Version 1.2.5**
+
+### New in 1.2.5
+- **Combat Cam, smooth at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old spectator orbit wrote the
+  camera from the backend event loop at an uneven ~30 Hz and, every 1.5 s, stopped to scan the whole UI and entity
+  list for the duel centre, then snapped to it: that was the stutter. Now a **State Poller** (~10 Hz, read only: duel
+  phase, round, circle centre, every duelist's HP / max HP / pips, positions every 3 s) feeds a **Camera Motion Loop**
+  on its own thread (`time.perf_counter()`, dt clamped) that never reads memory and writes the pose in two calls.
+  Position and aim follow critically damped springs, yaw / pitch an exponential smoothing along the shortest arc
+  (no jump across ±180°). The radar / Mini-Map circle is pushed at most 20 times a second.
+- **Cinematic direction** (`CinematicCombatDirector`), driven by real duel values: planning → slow orbit with a soft
+  vertical *crane breathing*; a duelist spending pips during the execution phase → low heroic **dolly-in** on the
+  caster; then a sweeping move along the caster → target axis (aerial crane, S / figure-8 or grazing fly-by, never the
+  same twice in a row); an HP drop → soft **whip** to whoever is hit (dramatic close-up on your wizard for a heavy hit),
+  **camera shake** sized by the damage % (none on tiny hits) and a short hang; victory → closing ascending spiral, then
+  the normal camera comes back. Safety: never under the arena floor, never inside a duelist, never too far from the
+  duel; released at once when the duel ends, on a zone change or when switched off.
+- New controls, saved and applied live: **Direction style** (`Fluid orbit` · `Cinematic direction` (default) ·
+  `Extreme action`), **Camera shake** 0–100 % (default 60 %, 0 = off), **Smoothness** 60 / 90 / 120 Hz (default 90).
+- **Mini-Map** moved 70 px further left (**340 px** from the game window's right edge): clear air between the map and
+  the open Friends list at any resolution (a v1.2.4 default of 270 saved by *Reset* moves too; other values are kept).
+- **Mini-Map background opacity** (Settings → Overlays and the Radar page, 0–100 %, **default 0 %**): at 0 % the
+  square, its border and the distance rings disappear and only the dots (you, allies, enemies, quests / sigils) and N
+  stay over the game; the existing opacity still fades the dots. Settings → Overlays now has all three live Mini-Map
+  controls: *Offset X*, *Offset Y*, *Background opacity*.
 
 ### New in 1.2.4
 - **Boss Rules popup (always on top, top centre of the game window)**: when the tracked quest's goal or the current
@@ -24,7 +48,7 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   cheating bosses with their EN / IT names and lang keys but **no rules** (nothing invented): rebuild it with the
   script from a network that can reach the wiki, or from a Special:Export file.
 - **Mini-Map clear of the Friends button and the Friends list**: default place 270 px from the game window's right
-  edge (was 16 px), 48 px from the top; *Mini-Map offset X / Y* in Settings → Overlays, applied live; dragging the
+  edge (was 16 px; 340 px since 1.2.5), 48 px from the top; *Mini-Map offset X / Y* in Settings → Overlays, applied live; dragging the
   unlocked map stores the new offsets, so it follows the game window at any resolution.
 - **Deck Viewer**: item cards switched off in the spellbook (red X) are no longer counted (the deck said 16 cards for a
   10-card deck): they come from the deck's exclusion map and are shown dimmed as *(off)*. The Treasure Cards table

@@ -8,7 +8,7 @@ va eseguito a mano, al momento giusto.
 - Dopo, **una release a settimana, il giovedì alle 17:00 UTC** (18:00 in Italia), a partire dalla prima settimana di
   gennaio 2027.
 - I branch locali sono una catena lineare: `v1.1.0 → v1.1.1 → v1.1.2 → v1.1.3 → v1.2.0 → v1.2.1 → v1.2.2 → v1.2.3 →
-  v1.2.4`.
+  v1.2.4 → v1.2.5`.
   Ogni release è lo snapshot del suo branch.
 
 | # | Data (giovedì, 17:00 UTC) | Versione | Branch | Commit |
@@ -22,6 +22,7 @@ va eseguito a mano, al momento giusto.
 | 6 | **11 feb 2027** | v1.2.2 | `v1.2.2` | `0c2e34d5757971c0a2fb9e1893153ec2467007c0` |
 | 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `89b8c52` (cima del branch: funzionalità `9600025` + questo file) |
 | 8 | **25 feb 2027** | v1.2.4 | `v1.2.4` | `9515ff5d39c4d066d72cdc76ed01ac0520d0c964` (funzionalità) + il commit di questo file in cima al branch |
+| 9 | **4 mar 2027** | v1.2.5 | `v1.2.5` | `@@HASH@@` (funzionalità) + il commit di questo file in cima al branch |
 
 > Se applichi i fix anticipati qui sotto, gli hash da v1.1.1 a v1.2.0 cambiano: rileggili con
 > `git rev-parse v1.1.1 v1.1.2 ...` prima di creare i tag.
@@ -273,3 +274,54 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   Settings → Overlays.
 - **Deck**: item cards switched off in the spellbook (red X) are no longer counted (they are shown dimmed); Treasure
   Card names are no longer cut off.
+
+### v1.2.5: 4 mar 2027
+
+**IT**
+- **Combat Cam fluida a 60 / 90 / 120 Hz** (pagina Camera → Combat Orbit Cam). La vecchia orbita scriveva la camera
+  dal ciclo del backend a ~30 Hz irregolari e ogni 1,5 s si fermava a leggere tutta l'interfaccia e la lista delle
+  entità per trovare il centro del duello: da lì gli scatti. Ora la lettura del duello (~10 volte al secondo, sola
+  lettura) è separata dal movimento della camera, che gira su un thread suo senza mai leggere la memoria. Posizione e
+  inquadratura seguono molle smorzate, gli angoli prendono sempre la via più corta (niente salti a ±180°). Il cerchio
+  su Radar e Mini-Mappa si aggiorna al massimo 20 volte al secondo.
+- **Regia Cinematografica** guidata dai valori reali del duello:
+  - scelta carte: orbita lenta con un leggero "respiro" verticale;
+  - un mago spende pip: carrellata bassa ed eroica su chi lancia;
+  - durante l'incantesimo: gru aerea, traiettoria a S / a otto o passaggio radente, mai uguale due volte di fila;
+  - un calo di vita: scatto morbido su chi viene colpito (primo piano sul tuo mago se il colpo è pesante), vibrazione
+    proporzionale al danno e breve pausa;
+  - vittoria: spirale finale, poi torna la camera normale.
+  - Mai sotto il pavimento, mai dentro un mago, mai troppo lontano; rilascio immediato a fine duello, al cambio zona o
+    allo spegnimento.
+- Nuovi controlli, salvati e applicati subito: **Stile regia** (*Orbita Fluida*, *Regia Cinematografica* predefinita,
+  *Azione Estrema*), **Intensità vibrazione** 0–100% (60% predefinito, 0 = spenta), **Fluidità** 60 / 90 / 120 Hz
+  (90 predefinito).
+- **Mini-Mappa** spostata di altri 70 px a sinistra (**340 px** dal bordo destro): spazio libero rispetto alla Lista
+  Amici aperta a ogni risoluzione.
+- **Opacità sfondo Mini-Mappa** (0–100%, **predefinita 0%**): a 0% spariscono quadrato, bordo e cerchi, sul gioco
+  restano solo i puntini e la N. In Impostazioni → Overlay ci sono i tre controlli live: *Offset X*, *Offset Y*,
+  *Opacità sfondo*.
+
+**EN**
+- **Smooth Combat Cam at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old orbit wrote the camera from the
+  backend loop at an uneven ~30 Hz and, every 1.5 s, stopped to read the whole UI and entity list to find the duel
+  centre: that was the stutter. Now reading the duel (~10 times a second, read only) is separate from moving the
+  camera, which runs on its own thread and never reads memory. Position and framing follow damped springs, angles
+  always take the short way (no jump at ±180°). The Radar / Mini-Map circle updates at most 20 times a second.
+- **Cinematic direction** driven by the real duel values:
+  - choosing cards: slow orbit with a soft vertical "breathing";
+  - a wizard spends pips: low heroic dolly-in on the caster;
+  - during the spell: aerial crane, S / figure-8 path or grazing fly-by, never the same twice in a row;
+  - an HP drop: soft whip to whoever is hit (close-up on your wizard for a heavy hit), shake sized by the damage and a
+    short pause;
+  - victory: closing spiral, then the normal camera comes back.
+  - Never under the floor, never inside a wizard, never too far; released at once when the duel ends, on a zone change
+    or when switched off.
+- New controls, saved and applied live: **Direction style** (*Fluid orbit*, *Cinematic direction* by default,
+  *Extreme action*), **Camera shake** 0–100% (60% by default, 0 = off), **Smoothness** 60 / 90 / 120 Hz (90 by
+  default).
+- **Mini-Map** moved another 70 px left (**340 px** from the right edge): clear air next to the open Friends list at
+  any resolution.
+- **Mini-Map background opacity** (0–100%, **0% by default**): at 0% the square, border and rings disappear and only
+  the dots and N stay over the game. Settings → Overlays has the three live controls: *Offset X*, *Offset Y*,
+  *Background opacity*.

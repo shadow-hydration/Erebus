@@ -82,6 +82,7 @@ class RadarCanvas(QWidget):
         self._t0, self._dt = 0.0, POLL_MS / 1000
         self._hover = ""
         self.orbit_info: dict | None = None             # v1.1.3: Spectator orbit circle + camera (RadarSnapshot.orbit)
+        self.bg_opacity = 1.0                            # v1.2.5 compact (Mini-Map): background / border / rings 0..1
 
     # ---- pan ----
     @property
@@ -223,8 +224,12 @@ class RadarCanvas(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
         if self.compact:
-            p.setPen(QPen(QColor(255, 255, 255, 70), 1)); p.setBrush(QColor(8, 10, 14, 215))
-            p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
+            from src import overlay_prefs as OP
+            a = OP.minimap_bg_alphas(self.bg_opacity)       # v1.2.5: 0 % = no square, no border (dots only)
+            if a["fill"] or a["border"]:
+                p.setPen(QPen(QColor(255, 255, 255, a["border"]), 1) if a["border"] else Qt.PenStyle.NoPen)
+                p.setBrush(QColor(8, 10, 14, a["fill"]) if a["fill"] else Qt.BrushStyle.NoBrush)
+                p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 8, 8)
         else:
             p.fillRect(self.rect(), QColor(theme.INPUT_BG))
         v = self.view()
@@ -264,8 +269,18 @@ class RadarCanvas(QWidget):
                    fm.elidedText(text, Qt.TextElideMode.ElideRight, int(tw)))
 
     def _grid(self, p: QPainter, v: R.RadarView, w: int, h: int):
-        """Distance rings and cross-hair around the PLAYER (wherever the pan put it on screen)."""
-        border = QColor(255, 255, 255, 45) if self.compact else QColor(theme.CARD_BORDER)
+        """Distance rings and cross-hair around the PLAYER (wherever the pan put it on screen). Compact (Mini-Map): rings
+        fade with the background opacity; at 0 % only the N marker is drawn, outlined so it reads over the game."""
+        if self.compact:
+            from src import overlay_prefs as OP
+            ga = OP.minimap_bg_alphas(self.bg_opacity)["grid"]
+            if not ga:
+                if not self.rotate:
+                    self._outlined_text(p, QRectF(w / 2 - 10, 2, 20, 14), "N")
+                return
+            border = QColor(255, 255, 255, ga)
+        else:
+            border = QColor(theme.CARD_BORDER)
         p.setPen(QPen(border, 1))
         step = self._ring_step(v.scale)
         r_px = step * v.scale
@@ -288,6 +303,16 @@ class RadarCanvas(QWidget):
         if not self.rotate:                                          # north marker
             p.setPen(QColor(theme.TEXT_MUTED) if not self.compact else QColor(255, 255, 255, 160))
             p.drawText(QRectF(w / 2 - 10, 2, 20, 14), Qt.AlignmentFlag.AlignCenter, "N")
+
+    def _outlined_text(self, p: QPainter, rect: QRectF, text: str):
+        """White text with a dark 1 px outline: readable over any part of the game without a background."""
+        font = QFont(self.font()); font.setPointSizeF(max(7.0, font.pointSizeF() - 0.5)); font.setBold(True)
+        p.setFont(font)
+        p.setPen(QColor(0, 0, 0, 220))
+        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+            p.drawText(rect.translated(dx, dy), Qt.AlignmentFlag.AlignCenter, text)
+        p.setPen(QColor(255, 255, 255, 235))
+        p.drawText(rect, Qt.AlignmentFlag.AlignCenter, text)
 
     @staticmethod
     def _ring_step(scale: float) -> float:
@@ -530,6 +555,8 @@ class RadarPage(Page):
 
         ctl.radar_changed.connect(self._on_snapshot)
         ctl.radar_action.connect(self._on_action)
+        if hasattr(ctl, "orbit_cam_changed"):            # v1.2.5: Combat Cam circle, throttled push (<= 20 Hz)
+            ctl.orbit_cam_changed.connect(self._on_orbit_cam)
         self.filter.currentIndexChanged.connect(lambda _=0: self._refilter(force=True))
         self.search.textChanged.connect(lambda _="": self._refilter(force=True))
         self.rotate.toggled.connect(self._on_rotate)
@@ -614,6 +641,12 @@ class RadarPage(Page):
         self.recenter_btn.setEnabled(bool(panned))
 
     # ---- data ----
+    def _on_orbit_cam(self, info: dict):
+        """v1.2.5: the paint timer redraws; this only swaps the circle data ({} = camera released)."""
+        if self._player is None:
+            return
+        self.canvas.orbit_info = self.canvas3d.orbit_info = info if isinstance(info, dict) and info.get("on") else None
+
     def _on_snapshot(self, snap: dict):
         try:                                      # slot: a malformed snapshot must never take the app down
             self._apply_snapshot(snap)
@@ -641,7 +674,7 @@ class RadarPage(Page):
         self._all = ents
         self.canvas.set_snapshot(self._player, ents)
         self.canvas3d.set_snapshot(self._player, ents)
-        self.canvas.orbit_info = self.canvas3d.orbit_info = snap.get("orbit") if isinstance(snap.get("orbit"), dict) else None
+        self.canvas.orbit_info = self.canvas3d.orbit_info = R.merge_orbit_info(self.canvas.orbit_info, snap.get("orbit"))
         self.canvas3d.zone = str(snap.get("zone") or "")
         if not self.status.property("sticky"):
             self.status.setText(str(t("radar.count", n=len(snap.get("entities") or []), zone=snap.get("zone", ""))))

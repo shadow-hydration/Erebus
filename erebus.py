@@ -924,10 +924,19 @@ async def main():
     async def _orbit_camera(client):
         return await client.game_client.free_camera_controller()
 
+    # v1.2.5 Combat Cam: State Poller reads (duel phase / HP / pips / positions, read only) + throttled radar push
+    from src import combat_cam as _ccam
+    _duel_reader = _ccam.DuelReader()
+
+    def _orbit_cam_push(info: dict):                      # motion thread, <= RADAR_HZ: queue.Queue is thread-safe
+        gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.OrbitCam, dict(info or {})))
+
     combat_orbit = _orbit.CombatOrbit(
         freecam=freecam_ctl, get_camera=_orbit_camera, get_center=_orbit.read_circle_center,
-        in_battle=lambda c: c.in_battle(), notify=_orbit_notify)
+        in_battle=lambda c: c.in_battle(), notify=_orbit_notify, read_state=_duel_reader.read,
+        publish=_orbit_cam_push)
     combat_orbit.configure(_orbit.sanitize_prefs(settings.get_setting("orbit_prefs") or {}))   # v1.1.3 saved prefs
+    combat_orbit.configure(_ccam.config_from_settings(settings.get_setting))                 # v1.2.5 style / shake / Hz
 
     # v1.1.3: in-combat freecam mode (Free | Spectator orbit) on the freecam target; stops + restores at duel end
     async def _zone_of(c):

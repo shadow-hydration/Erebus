@@ -92,9 +92,11 @@ def test_orbit_enables_freecam_writes_camera_and_restores_on_stop(monkeypatch):
         o, notes = _orbit(fc, cam)
         assert await o.start() is True and fc.on and o._owns_freecam
         await asyncio.sleep(0.15)
-        assert cam.pos and all(math.hypot(x, y) == pytest.approx(o.state.radius) for x, y, _ in cam.pos)
-        assert all(z == pytest.approx(o.state.height) for _, _, z in cam.pos)
-        assert len(set(round(math.atan2(x, y), 3) for x, y, _ in cam.pos)) > 1       # it really rotates
+        # v1.2.5: the orbit breathes (radius +-7 %, height +-14 %) and is spring-smoothed, so a band, not a circle
+        r, h = o.state.radius, o.state.height
+        assert cam.pos and all(0.9 * r <= math.hypot(x, y) <= 1.1 * r for x, y, _ in cam.pos)
+        assert all(0.82 * h <= z <= 1.18 * h for _, _, z in cam.pos)
+        assert len(set(round(math.atan2(x, y), 4) for x, y, _ in cam.pos)) > 1       # it really rotates
         await o.stop()
         assert not o.on and not fc.on and fc.calls[-1].endswith("-off")             # freecam (= elastic restore) switched off
         assert notes[0] is True and notes[-1] is False

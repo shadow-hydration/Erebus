@@ -319,7 +319,7 @@ def check_v120():
 
 
 def check_v124():
-    """v1.2.4: Mini-Map default left of the Friends list (Settings boxes 270 / 48), switched-off item card out of the
+    """v1.2.4: Mini-Map default left of the Friends list (Settings boxes = MINIMAP_DEFAULT_OFFSET), switched-off item card out of the
     Deck count, Boss Rules popup from a DuelLive with an Italian boss name / lang key of the bundled database (never
     taking the focus), its preview and the Quests page dialog."""
     from src.gui.commands import GUICommand, GUICommandType as T
@@ -369,10 +369,57 @@ def check_v124():
         return ((st.mm_x.value(), st.mm_y.value()), deck.main_title.text(), deck.summary().total,
                 len(pops), shown, rid, focus, preview, n)
     mm, title, total, n_pop, shown, rid, focus, preview, n = on_gui(probe)
-    assert mm == OP.MINIMAP_DEFAULT_OFFSET == (270, 48), mm
+    assert mm == OP.MINIMAP_DEFAULT_OFFSET, mm
     assert total == 4 and title.endswith("(4)"), (title, total)
     assert n_pop == 1 and shown and rid == "malistaire-the-undying" and not focus, (n_pop, shown, rid, focus)
     assert preview and n >= 5, (preview, n)
+
+
+def check_v125():
+    """v1.2.5: Mini-Map 340 px default + background opacity 0 (dots only) with the 3 live Settings controls, the
+    throttled OrbitCam push reaching the Radar / Mini-Map canvases through the real queue pump, and the Camera page
+    Combat Cam controls (style / shake / Hz)."""
+    from src.gui.commands import GUICommand, GUICommandType as T
+    from src import overlay_prefs as OP
+    from src import combat_cam as CC
+    from src.ui.minimap import MinimapOverlay
+    from src.ui.pages.camera import CameraPage
+    from src.ui.pages.radar import RadarPage
+    from src.ui.pages.settings import SettingsPage
+    info = {"on": True, "cx": 0.0, "cy": 0.0, "cz": 0.0, "radius": 900.0, "x": 0.0, "y": 900.0, "angle": 0.0,
+            "shot": "cast", "ts": time.monotonic() + 1e6}
+    to_gui.put(GUICommand(T.OrbitCam, info))
+    time.sleep(0.5)
+
+    def probe():
+        from PyQt6.QtWidgets import QApplication
+        ws = QApplication.allWidgets()
+        st = next(w for w in ws if isinstance(w, SettingsPage))
+        cam = next(w for w in ws if isinstance(w, CameraPage))
+        radar = next(w for w in ws if isinstance(w, RadarPage))
+        mm = next(w for w in QApplication.topLevelWidgets() if isinstance(w, MinimapOverlay))
+        got = (dict(mm.canvas.orbit_info or {}).get("shot"), radar.canvas.orbit_info)
+        st.minimap_controls.bg.setValue(35)
+        live_bg = mm.canvas.bg_opacity
+        st.minimap_controls.bg.setValue(0)
+        cam.cam_preset.setCurrentIndex(cam.cam_preset.findData("extreme"))
+        saved = cam.ctl.setting("combat_cam_preset", None)
+        cam.cam_preset.setCurrentIndex(cam.cam_preset.findData(CC.DEFAULT_PRESET))
+        return ((st.mm_x.value(), st.mm_y.value(), st.minimap_controls.bg.value()), mm.canvas.bg_opacity, live_bg,
+                got, saved, cam.cam_preset.count(), CC.HZ_CHOICES[cam.cam_hz.value()], cam.cam_shake.value())
+    boxes, bg, live_bg, got, saved, n_styles, hz, shake = on_gui(probe)
+    assert boxes == (*OP.MINIMAP_DEFAULT_OFFSET, 0) and OP.MINIMAP_DEFAULT_OFFSET == (340, 48), boxes
+    assert bg == 0.0 and live_bg == 0.35, (bg, live_bg)
+    assert got[0] == "cast", got                                   # OrbitCam -> Mini-Map canvas (radar page: only with a player)
+    assert saved == "extreme" and n_styles == 3 and hz == CC.DEFAULT_HZ and shake == 60, (saved, n_styles, hz, shake)
+    to_gui.put(GUICommand(T.OrbitCam, {}))                         # camera released: circle gone
+    time.sleep(0.4)
+
+    def mm_orbit():
+        from PyQt6.QtWidgets import QApplication
+        return next(w for w in QApplication.topLevelWidgets() if isinstance(w, MinimapOverlay)).canvas.orbit_info
+    gone = on_gui(mm_orbit)
+    assert gone is None, gone
 
 
 def widest_chain(w, depth=12) -> str:
@@ -456,7 +503,8 @@ def check_responsive_layout():
         for must in ("combat_orbit_cam", "sync_bar", "entity_scanner", "engine_health", "deck_main", "radar_mode",
                      "combat_mode", "sync_sigil_exit", "stats3d", "sync_formation", "duel_report",
                      "quests_tree", "quests_world", "hud_offset", "minimap_offset", "boss_rules",
-                     "quests_boss_rules"):
+                     "quests_boss_rules", "minimap_bg_opacity", "combat_cam_preset", "combat_cam_shake",
+                     "combat_cam_hz"):
             if must not in keys_seen:
                 problems.append(f"key panel {must} not found on any page")
         return len(pages), problems
@@ -537,6 +585,7 @@ def driver():
         check_v113()
         check_v120()
         check_v124()
+        check_v125()
         check_backend_events()
         check_responsive_layout()
         to_gui.put(GUICommand(T.Close))
@@ -545,7 +594,7 @@ def driver():
         to_gui.put(GUICommand(T.Close))
 
 threading.Thread(target=driver, daemon=True).start()
-gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.4", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
+gui.manage_gui(to_backend, to_gui, dict(DEFAULT_THEME), "Erebus", "1.2.5", True, os.environ.get("SMOKE_LANG", "en"), "Segoe UI", 9, "local", settings=settings)
 if errors:
     raise errors[0]
 print("GUI SMOKE OK")

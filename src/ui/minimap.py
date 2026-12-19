@@ -9,7 +9,10 @@
   Erebus (the shell closes every top-level overlay on exit).
 * v1.2.4: placed by `minimap_offset_x` (px from the game window's RIGHT edge) / `minimap_offset_y` (px from its top),
   default (270, 48): clear of Wizard101's Friends button and of the open Friends list. Applied live from Settings ->
-  Overlays; a drag (unlocked) stores the new offsets, so the map follows the game window at any resolution."""
+  Overlays; a drag (unlocked) stores the new offsets, so the map follows the game window at any resolution.
+* v1.2.5: default offset (340, 48) (a stored v1.2.4 default 270 is migrated once); `minimap_bg_opacity` (default 0)
+  fades the background square / border / rings separately from the markers: at 0 only the dots and N are drawn.
+  The Spectator / Combat Cam circle comes from `orbit_cam_changed` (throttled backend push, <= 20 Hz)."""
 from __future__ import annotations
 
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
@@ -69,6 +72,10 @@ class MinimapOverlay(QWidget):
         self._paint = QTimer(self); self._paint.setInterval(PAINT_MS); self._paint.timeout.connect(self.canvas.update)
         ctl.radar_changed.connect(self._on_snapshot)
         ctl.settings_changed.connect(self._on_settings)
+        if hasattr(ctl, "orbit_cam_changed"):
+            ctl.orbit_cam_changed.connect(self._on_orbit_cam)
+        for k, v in OP.minimap_offset_migration(lambda k: ctl.setting(k, None)).items():   # v1.2.5, once
+            ctl.save_local_setting(k, v)
         self.apply_settings(initial=True)
 
     # ---- settings ----
@@ -83,6 +90,7 @@ class MinimapOverlay(QWidget):
     def apply_settings(self, initial: bool = False):
         c = self.ctl
         self.setWindowOpacity(OP.clamp_opacity(c.setting("minimap_opacity", 0.85)))
+        self.canvas.bg_opacity = OP.clamp_bg_opacity(c.setting("minimap_bg_opacity", OP.MINIMAP_BG_DEFAULT))
         self.canvas.zoom = minimap_zoom(c)
         from src.ui.pages.radar import social_toggles          # v1.1.2: same Other clients / Other players toggles
         clients, players = social_toggles(c)
@@ -147,6 +155,12 @@ class MinimapOverlay(QWidget):
             self._place()
 
     # ---- data ----
+    def _on_orbit_cam(self, info: dict):
+        """v1.2.5: live Combat Cam circle + camera (already throttled by the backend); {} = camera released."""
+        self.canvas.orbit_info = info if isinstance(info, dict) and info.get("on") else None
+        if self.isVisible():
+            self.canvas.update()
+
     def _on_snapshot(self, snap: dict):
         try:
             ok = bool(snap.get("ok"))
@@ -157,7 +171,7 @@ class MinimapOverlay(QWidget):
                     ents.append(R.RadarEntity.from_dict(snap["quest"]))
                 ents += [R.RadarEntity.from_dict(d) for d in snap.get("entities") or []]
                 self.canvas.set_snapshot(player, ents)
-                self.canvas.orbit_info = snap.get("orbit") if isinstance(snap.get("orbit"), dict) else None
+                self.canvas.orbit_info = R.merge_orbit_info(self.canvas.orbit_info, snap.get("orbit"))
             elif snap.get("code") == "no_client":
                 self.canvas.set_snapshot(None, [])
                 self.canvas.orbit_info = None

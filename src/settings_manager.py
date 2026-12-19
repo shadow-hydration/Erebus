@@ -87,10 +87,16 @@ DEFAULT_SETTINGS = {
     "glass_low_hp": False,           # Liquid Glass 3D: soft red pulsing glass rim under 25 % HP in combat
     "duel_report_popup": True,       # show the Post-Duel Report card when a duel ends (Stats keeps the last one anyway)
     "minimap_geometry": None,        # [x, y, w, h] once moved / resized (v1.2.4: only w / h used with the offsets)
-    # v1.2.4: px from the game window's RIGHT edge / TOP edge (Settings -> Overlays, live). None = default (270, 48):
-    # clear of Wizard101's Friends button and of the open Friends list
+    # v1.2.4: px from the game window's RIGHT edge / TOP edge (Settings -> Overlays, live). None = default (v1.2.5:
+    # 340, 48): clear of Wizard101's Friends button and of the open Friends list, with a gap
     "minimap_offset_x": None,
     "minimap_offset_y": None,
+    "minimap_offset_migrated": False,  # v1.2.5: a stored v1.2.4 default x (270) was moved to the new default once
+    "minimap_bg_opacity": 0.0,       # v1.2.5: Mini-Map background square / border / rings, 0 = dots only (0..1)
+    # v1.2.5 Combat Cam (GUI-only, sent to the backend as OrbitConfig, applied live)
+    "combat_cam_preset": "cinematic",  # orbit (Fluid orbit) | cinematic (Cinematic direction) | extreme (Extreme action)
+    "combat_cam_shake": 0.6,         # impact camera shake 0..1 (0 = never shakes)
+    "combat_cam_hz": 90,             # camera motion loop rate: 60 | 90 | 120 Hz
     "minimap_hotkey": "Alt+M",
     # v1.2.4 Boss Rules popup (always on top, top centre of the game window; GUI-only, applied live)
     "boss_rules_enabled": True,
