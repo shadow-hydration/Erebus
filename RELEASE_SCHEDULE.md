@@ -1,26 +1,25 @@
-# Erebus: piano rilasci (ogni 4 giorni, dal 19 dic 2026)
+# Erebus: piano rilasci (1 release ogni 3 giorni, dal 22 dic 2026)
 
-Piano aggiornato il **19 dic 2026**: **v1.3.0** è una bozza su GitHub (pubblicata per errore il 19 dic e rimessa in
-bozza lo stesso giorno) e esce **ven 1 gen 2027, 17:00 UTC** come Latest; contiene tutto il lavoro delle
-versioni intermedie v1.1.1 -> v1.2.5 (non escono più da sole: la catena locale `v1.1.0 -> ... -> v1.3.0` è lineare e
-v1.3.0 ne è la cima). Da qui una release **ogni 4 giorni** (cadenza 3-5 giorni), alle 17:00 UTC (18:00 in Italia).
+Piano aggiornato il **19 dic 2026**. **v1.0.1** è la release pubblica **Latest** (quella letta dall'avviso aggiornamenti
+dell'app). Tutte le altre sono bozze su GitHub e escono da sole, **una ogni 3 giorni alle 17:00 UTC (18:00 in Italia)**,
+ciascuna con `--draft=false --latest`: l'etichetta Latest avanza in ordine fino a **v1.3.0 (24 gen 2027)**.
+`.github/workflows/scheduled-releases.yml` (su `main`) contiene le 12 date; `workflow_dispatch` accetta qualsiasi tag
+della lista e rifiuta i tag sconosciuti.
 
-| # | Data | Versione | Contenuto previsto |
-|---|---|---|---|
-| 0 | **ven 1 gen 2027** | **v1.3.0** | uscita automatica come Latest (UI compatta, barra Missioni/Mondo, Combat Cam *Segui i lanci*, 4 script multibox, fix ShadowLang / Friend TP / diagnostica Ctrl+9) |
-| 1 | **mer 23 dic 2026** | v1.3.1 | offset `[combat-cam]` del client IT dal log di un duello reale; nomi reali di finestre / pulsanti usati dagli script |
-| 2 | **dom 27 dic 2026** | v1.3.2 | rifiniture UX multibox, eventuali tasti rapidi senza script, polish della regia |
-| 3 | **gio 31 dic 2026** | v1.3.3 | bugfix dal feedback dei tester; controllo della build completa, incluso `wizpatch.exe` |
-| 4 | **lun 4 gen 2027** | v1.4.0 | prossimo blocco di nuove funzionalità |
-
-Le date e i contenuti da v1.3.1 in poi sono un piano, non un impegno: ogni release esce solo con `pytest`,
-`tests/gui_smoke.py` e `build_exe.bat` verdi. **Da riallineare**: con v1.3.0 spostata al 1 gen 2027, le date di
-v1.3.1 / v1.3.2 / v1.3.3 qui sopra cadono prima di v1.3.0.
-
-**v1.0.1** è la release pubblica **Latest** dal 19 dic 2026 (quella che legge l'avviso aggiornamenti dell'app).
-`.github/workflows/scheduled-releases.yml` (17:00 UTC) pubblica poi: **v1.0.2** (gio 24 dic 2026) e **v1.1.0**
-(gio 31 dic 2026) solo come storico (`--latest=false`, v1.0.1 resta Latest), e **v1.3.0** (ven 1 gen 2027) con
-`--latest`, che da quel giorno diventa la Latest.
+| # | Data | Versione |
+|---|---|---|
+| 1 | **mar 22 dic 2026** | v1.0.2 |
+| 2 | **ven 25 dic 2026** | v1.1.0 |
+| 3 | **lun 28 dic 2026** | v1.1.1 |
+| 4 | **gio 31 dic 2026** | v1.1.2 |
+| 5 | **dom 3 gen 2027** | v1.1.3 |
+| 6 | **mer 6 gen 2027** | v1.2.0 |
+| 7 | **sab 9 gen 2027** | v1.2.1 |
+| 8 | **mar 12 gen 2027** | v1.2.2 |
+| 9 | **ven 15 gen 2027** | v1.2.3 |
+| 10 | **lun 18 gen 2027** | v1.2.4 |
+| 11 | **gio 21 gen 2027** | v1.2.5 |
+| 12 | **dom 24 gen 2027** | v1.3.0 |
 
 ---
 
