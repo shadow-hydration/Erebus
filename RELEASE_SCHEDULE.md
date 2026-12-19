@@ -22,7 +22,7 @@ va eseguito a mano, al momento giusto.
 | 6 | **11 feb 2027** | v1.2.2 | `v1.2.2` | `0c2e34d5757971c0a2fb9e1893153ec2467007c0` |
 | 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `89b8c52` (cima del branch: funzionalità `9600025` + questo file) |
 | 8 | **25 feb 2027** | v1.2.4 | `v1.2.4` | `9515ff5d39c4d066d72cdc76ed01ac0520d0c964` (funzionalità) + il commit di questo file in cima al branch |
-| 9 | **4 mar 2027** | v1.2.5 | `v1.2.5` | `@@HASH@@` (funzionalità) + il commit di questo file in cima al branch |
+| 9 | **4 mar 2027** | v1.2.5 | `v1.2.5` | `7045a5a16d2db7283ce22752c56d6e6fe9c8f0d9` (funzionalità) + il commit di questo file in cima al branch |
 
 > Se applichi i fix anticipati qui sotto, gli hash da v1.1.1 a v1.2.0 cambiano: rileggili con
 > `git rev-parse v1.1.1 v1.1.2 ...` prima di creare i tag.
