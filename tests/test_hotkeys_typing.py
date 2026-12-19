@@ -33,9 +33,11 @@ def test_register_all_never_registers_typing_keys_globally():
     poller = hb.TypingKeyPoller(lambda: True, key_state=lambda vk: False)
     active = asyncio.run(_reg(lst, poller, fired))
     names = {k[0] for k in lst.added}
-    assert not names & {"X", "NINE", "EIGHT"}                    # nothing typable went through RegisterHotKey
+    typed = {k for k in lst.added if k[0] in {"X", "NINE", "EIGHT"} and k[1] == int(hb.modifier_flags({}))}
+    assert not typed                                             # nothing typable went through RegisterHotKey
     assert {"F1", "F5", "F9"} <= names                            # F-keys (incl. kill_tool) still do
     assert {"x_press", "toggle_combat", "friend_tp"} <= set(active) and "x_press" in poller
+    assert ("NINE", int(hb.modifier_flags({"modifiers": ["CTRL"]}))) in lst.added and "toggle_combat" not in poller  # v1.2.5: Ctrl+9
     asyncio.run(hb.unregister_all(lst, active, poller=poller))
     assert "x_press" not in poller and not active
 

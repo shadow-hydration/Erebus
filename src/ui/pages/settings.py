@@ -129,6 +129,8 @@ class SettingsPage(Page):
         self._check(l, 'kill_minions_first', tl('setting_kill_minions_first'))
         self._check(l, 'automatic_team_based_combat', tl('setting_auto_team_combat'))
         self._check(l, 'discard_duplicate_cards', tl('setting_discard_duplicates'))
+        # v1.2.5 fix: strictly opt-in (default OFF): entering a battle never starts the Combat module otherwise
+        self._check(l, 'combat_auto_start', t('settings.combat_auto_start'), t('settings.combat_auto_start_tip'))
         body.addWidget(c)
 
         c, l = self._card(tl('settings_client'))

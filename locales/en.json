@@ -449,6 +449,8 @@
  "settings.accent": "Accent colour",
  "settings.check_start_tip": "Look for a new GitHub release when the app starts (never installs by itself)",
  "settings.checking": "Checking...",
+ "settings.combat_auto_start": "Start automatically in battle",
+ "settings.combat_auto_start_tip": "Off by default: entering a battle never starts the Combat bot by itself. On: the Combat module switches on when one of your clients enters a battle (it clicks cards for you).",
  "settings.current_version": "Current version: v{version}",
  "settings.enable_hotkeys": "Enable Hotkeys",
  "settings.enable_hotkeys_tip": "Off = the global hotkeys do nothing (the Kill Tool key always works); actions stay clickable in Hotkeys",

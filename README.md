@@ -30,6 +30,12 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
   square, its border and the distance rings disappear and only the dots (you, allies, enemies, quests / sigils) and N
   stay over the game; the existing opacity still fades the dots. Settings → Overlays now has all three live Mini-Map
   controls: *Offset X*, *Offset Y*, *Background opacity*.
+- **Combat never starts by itself.** Entering a battle with nothing switched on no longer starts the Combat bot
+  (`modules combat` in the status bar) nor clicks anything: the cause was the default Combat key, a plain **9**, read
+  while the game is focused. The default is now **Ctrl+9** (an untouched old 9 is moved once; a key you chose is
+  kept). New **Settings → Combat → Start automatically in battle** (default **off**). Clicks from the Combat worker
+  are refused while Combat is off, it waits for a readable duel before playing, and the protected Crown Shop corner
+  never shrinks below 115 × 100 px (a low UI scale read on the first battle tick used to shrink it).
 
 ### New in 1.2.4
 - **Boss Rules popup (always on top, top centre of the game window)**: when the tracked quest's goal or the current

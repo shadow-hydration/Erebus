@@ -124,7 +124,8 @@ def test_conflicts_with_actions_and_reserved():
     assert ov.find_conflict("Shift+F4", hk) == "toggle_dialogue_side_quests"
     assert ov.find_conflict("Ctrl+Alt+1", hk) == "Questing"
     assert ov.find_conflict("Insert", hk) == "custom"
-    assert ov.find_conflict("9", {"toggle_combat": DEFAULT_HOTKEYS["toggle_combat"]}) == "toggle_combat"
+    assert ov.find_conflict("Ctrl+9", {"toggle_combat": DEFAULT_HOTKEYS["toggle_combat"]}) == "toggle_combat"   # v1.2.5 fix: was 9
+    assert ov.find_conflict("9", {"toggle_combat": {"key": "NINE", "modifiers": []}}) == "toggle_combat"
     assert ov.find_conflict("F10", DEFAULT_HOTKEYS) is None
     with pytest.raises(ov.HotkeyError) as e:
         ov.validate("f5", DEFAULT_HOTKEYS)

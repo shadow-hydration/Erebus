@@ -157,7 +157,8 @@ def test_supervisor_logs_error_and_keeps_playing(caplog):
                 raise RuntimeError("boom")
 
     try:
-        run(supervise_combat(c, lambda _c: True, lambda: False, Battle, poll=0.01, retry=0.01, stop_after=lambda: state["n"] >= 2))
+        run(supervise_combat(c, lambda _c: True, lambda: False, Battle, poll=0.01, retry=0.01, stop_after=lambda: state["n"] >= 2,
+                            is_enabled=lambda: True))
     finally:
         logger.remove(sink)
     text = "".join(msgs)
@@ -174,7 +175,7 @@ def test_supervisor_respects_target_and_freecam():
     def stop():
         state["ticks"] += 1
         return state["ticks"] > 5
-    run(supervise_combat(c, lambda _c: False, lambda: False, Battle, poll=0.001, stop_after=stop))
+    run(supervise_combat(c, lambda _c: False, lambda: False, Battle, poll=0.001, stop_after=stop, is_enabled=lambda: True))
     state["ticks"] = 0
-    run(supervise_combat(c, lambda _c: True, lambda: True, Battle, poll=0.001, stop_after=stop))
+    run(supervise_combat(c, lambda _c: True, lambda: True, Battle, poll=0.001, stop_after=stop, is_enabled=lambda: True))
     assert state["n"] == 0

@@ -449,6 +449,8 @@
  "settings.accent": "Colore principale",
  "settings.check_start_tip": "Cerca una nuova release GitHub all'avvio (non installa mai da sola)",
  "settings.checking": "Controllo in corso...",
+ "settings.combat_auto_start": "Auto-avvia in combattimento",
+ "settings.combat_auto_start_tip": "Spento per impostazione predefinita: entrare in battaglia non avvia mai da solo il bot Combattimento. Acceso: il modulo Combattimento si attiva quando uno dei tuoi client entra in battaglia (clicca le carte per te).",
  "settings.current_version": "Versione corrente: v{version}",
  "settings.enable_hotkeys": "Abilita Hotkeys",
  "settings.enable_hotkeys_tip": "Disattivo = le hotkeys globali non fanno nulla (il tasto Kill Tool funziona sempre); le azioni restano cliccabili in Hotkeys",

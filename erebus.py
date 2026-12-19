@@ -67,6 +67,7 @@ from src.freecam_ctl import FreecamController
 from src import combat_orbit as _orbit
 from src import freecam_speed as _fcs
 from src.combat_supervisor import supervise_combat
+from src import combat_optin as _combat_optin
 from src.speed_state import SpeedState as _SpeedState, speed_targets as _speed_targets
 from src import targets as _targets_mod
 from src.erebus_core.errors import FreecamIncompatible
@@ -670,39 +671,48 @@ async def main():
             if _mh is not None and hasattr(_mh, "reset"):
                 asyncio.create_task(_mh.reset(reason))
 
-    async def toggle_combat_hotkey(debug: bool = True):
+    def _combat_running() -> bool:
+        return combat_task is not None and not combat_task.done()
+
+    def _start_combat(source: str):
+        """v1.2.5 fix: the ONLY way the Combat module starts (explicit source, logged; see src.combat_optin)."""
         global combat_task
-        global gui_send_queue
-
+        _combat_optin.COMBAT.enable(source)
         for client in walker.clients:
-            client.combat_status ^= True
+            client.combat_status = True
+        gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.UpdateWindow, ("CombatStatus", "Enabled")))
+        combat_task = asyncio.create_task(try_task_coro(combat_loop, walker.clients, True))
 
-        if not freecam_status:
-            if combat_task is not None and not combat_task.cancelled():
-                combat_task.cancel()
-                _release_mouseless("combat stopped")
-                combat_task = None
-                if debug:
-                    logger.debug("Combat hotkey pressed, disabling auto combat.")
-                gui_send_queue.put(
-                    shadowgui.GUICommand(
-                        shadowgui.GUICommandType.UpdateWindow,
-                        ("CombatStatus", "Disabled"),
-                    )
-                )
+    def _stop_combat(source: str):
+        global combat_task
+        _combat_optin.COMBAT.disable(source)          # first: a click still in flight in the worker is refused
+        for client in walker.clients:
+            client.combat_status = False
+        if combat_task is not None:
+            combat_task.cancel()
+            combat_task = None
+        _release_mouseless("combat stopped")
+        gui_send_queue.put(shadowgui.GUICommand(shadowgui.GUICommandType.UpdateWindow, ("CombatStatus", "Disabled")))
 
-            else:
-                if debug:
-                    logger.debug("Combat hotkey pressed, enabling auto combat.")
-                gui_send_queue.put(
-                    shadowgui.GUICommand(
-                        shadowgui.GUICommandType.UpdateWindow,
-                        ("CombatStatus", "Enabled"),
-                    )
-                )
-                combat_task = asyncio.create_task(
-                    try_task_coro(combat_loop, walker.clients, True)
-                )
+    async def toggle_combat_hotkey(debug: bool = True, source: str = "gui"):
+        if freecam_status:
+            logger.info("[combat] toggle ignored while freecam is on")
+            return
+        if _combat_running():
+            if debug:
+                logger.debug("Combat toggle: disabling auto combat.")
+            _stop_combat(f"toggle ({source})")
+        else:
+            if debug:
+                logger.debug("Combat toggle: enabling auto combat.")
+            _start_combat(source)
+
+    async def _maybe_auto_start_combat(client):
+        """Battle entry: Combat starts only with Settings -> Combat -> Start automatically in battle (default OFF)."""
+        if _combat_optin.should_auto_start(settings.get_setting, running=_combat_running(), frozen=freecam_status,
+                                           entered=True):
+            logger.info(f"[combat] {client.title}: battle entered, auto-start is ON in Settings -> Combat")
+            _start_combat("auto_start")
 
     async def toggle_dialogue_hotkey():
         global dialogue_task
@@ -1455,9 +1465,12 @@ async def main():
                 if not freecam_status:
                     try:
                         now_c = await client.in_battle()
-                        if now_c != getattr(client, "in_combat", False):
-                            logger.info(f"[combat] {client.title}: in_battle {getattr(client, 'in_combat', False)} -> {now_c}")
+                        was = getattr(client, "in_combat", False)
+                        if now_c != was:
+                            logger.info(f"[combat] {client.title}: in_battle {was} -> {now_c}")
                         client.in_combat = now_c
+                        if now_c and not was:               # never starts Combat unless the user opted in
+                            await _maybe_auto_start_combat(client)
                     except asyncio.CancelledError:
                         raise
                     except Exception as e:
@@ -2685,11 +2698,8 @@ async def main():
                         resumable = paused_task_names - {"bot"}
                         for name in resumable:
                             if name == "combat":
-                                for c in walker.clients:
-                                    c.combat_status = True
-                                combat_task = asyncio.create_task(
-                                    try_task_coro(combat_loop, walker.clients, True)
-                                )
+                                if _combat_optin.COMBAT.enabled:     # only what the user had switched on resumes
+                                    _start_combat("resume")
                             elif name == "dialogue":
                                 dialogue_task = asyncio.create_task(
                                     try_task_coro(dialogue_loop, walker.clients, True)
@@ -3692,8 +3702,12 @@ async def main():
                                 client.combat_config = combat_configs.get(
                                     i, default_config
                                 )
-                            await toggle_combat_hotkey(False)
-                            await toggle_combat_hotkey(False)
+                            # v1.2.5 fix: new playstyles restart a RUNNING Combat (to pick them up); they never switch
+                            # it on (the old double toggle briefly started it and could flip it on when not idle)
+                            if _combat_running() and not freecam_status:
+                                _src = _combat_optin.COMBAT.source if _combat_optin.COMBAT.source in _combat_optin.EXPLICIT_SOURCES else "gui"
+                                _stop_combat("playstyles changed")
+                                _start_combat(_src)
                         case shadowgui.GUICommandType.SetScale:
                             if not walker.clients:
                                 logger.info(
@@ -4388,7 +4402,7 @@ async def main():
             speed_task, \
             auto_pet_task
 
-        if combat_task is not None and not combat_task.cancelled():
+        if combat_task is not None and not combat_task.done() and _combat_optin.COMBAT.enabled:
             combat_task.cancel()
             for c in walker.clients:
                 c.combat_status = True
@@ -4487,6 +4501,7 @@ async def main():
             if task is not None and not task.cancelled():
                 task.cancel()
         # Also cancel any active toggle tasks
+        _combat_optin.COMBAT.disable("shutdown")
         for task in [
             combat_task,
             dialogue_task,

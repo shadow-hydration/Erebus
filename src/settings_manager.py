@@ -39,6 +39,10 @@ DEFAULT_SETTINGS = {
     "kill_minions_first": False,
     "automatic_team_based_combat": False,
     "discard_duplicate_cards": True,
+    # v1.2.5 fix: start the Combat module by itself when a client enters a battle. Strictly opt-in (only a real True
+    # counts); entering a battle never starts Combat otherwise (src.combat_optin)
+    "combat_auto_start": False,
+    "combat_optin_migrated": False,
     # [client]
     # Arms freeform window resizing on game clients: a draggable resize border plus
     # automatic camera-aspect correction so the 3D view fills any window size
@@ -152,7 +156,7 @@ _INI_SETTINGS_MAP = {
 
 DEFAULT_HOTKEYS = {
     "toggle_speed": {"key": "F5", "modifiers": []},
-    "toggle_combat": {"key": "NINE", "modifiers": []},
+    "toggle_combat": {"key": "NINE", "modifiers": ["CTRL"]},   # v1.2.5 fix: was plain 9 (typed by mistake in game)
     "toggle_dialogue": {"key": "F4", "modifiers": []},
     "toggle_dialogue_side_quests": {"key": "F4", "modifiers": ["SHIFT"]},
     "toggle_sigil": {"key": "F2", "modifiers": []},
@@ -250,6 +254,27 @@ class SettingsManager:
         if "hotkeys" not in self._data:
             self._data["hotkeys"] = dict(DEFAULT_HOTKEYS)
             self._save()
+        self._migrate_combat_optin()
+
+    def _migrate_combat_optin(self):
+        """v1.2.5 fix, once: Combat auto-start back to OFF (legacy keys cleared) and the untouched old plain-9 Combat
+        hotkey moved to Ctrl+9 (a stray 9 in game switched the Combat bot on)."""
+        from src import combat_optin
+        st, hk = combat_optin.settings_migration(self.get_setting, self._data.get("hotkeys") or {})
+        if not st and not hk:
+            return
+        s = self._data.setdefault("settings", {})
+        for k, v in st.items():
+            if v is None:
+                s.pop(k, None)
+            else:
+                s[k] = v
+        if hk:
+            self._data.setdefault("hotkeys", {}).update(hk)
+        try:
+            self._save()
+        except OSError:
+            pass
 
     def _save(self):
         atomic_write_text(self._path, json.dumps(self._data, indent=2))

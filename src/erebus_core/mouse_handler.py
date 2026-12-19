@@ -56,7 +56,11 @@ class CrownShopOpen(UnsafeClick):
 
 
 def crown_box(ui_scale: float = 1.0) -> tuple[int, int, int, int]:
-    s = ui_scale if isinstance(ui_scale, (int, float)) and 0.25 <= ui_scale <= 4 else 1.0
+    """The protected Crown Shop corner in client px. It only grows with the UI scale, never shrinks: on the first
+    battle tick the UI scale can still read low / stale (e.g. 0.5 -> a 57 x 50 box let a click at (80, 70) through
+    while the real button still covered it)."""
+    s = ui_scale if isinstance(ui_scale, (int, float)) and not isinstance(ui_scale, bool) and 0.25 <= ui_scale <= 4 else 1.0
+    s = max(1.0, s)
     x1, y1, x2, y2 = CROWN_SHOP_BOX
     return int(x1 * s), int(y1 * s), int(x2 * s), int(y2 * s)
 
@@ -320,7 +324,12 @@ class MouseHandler:
             return 1.0
 
     async def _check_state(self):
-        """Refuse every click while the Crown Shop is open or the client is loading; a zone change resets the count."""
+        """Refuse every click while the Crown Shop is open or the client is loading; a zone change resets the count.
+        A click from the Combat worker is refused while the Combat module is off (src.combat_optin)."""
+        from src.combat_optin import click_block_reason
+        owner = click_block_reason()
+        if owner:
+            raise UnsafeClick(owner)
         problem = await self._environment_problem()
         if problem == "Crown Shop open":
             await self.reset(problem)
@@ -480,8 +489,14 @@ class MouseHandler:
     ):
         """
         Set's the mouse position to a certain x y relative to the
-        top left corner of the client (activates the hook when the watchdog released it)
+        top left corner of the client (activates the hook when the watchdog released it); skipped for the Combat
+        worker while the Combat module is off
         """
+        from src.combat_optin import click_block_reason
+        owner = click_block_reason()
+        if owner:
+            self._log(f"move:{owner}", f"mouse move skipped: {owner}", "debug")
+            return None
         self._busy += 1
         ok = False
         try:

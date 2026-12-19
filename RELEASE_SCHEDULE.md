@@ -301,6 +301,12 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - **Opacità sfondo Mini-Mappa** (0–100%, **predefinita 0%**): a 0% spariscono quadrato, bordo e cerchi, sul gioco
   restano solo i puntini e la N. In Impostazioni → Overlay ci sono i tre controlli live: *Offset X*, *Offset Y*,
   *Opacità sfondo*.
+- **Il combattimento non parte più da solo.** Entrando in battaglia senza niente acceso, Erebus non avvia più il bot
+  Combattimento e non clicca nulla. La causa era il tasto predefinito del Combattimento, il semplice **9**, letto con
+  il gioco in primo piano: ora è **Ctrl+9** (il vecchio 9 non modificato viene spostato una volta, un tasto scelto da
+  te resta). Nuova opzione **Impostazioni → Combattimento → Auto-avvia in combattimento** (spenta). I click del
+  Combattimento vengono rifiutati quando è spento, aspetta un duello leggibile prima di giocare e l'angolo protetto
+  del Negozio di Corone non scende mai sotto 115 × 100 px.
 
 **EN**
 - **Smooth Combat Cam at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old orbit wrote the camera from the
@@ -325,3 +331,8 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - **Mini-Map background opacity** (0–100%, **0% by default**): at 0% the square, border and rings disappear and only
   the dots and N stay over the game. Settings → Overlays has the three live controls: *Offset X*, *Offset Y*,
   *Background opacity*.
+- **Combat never starts by itself.** Entering a battle with nothing on, Erebus no longer starts the Combat bot nor
+  clicks anything. The cause was the default Combat key, a plain **9**, read while the game is focused: it is now
+  **Ctrl+9** (an untouched old 9 is moved once, a key you chose is kept). New **Settings → Combat → Start
+  automatically in battle** (off). Combat clicks are refused while it is off, it waits for a readable duel before
+  playing and the protected Crown Shop corner never shrinks below 115 × 100 px.

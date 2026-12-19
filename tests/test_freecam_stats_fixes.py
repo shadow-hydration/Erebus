@@ -360,7 +360,7 @@ def test_combat_starts_immediately_when_already_in_battle(log):
     async def go():
         done = lambda: bool(started)
         await asyncio.wait_for(supervise_combat(Cl(), lambda c: True, lambda: False, lambda c: Battle(), poll=30.0,
-                                                stop_after=done), 2)      # poll=30 s: only the immediate first check can fire
+                                                stop_after=done, is_enabled=lambda: True), 2)      # poll=30 s: only the immediate first check can fire
     run(go())
     assert started == [1]
     assert any("[combat] Player2: battle started (duel=0x1234, phase=planning)" in l for l in log)
