@@ -7,7 +7,8 @@ va eseguito a mano, al momento giusto.
   `.github/workflows/scheduled-releases.yml`). Branch `v1.1.0` = `3ecd3c6`.
 - Dopo, **una release a settimana, il giovedì alle 17:00 UTC** (18:00 in Italia), a partire dalla prima settimana di
   gennaio 2027.
-- I branch locali sono una catena lineare: `v1.1.0 → v1.1.1 → v1.1.2 → v1.1.3 → v1.2.0 → v1.2.1 → v1.2.2 → v1.2.3`.
+- I branch locali sono una catena lineare: `v1.1.0 → v1.1.1 → v1.1.2 → v1.1.3 → v1.2.0 → v1.2.1 → v1.2.2 → v1.2.3 →
+  v1.2.4`.
   Ogni release è lo snapshot del suo branch.
 
 | # | Data (giovedì, 17:00 UTC) | Versione | Branch | Commit |
@@ -19,7 +20,8 @@ va eseguito a mano, al momento giusto.
 | 4 | **28 gen 2027** | v1.2.0 | `v1.2.0` | `7fbbb462d3e88bb4a9b166f8f3b805d3dc3cb1ff` |
 | 5 | **4 feb 2027** | v1.2.1 | `v1.2.1` | `c80954c256bae11f1d91821b2ca2146dd2cd64f5` |
 | 6 | **11 feb 2027** | v1.2.2 | `v1.2.2` | `0c2e34d5757971c0a2fb9e1893153ec2467007c0` |
-| 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `9600025dec7c96226368b3963d2f2a1175312a7a` (funzionalità) + il commit di questo file in cima al branch |
+| 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `89b8c52` (cima del branch: funzionalità `9600025` + questo file) |
+| 8 | **25 feb 2027** | v1.2.4 | `v1.2.4` | `9515ff5d39c4d066d72cdc76ed01ac0520d0c964` (funzionalità) + il commit di questo file in cima al branch |
 
 > Se applichi i fix anticipati qui sotto, gli hash da v1.1.1 a v1.2.0 cambiano: rileggili con
 > `git rev-parse v1.1.1 v1.1.2 ...` prima di creare i tag.
@@ -237,3 +239,37 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   - **Recalculate from active quest** button; side-quest ticks are kept.
 - More complete catalog: 1183 quests. Ahmarra goes from 82 to 109, with Western Sea, Eastern Sea, Forbidden City and
   Dark Water Trench.
+
+### v1.2.4: 25 feb 2027
+
+**IT**
+- **Popup Regole Boss** sempre in primo piano, in alto al centro della finestra di gioco. Compare quando l'obiettivo
+  della missione tracciata o il duello in corso mostrano un boss con cheat noti.
+  - Avviso breve con nome del boss, riassunto e conto alla rovescia (12 s di default; il mouse sopra lo mette in pausa).
+  - *Leggi regole* mostra tutte le regole con badge colorati: Vietato, Interrupt, Round, Fase, Consiglio.
+  - 📌 lo fissa (non sparisce, si trascina durante il duello), 🌐 apre la pagina della Wizard101 Central Wiki, ✕ lo
+    chiude per quel duello / zona / missione. Non ruba mai il focus al gioco.
+  - Impostazioni → Overlay: attivo / spento, durata (5–30 s), *Anteprima popup*. Pagina Missioni → *Regole Boss*:
+    ricerca, *Mostra in AOT* e regole personali / traduzioni (`boss_rules_custom.json`).
+- Database boss offline `data/boss_rules.json` con nomi italiani e chiavi di gioco da `Root.wad`. Questa versione
+  contiene solo un elenco curato di boss **senza regole**: la Wiki ha bloccato lo scaricamento automatico.
+- **Mini-Mappa** spostata a sinistra della **Lista Amici** (270 px dal bordo destro), con *Offset X / Y Mini-Mappa*
+  in Impostazioni → Overlay.
+- **Mazzo**: le item card disattivate nel libro (X rossa) non vengono più contate (e sono mostrate attenuate); nelle
+  Carte Tesoro i nomi delle carte non vengono più tagliati.
+
+**EN**
+- **Boss Rules popup**, always on top at the top centre of the game window. It appears when the tracked quest's goal
+  or the current duel shows a boss with known cheats.
+  - Short alert with the boss name, a summary and a countdown (12 s by default; the mouse over it pauses it).
+  - *Read rules* lists every rule with coloured badges: Forbidden, Interrupt, Round, Phase, Tip.
+  - 📌 pins it (no auto-hide, draggable during the duel), 🌐 opens the Wizard101 Central Wiki page, ✕ closes it for
+    that duel / zone / quest. It never takes the focus from the game.
+  - Settings → Overlays: on / off, duration (5–30 s), *Preview popup*. Quests page → *Boss Rules*: search, *Show in
+    AOT* and your own rules / translations (`boss_rules_custom.json`).
+- Offline boss database `data/boss_rules.json` with the Italian names and game keys from `Root.wad`. This version
+  ships only a curated list of bosses **without rules**: the wiki blocked the automatic download.
+- **Mini-Map** moved left of the **Friends list** (270 px from the right edge), with *Mini-Map offset X / Y* in
+  Settings → Overlays.
+- **Deck**: item cards switched off in the spellbook (red X) are no longer counted (they are shown dimmed); Treasure
+  Card names are no longer cut off.
