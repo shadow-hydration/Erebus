@@ -487,7 +487,7 @@ def test_every_bot_path_uses_the_guards():
     assert "mass_click_window(clients, split_command[2])" in cp and "click_window_by_path(client, split_command[2]" not in cp
     assert "click_window_report(client, path)" in vm
     assert "await teleport_to_friend_from_list(" not in cp and "await teleport_to_friend_from_list(" not in vm
-    assert "_tp_guard.friend_teleport(p, icon_list=1, icon_index=50)" in eb
+    assert "_tp_guard.friend_tp_to_leader(p, leader_name)" in eb          # v1.3.0: p1 by name, then icon 1/50
 
 
 # ------------------------------------------------------------------ Friend TP key: Ctrl+8 (v1.3.0; 1.2.5 had Ctrl+B)

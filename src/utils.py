@@ -950,6 +950,23 @@ async def _cycle_friends_list(client, right_button, friends_list, icon, icon_lis
     return match, idx
 
 
+FRIEND_LIST_FILL_S = 3.0     # v1.3.0: how long a just-opened online friends list may stay empty
+FRIEND_LIST_POLL_S = 0.15
+
+
+async def wait_friend_list_text(list_window, timeout: float = FRIEND_LIST_FILL_S, poll: float = FRIEND_LIST_POLL_S):
+    """Text of the friends list once the client filled it ('' if it stays empty for `timeout`)."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while True:
+        text = await list_window.maybe_text()
+        if text and _friend_list_entry.search(text):
+            return text
+        if loop.time() >= end:
+            return text or ""
+        await asyncio.sleep(poll)
+
+
 # TODO: add error if friend is busy message pops up
 async def teleport_to_friend_from_list(
     client, *, icon_list: int = None, icon_index: int = None, name: str = None
@@ -995,11 +1012,17 @@ async def teleport_to_friend_from_list(
     await _cycle_to_online_friends(client, friends_window)
 
     friends_list_window = await _maybe_get_named_window(friends_window, "listFriends")
-    friends_list_text = await friends_list_window.maybe_text()
+    # v1.3.0 fix: the list was read right after opening it / switching to the online page, before the client filled it
+    # (field log: first Ctrl+8 on P2 -> "No friends online", then the 15 s cooldown). Wait for the text first.
+    friends_list_text = await wait_friend_list_text(friends_list_window)
 
     # no friends online
     if not friends_list_text:
-        raise ValueError("No friends online")
+        raise ValueError(f"No friends online (the online friends list stayed empty for {FRIEND_LIST_FILL_S:.0f}s)")
+    if not _friend_list_entry.search(friends_list_text):
+        logger.debug(f"[tp] friends list text not recognised: {friends_list_text[:300]!r}")
+        raise ValueError("Could not find friend: the online friends list has text but no entry in the expected "
+                         "format (list layout of this client not recognised; text logged at DEBUG)")
 
     right_button = await _maybe_get_named_window(friends_window, "btnArrowDown")
     page_number = await _maybe_get_named_window(friends_window, "PageNumber")

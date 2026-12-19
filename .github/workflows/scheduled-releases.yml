@@ -1,4 +1,4 @@
-# Publishes the prepared draft releases on their scheduled dates (17:00 UTC = 18:00 Europe/Rome).
+# Publishes the prepared draft releases on their scheduled dates (17:00 UTC = 18:00 Europe/Rome), never as Latest.
 # GitHub runs `schedule` triggers only from the default branch (main).
 name: Scheduled releases
 
@@ -71,5 +71,6 @@ jobs:
             exit 0
           fi
 
-          gh release edit "$tag" --draft=false --latest
+          # v1.3.0 (19 Dec 2026) is already the public Latest: these older snapshots are published as history only
+          gh release edit "$tag" --draft=false --latest=false
           gh release view "$tag" --json tagName,isDraft,url

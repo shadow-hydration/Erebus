@@ -1118,11 +1118,12 @@ class Parser:
                     health_arg = self.consume_optional(TokenKind.number)
                     health_expr = NumberExpression(health_arg.value)
                 elif self.tokens[self.i].kind == TokenKind.identifier:
-                    health_ident = self.consume_optional(TokenKind.identifier)
-                    health_expr = IdentExpression(health_ident.literal)
+                    # v1.3.0 fix: a variable as health threshold left health_arg None, so `, mana` was never read
+                    health_arg = self.consume_optional(TokenKind.identifier)
+                    health_expr = IdentExpression(health_arg.literal)
                 else:
                     health_arg = None
-                
+
                 if health_arg is not None:
                     self.skip_comma()
 

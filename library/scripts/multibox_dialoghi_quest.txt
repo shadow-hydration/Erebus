@@ -15,6 +15,7 @@
 # ======================================================================
 
 # ---- IMPOSTAZIONI ----------------------------------------------------
+# Le variabili si usano con il $ davanti (es. sleep $Pausa).
 setvar Pausa = 0.4            # secondi tra un controllo e il successivo
 setvar UsaSpazio = True       # True = preme anche SPAZIO per far scorrere il testo
 # ----------------------------------------------------------------------
@@ -36,10 +37,12 @@ block avanza_dialoghi {
 
 log Dialoghi quest in sincrono - avviato (premi Stop per fermare)
 loop {
-    if any incombat {
-        mass waitforbattle completion
-        sleep 1
+    # battaglia in corso su almeno un client: aspetta che finisca su tutti
+    # (`while` e non `mass waitforbattle completion`, che aspetterebbe prima
+    # che TUTTI i client entrino in battaglia)
+    while any incombat {
+        sleep $Pausa
     }
     call avanza_dialoghi
-    sleep Pausa
+    sleep $Pausa
 }

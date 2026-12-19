@@ -8,12 +8,14 @@
 # Come si usa:
 #   1. Porta tutti i maghi sul cerchio del sigillo / sulla porta del dungeon.
 #   2. Avvia lo script: entra una volta e si ferma (usalo prima di un farm).
+#   Se un client non entra, lo script resta in attesa: premi Stop e riprova.
 # Il pulsante dell'avviso e' ['MessageBoxModalWindow', 'messageBoxBG',
 # 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton']: viene
 # premuto solo dove la finestra e' visibile.
 # ======================================================================
 
 # ---- IMPOSTAZIONI ----------------------------------------------------
+# Le variabili si usano con il $ davanti (es. sleep $Pausa).
 setvar AttesaAvviso = 1.0     # secondi per far comparire l'avviso dopo X
 setvar AttesaArrivo = 1.5     # secondi dopo il caricamento, prima di muoversi
 # ----------------------------------------------------------------------
@@ -28,11 +30,12 @@ block conferma_avviso {
 block entra_tutti {
     mass waitforfree                  # nessuno in battaglia / dialogo / caricamento
     mass sendkey X, 0.2               # interazione con il sigillo su tutti i client
-    sleep AttesaAvviso
+    sleep $AttesaAvviso
     call conferma_avviso
-    mass waitforzonechange            # aspetta che il cambio zona inizi ...
-    mass waitforzonechange completion # ... e che finisca su TUTTI i client
-    sleep AttesaArrivo
+    # aspetta che il cambio zona inizi E finisca su TUTTI i client (una sola
+    # riga: `completion` contiene gia' l'attesa dell'inizio)
+    mass waitforzonechange completion
+    sleep $AttesaArrivo
 }
 
 log Ingresso dungeon - entro con tutti i client

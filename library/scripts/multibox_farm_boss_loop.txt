@@ -15,6 +15,7 @@
 # ======================================================================
 
 # ---- IMPOSTAZIONI ----------------------------------------------------
+# Le variabili si usano con il $ davanti (es. sleep $Pausa).
 setvar AttesaAvviso = 1.0     # secondi per l'avviso "Vuoi entrare?"
 setvar Riposo = 3             # secondi di pausa tra un giro e il successivo
 # ----------------------------------------------------------------------
@@ -22,12 +23,11 @@ setvar Riposo = 3             # secondi di pausa tra un giro e il successivo
 block entra {
     mass waitforfree
     mass sendkey X, 0.2
-    sleep AttesaAvviso
+    sleep $AttesaAvviso
     if any windowvisible ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton'] {
         mass clickwindow ['MessageBoxModalWindow', 'messageBoxBG', 'messageBoxLayout', 'AdjustmentWindow', 'Layout', 'centerButton']
     }
-    mass waitforzonechange
-    mass waitforzonechange completion
+    mass waitforzonechange completion # inizio E fine del cambio zona su tutti
     sleep 1.5
 }
 
@@ -37,10 +37,10 @@ block combatti {
         mass waitforfree
         mass tp closestmob            # tutti sul nemico piu' vicino
         sleep 1
-        if any incombat {
-            mass waitforbattle completion
-            sleep 1.5
+        while any incombat {          # fine della battaglia su TUTTI i client
+            sleep 0.5
         }
+        sleep 1.5
     }
 }
 
@@ -58,5 +58,5 @@ loop {
     call combatti
     call esci
     mass usepotion 45, 25             # vita < 45% o mana < 25%: pozione
-    sleep Riposo
+    sleep $Riposo
 }

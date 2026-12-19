@@ -634,7 +634,7 @@ def test_version_locales_readme_and_schedule():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert f"**Version {APP_VERSION}**" in readme and "### New in 1.2.5" in readme
     sched = (ROOT / "RELEASE_SCHEDULE.md").read_text(encoding="utf-8")
-    assert "v1.2.5" in sched and "4 mar 2027" in sched and "### v1.2.5: 4 mar 2027" in sched
+    assert "### v1.2.5 (inclusa in v1.3.0, 19 dic 2026)" in sched      # 19 dic 2026: folded into v1.3.0
 
 
 def test_no_wizwalker_in_new_code():

@@ -420,9 +420,16 @@ def test_farm_template_uses_loop_and_sync_waits_for_every_client():
     farm = (lib / "multibox_farm_boss_loop.txt").read_text(encoding="utf-8")
     assert "\nloop {" in farm and "call entra" in farm and "call esci" in farm
     sync = (lib / "multibox_sync_combattimento.txt").read_text(encoding="utf-8")
-    assert "mass waitforbattle completion" in sync and "except p1 teleport p1" in sync
+    assert "while any incombat {" in sync and "except p1 teleport p1" in sync
     dg = (lib / "multibox_ingresso_dungeon.txt").read_text(encoding="utf-8")
     assert "mass waitforzonechange completion" in dg and "centerButton" in dg
+    for text in (farm, sync, dg, (lib / "multibox_dialoghi_quest.txt").read_text(encoding="utf-8")):
+        code = [ln.split("#")[0].strip() for ln in text.splitlines()]
+        # `X completion` already waits for the start: `waitforzonechange` + `... completion` = two zone changes
+        assert "mass waitforzonechange" not in code
+        # `mass waitforbattle completion` first waits until EVERY client is in battle: never in these scripts
+        assert "mass waitforbattle completion" not in code
+        assert not [ln for ln in code if ln.startswith("sleep ") and ln[6:7].isalpha()]   # variables as $Name
     quest = (lib / "multibox_dialoghi_quest.txt").read_text(encoding="utf-8")
     assert "mass clickwindow ['WorldView', 'wndDialogMain', 'btnRight']" in quest
 

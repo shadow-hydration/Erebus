@@ -23,8 +23,7 @@ setvar SigilCooldown = 3             # seconds to wait before re-entering
 block enter_dungeon {
     log entering dungeon
     mass sendkey X, 0.2
-    mass waitforzonechange
-    mass waitforzonechange completion
+    mass waitforzonechange completion   # start AND end of the zone change on every client
     sleep 1.5
 }
 
@@ -38,7 +37,9 @@ block fight_everything {
         mass tp closestmob
         sleep 1
         if any incombat {
-            mass waitforbattle completion
+            while any incombat {   # until no client is in battle (completion first waits for ALL to join)
+                sleep 0.5
+            }
             sleep 1.5
         } else {
             break
@@ -58,8 +59,7 @@ block leave_dungeon {
         sleep 0.5
         mass sendkey X, 0.2
     }
-    mass waitforzonechange
-    mass waitforzonechange completion
+    mass waitforzonechange completion   # start AND end of the zone change on every client
     sleep 1
 }
 
@@ -82,7 +82,7 @@ block one_run {
     call leave_dungeon
     call recover
     endtimer run
-    sleep SigilCooldown
+    sleep $SigilCooldown
 }
 
 log Dungeon farmer started

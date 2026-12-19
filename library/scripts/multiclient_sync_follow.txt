@@ -30,7 +30,9 @@ block dialogue_sync {
 
 block fight_sync {
     if any incombat {
-        mass waitforbattle completion
+        while any incombat {   # until no client is in battle (completion first waits for ALL to join)
+            sleep 0.5
+        }
         sleep 1
     }
 }
@@ -49,5 +51,5 @@ loop {
             call catch_up
         }
     }
-    sleep FollowDelay
+    sleep $FollowDelay
 }

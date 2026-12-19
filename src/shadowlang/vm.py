@@ -63,6 +63,31 @@ class VMError(Exception):
 
 MIN_LOOP_PERIOD_S = 0.02      # v1.3.0: shortest time between two iterations of one loop (see VM._loop_pace)
 
+VAR_HINT = ("write a number (sleep 0.5) or a variable set with setvar before this line "
+            "(setvar Pausa = 0.5, then sleep $Pausa or sleep Pausa)")
+
+
+def as_number(value, what: str) -> float:
+    """v1.3.0: a numeric argument (sleep / sendkey time / usepotion / teleport pN ...) as float, or a readable VMError.
+    Before, `sleep Pausa` reached float('Pausa') and stopped the bot with a bare ValueError."""
+    if isinstance(value, bool):
+        raise VMError(f"{what}: '{value}' is a True/False value, not a number - {VAR_HINT}")
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value.strip())
+        except ValueError:
+            pass
+    raise VMError(f"{what}: '{value}' is not a number - {VAR_HINT}")
+
+
+def _as_bool_like(value):
+    """'true' / 'false' strings (old setvar values) compare equal to True / False."""
+    if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+        return value.strip().lower() == "true"
+    return value
+
 
 class UntilInfo:
     def __init__(self, expr: Expression, id: int, exit_point: int, stack_size: int):
@@ -148,6 +173,23 @@ class VM:
         self._last_back_jump = loop.time()
 
     
+    async def value_of(self, expression, client=None):
+        """v1.3.0: value of an argument with setvar variables resolved. A bare identifier (`Pausa`) or `$Pausa` that
+        names a setvar variable gives its value (as `log Pausa` and every mass/pN command already did); any other
+        bare identifier stays its own text (key names, window names...). Everything else goes through eval()."""
+        if isinstance(expression, IdentExpression):
+            name = expression.ident[1:] if expression.ident.startswith("$") else expression.ident
+            if name in self._constants:
+                return self._constants[name]
+            return expression.ident
+        value = await self.eval(expression, client)
+        if isinstance(value, str) and value.startswith("$") and value[1:] in self._constants:
+            return self._constants[value[1:]]
+        return value
+
+    async def number_of(self, expression, what: str, client=None) -> float:
+        return as_number(await self.value_of(expression, client), what)
+
     async def define_constant(self, name, value):
         # Special handling for Keycode constants
         if isinstance(value, str) and hasattr(Keycode, value):
@@ -959,16 +1001,15 @@ class VM:
                         return self._constants[constant_name]
                     raise VMError(f"Unknown constant: {constant_name}")
 
-                expected_value = await self.eval(expression.value)
+                expected_value = _as_bool_like(await self.value_of(expression.value))
 
                 if constant_name in self._constants:
-                    actual_value = self._constants[constant_name]
-                    if isinstance(expected_value, bool) and isinstance(actual_value, str):
-                        if actual_value.lower() == "true":
-                            actual_value = True
-                        elif actual_value.lower() == "false":
-                            actual_value = False
-                    
+                    actual_value = _as_bool_like(self._constants[constant_name])
+                    if isinstance(actual_value, (int, float)) and isinstance(expected_value, str):
+                        try:                                    # `setvar N = 3` ... `if N = '3'`
+                            expected_value = float(expected_value)
+                        except ValueError:
+                            pass
                     return actual_value == expected_value
                 return False
             case RangeMinExpression():
@@ -1292,7 +1333,7 @@ class VM:
         async def eval_arg(arg, client):
             if isinstance(arg, Expression):
                 if isinstance(arg, IdentExpression):
-                    constant_name = arg.ident
+                    constant_name = arg.ident[1:] if arg.ident.startswith("$") else arg.ident   # v1.3.0: `$Name` too
                     if constant_name in self._constants:
                         return self._constants[constant_name]
                     else:
@@ -1440,7 +1481,7 @@ class VM:
                             for client in clients:
                                 tg.create_task(friend_teleport(client, name=name))
                         case TeleportKind.client_num:
-                            num = await eval_arg(args[-1], clients[0])
+                            num = int(as_number(await eval_arg(args[-1], clients[0]), "teleport pN"))
                             target_client = self.player_by_num(num)
                             if target_client is None:
                                 raise VMError(f"teleport to p{num}: there is no client p{num}")
@@ -1512,7 +1553,7 @@ class VM:
                 async with asyncio.TaskGroup() as tg:
                     for client in clients:
                         key = await eval_arg(args[0], client)
-                        time = 0.1 if args[1] is None else await eval_arg(args[1], client)
+                        time = 0.1 if args[1] is None else as_number(await eval_arg(args[1], client), "sendkey")
                         tg.create_task(client.send_key(key, time))
             case "usepotion":
                 args = instruction.data[2]
@@ -1520,8 +1561,8 @@ class VM:
                 
                 for client in clients:
                     if len(args) > 0:
-                        health_num = await eval_arg(args[0], client)
-                        mana_num = await eval_arg(args[1], client)
+                        health_num = int(as_number(await eval_arg(args[0], client), "usepotion (health %)"))
+                        mana_num = int(as_number(await eval_arg(args[1], client), "usepotion (mana %)"))
                         
                         async def _use_potion_if_needed(client, health_threshold, mana_threshold):
                             async with client.mouse_handler:
@@ -1662,7 +1703,7 @@ class VM:
                 logger.debug("Bot Restarted")
             case InstructionKind.declare_constant:
                 name, expr = instruction.data
-                value = await self.eval(expr)
+                value = await self.value_of(expr)          # `setvar A = True` -> True, `setvar B = A` -> A's value
                 await self.define_constant(name, value)
                 self.current_task.ip += 1
             case InstructionKind.set_timer:
@@ -1692,12 +1733,9 @@ class VM:
                 logger.debug("Bot Killed")
             case InstructionKind.sleep:
                 assert instruction.data != None
-                time = await self.eval(instruction.data)
-
-                if isinstance(time, (int, str)):
-                    time = float(time)
-                
-                await asyncio.sleep(time)
+                # v1.3.0 fix: `sleep Pausa` (bare setvar name) reached float('Pausa') -> ValueError on the first loop
+                time = await self.number_of(instruction.data, "sleep")
+                await asyncio.sleep(max(0.0, time))
                 self.current_task.ip += 1
             case InstructionKind.jump:
                 assert type(instruction.data) == int

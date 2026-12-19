@@ -12,14 +12,17 @@
 # ======================================================================
 
 # ---- IMPOSTAZIONI ----------------------------------------------------
+# Le variabili si usano con il $ davanti (es. sleep $Pausa).
 setvar Pausa = 0.5            # secondi tra un controllo e il successivo
 setvar AttesaBottino = 1.5    # secondi dopo la battaglia (animazioni, bottino)
 setvar Pozioni = True         # True = beve una pozione se la vita e' bassa
 # ----------------------------------------------------------------------
 
 block dopo_battaglia {
-    mass waitforbattle completion     # TUTTI i client hanno finito la battaglia
-    sleep AttesaBottino
+    while any incombat {              # finche' almeno un client e' in battaglia
+        sleep $Pausa
+    }
+    sleep $AttesaBottino
     mass waitforfree                  # nessun dialogo / caricamento in corso
     if Pozioni = True {
         mass usepotion 45, 25         # vita sotto il 45% o mana sotto il 25%
@@ -39,5 +42,5 @@ loop {
         call dopo_battaglia
         log tutti pronti - si riparte
     }
-    sleep Pausa
+    sleep $Pausa
 }

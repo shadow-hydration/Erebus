@@ -87,6 +87,21 @@ User data lives in `%APPDATA%\Erebus` (override with the `EREBUS_HOME` environme
 - **4 multibox scripts** seeded in `Documents\Script` (never over a user file): `multibox_dialoghi_quest.txt`,
   `multibox_ingresso_dungeon.txt`, `multibox_sync_combattimento.txt`, `multibox_farm_boss_loop.txt` (ShadowLang,
   commented in Italian, 2–4 accounts).
+- **ShadowLang variables in numeric arguments**: `sleep Pausa` stopped every script that used it with *ValueError:
+  could not convert string to float: 'Pausa'* (the VM evaluated a bare identifier to its own text).
+  `sleep` / `sendkey` / `usepotion` / `teleport pN` now resolve a `setvar` variable written `$Name` (recommended)
+  or `Name`, and an unknown name is a readable `VMError`; `setvar X = True` stores True; `usepotion Var, 20` reads
+  the second threshold too. See `library/README.md` → *Variables* and *Waits*.
+- **Script waits**: `waitforzonechange completion` already waits for the start of the zone change, so the
+  `waitforzonechange` line before it made the scripts wait for a second zone change; the end of a battle is awaited
+  with `while any incombat` (`waitforbattle completion` first waits for every client to be in battle). Fixed in the
+  4 multibox scripts, `dungeon_farmer.txt`, `multiclient_sync_follow.txt`, `template_dg_loop.txt`;
+  `tests/test_v130_multibox_run.py` runs them on a mocked VM.
+- **Friend TP (Ctrl+8)**: the online friends list is read once the client filled it (up to 3 s: the first press used
+  to read it empty → *No friends online* + 15 s cooldown); p1 is looked up by character name, then by friend icon
+  1/50; the error says what is missing; the hotkey retries after 3 s.
+- **Hotkey diagnostics**: a read-only key-state probe logs why a bound combination did not reach Erebus (keypad digit
+  instead of the number row, no Wizard101 window in front, Windows delivered no hotkey message).
 
 ### New in 1.2.5
 - **Combat Cam, smooth at 60 / 90 / 120 Hz** (Camera page → Combat Orbit Cam). The old spectator orbit wrote the

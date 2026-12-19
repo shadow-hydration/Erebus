@@ -473,9 +473,19 @@ async def friend_teleport_sync(clients: list[erebus_core.Client], debug: bool):
     if not child_clients:
         logger.warning("Friend TP: only one client hooked, nobody to teleport")
         return
+    # v1.3.0: p1 is looked up by its character name first (no hand-set friend icon needed), then by icon 1/50
+    leader_name = ""
+    try:
+        from src.character_name import read_character_name
+        leader_name = await asyncio.wait_for(read_character_name(clients[0]), 3.0)
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:
+        logger.debug(f"Friend TP: p1 name not readable ({e}); using friend icon 1/50")
     for p in child_clients:
         try:
-            await _tp_guard.friend_teleport(p, icon_list=1, icon_index=50)
+            how = await _tp_guard.friend_tp_to_leader(p, leader_name)
+            logger.info(f"[tp] Friend TP {client_registry.label(p.window_handle)} -> p1 ok (found by {how})")
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -1152,6 +1162,7 @@ async def main():
             if action_id != "kill_tool" and settings.get_setting('hotkeys_enabled') is False:
                 return                                    # Settings -> Keybinds -> Enable Hotkeys is off
             _b = _active_bindings.get(action_id) or {}
+            _press_probe.fired(action_id)
             logger.info(f"[hotkey] triggered {'+'.join([*_b.get('modifiers', []), str(_b.get('key', '?'))])} -> {action_id}")
             gui_send_queue.put(
                 shadowgui.GUICommand(shadowgui.GUICommandType.InvokeAction, action_id)
@@ -1167,9 +1178,13 @@ async def main():
     _typing_poller = hotkey_bindings.TypingKeyPoller(lambda: any(c.is_foreground for c in walker.clients))
 
     _FREECAM_ACTIONS = {"toggle_freecam", "freecam_tp"}
+    # v1.3.0: logs why a bound combo (e.g. Ctrl+9) was pressed but never `[hotkey] triggered` (read-only key states)
+    _press_probe = hotkey_bindings.PressProbe(lambda: settings.get_hotkeys(),
+                                              lambda aid: bool(hotkey_status) and aid in _active_bindings)
 
     async def enable_hotkeys(exclude_freecam: bool = False, debug: bool = False):
         global hotkey_status
+        _press_probe.start()
         if not hotkey_status:
             if debug:
                 logger.debug("Client selected, starting hotkey listener.")

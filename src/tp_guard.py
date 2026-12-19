@@ -155,3 +155,40 @@ async def friend_teleport(client, *, name: str = None, icon_list: int = None, ic
             await teleport(client, name=name, icon_list=icon_list, icon_index=icon_index)
 
     return await g.run(key, client_label(client), target, _do)
+
+
+# ---------------------------------------------------------------- v1.3.0: the Friend TP hotkey (Ctrl+8)
+LEADER_ICON = (1, 50)           # the friend icon the old hotkey looked for (it had to be given to p1 by hand)
+# a key press is a deliberate retry: short cooldown, so the 2nd press is not lost in the 15 s anti-loop window
+HOTKEY_GUARD = FriendTpGuard(attempts=2, backoff=(1.0,), cooldown=(3.0,))
+
+
+async def friend_tp_to_leader(client, leader_name: str = "", *, guard: FriendTpGuard = None, teleport=None) -> str:
+    """Teleport `client` to p1 through its friends list: by p1's character name first (no special friend icon needed),
+    then by friend icon 1/50 (the old convention). Returns how it was found; raises TeleportFailed with a readable
+    reason that says what to check."""
+    from src.window_click import client_label
+    g = guard or HOTKEY_GUARD
+    tried = []
+    leader_name = (leader_name or "").strip()
+    if leader_name:
+        try:
+            await friend_teleport(client, name=leader_name, guard=g, teleport=teleport)
+            return "name"
+        except TeleportFailed as e:
+            tried.append(str(e))
+            if "no friends online" in str(e).lower():
+                raise TeleportFailed(f"Friend TP {client_label(client)}: its online friends list is empty - p1 must be "
+                                     f"in {client_label(client)}'s friends list and online ({e})") from e
+            if "could not find friend" not in str(e).lower():
+                raise
+    try:
+        await friend_teleport(client, icon_list=LEADER_ICON[0], icon_index=LEADER_ICON[1], guard=g, teleport=teleport)
+        return "icon"
+    except TeleportFailed as e:
+        hint = (f"p1 ({leader_name}) is not in its online friends list and no friend has icon "
+                f"{LEADER_ICON[0]}/{LEADER_ICON[1]}" if leader_name else
+                f"p1's name is unknown and no friend has icon {LEADER_ICON[0]}/{LEADER_ICON[1]}")
+        if "no friends online" in str(e).lower():
+            hint = "its online friends list is empty - p1 must be its friend and online"
+        raise TeleportFailed(f"Friend TP {client_label(client)}: {hint} ({e})") from e

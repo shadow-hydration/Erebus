@@ -104,6 +104,112 @@ class TypingKeyPoller:
             self._task = None
 
 
+_VK_NAMES = {"ZERO": 0, "ONE": 1, "TWO": 2, "THREE": 3, "FOUR": 4, "FIVE": 5, "SIX": 6, "SEVEN": 7, "EIGHT": 8,
+              "NINE": 9}
+VK_NUMPAD0, VK_SHIFT, VK_CONTROL, VK_MENU = 0x60, 0x10, 0x11, 0x12
+
+
+class PressProbe:
+    """v1.3.0 diagnostics for RegisterHotKey bindings (Ctrl+9 = toggle_combat was bound but never `[hotkey] triggered`
+    in the field log). Watches the PHYSICAL state of each bound combo (GetAsyncKeyState, read-only, never consumes a
+    key) and logs once in a while why a press did not reach Erebus:
+      * hotkeys were off (no Wizard101 window in front -> `Client not selected, stopping hotkey listener`);
+      * the numeric-keypad digit was pressed (the binding is the top-row digit);
+      * the combo was pressed while registered but Windows delivered no WM_HOTKEY (another program / layout took it).
+    `fired(action_id)` must be called by the hotkey callback."""
+
+    GRACE_S = 0.7          # WM_HOTKEY + the listener's 0.1 s polls arrive well within this
+    QUIET_S = 10.0         # at most one line per action and reason in this window
+
+    def __init__(self, bindings, is_live, key_state=None, clock=None, log=None):
+        import time as _t
+        self._bindings, self._is_live = bindings, is_live
+        self._state = key_state or TypingKeyPoller._win_state
+        self._clock = clock or _t.monotonic
+        self._log = log or logger.warning
+        self._down, self._pad_down, self._pending, self._fired, self._said = {}, {}, {}, {}, {}
+        self._task = None
+
+    @staticmethod
+    def _combo(binding: dict):
+        try:
+            vk = int(keycode_of(binding).value)
+        except Exception:
+            return None
+        mods = {str(m).strip().upper() for m in binding.get("modifiers") or []}
+        digit = _VK_NAMES.get(str(binding.get("key", "")).strip().upper())
+        pad = VK_NUMPAD0 + digit if digit is not None else None
+        return vk, pad, ("CTRL" in mods, "ALT" in mods, "SHIFT" in mods)
+
+    def fired(self, action_id: str):
+        self._fired[action_id] = self._clock()
+
+    def _say(self, action_id: str, reason: str, text: str):
+        now = self._clock()
+        key = (action_id, reason)
+        if now - self._said.get(key, -1e9) >= self.QUIET_S:
+            self._said[key] = now
+            self._log(f"[hotkeys] {text}")
+
+    def tick(self) -> list:
+        """One poll; returns the (action_id, reason) lines logged."""
+        out = []
+        now = self._clock()
+        mods_now = (self._state(VK_CONTROL), self._state(VK_MENU), self._state(VK_SHIFT))
+        for aid, binding in list((self._bindings() or {}).items()):
+            if not binding or is_typing_key(binding):          # typing keys are polled, not RegisterHotKey'd
+                continue
+            combo = self._combo(binding)
+            if combo is None:
+                continue
+            vk, pad, want = combo
+            mods_ok = tuple(bool(m) for m in mods_now) == want
+            pressed = bool(self._state(vk)) and mods_ok
+            if pressed and not self._down.get(aid):
+                self._pending[aid] = (now, bool(self._is_live(aid)))
+            self._down[aid] = pressed
+            if pad is not None:
+                pad_pressed = bool(self._state(pad)) and mods_ok
+                if pad_pressed and not self._pad_down.get(aid):
+                    self._say(aid, "numpad", f"{describe(binding)} ({aid}): the numeric keypad "
+                              f"{binding.get('key')} was pressed - this binding is the {binding.get('key')} key of the "
+                              f"number row above the letters")
+                    out.append((aid, "numpad"))
+                self._pad_down[aid] = pad_pressed
+            p = self._pending.get(aid)
+            if p and now - p[0] >= self.GRACE_S:
+                del self._pending[aid]
+                if self._fired.get(aid, -1e9) >= p[0] - 0.05:
+                    continue
+                if not p[1]:
+                    self._say(aid, "off", f"{describe(binding)} ({aid}) pressed while hotkeys were off: no Wizard101 "
+                              f"window was in front (click the game window first)")
+                    out.append((aid, "off"))
+                else:
+                    self._say(aid, "lost", f"{describe(binding)} ({aid}) pressed and registered, but Windows delivered "
+                              f"no hotkey message in {self.GRACE_S:.1f}s - another program or the keyboard layout may "
+                              f"use this combination; try another key in Settings > Keybinds")
+                    out.append((aid, "lost"))
+        return out
+
+    async def _run(self, interval: float = 0.05):
+        while True:
+            try:
+                self.tick()
+            except Exception as e:                      # diagnostics never break the backend
+                logger.debug(f"[hotkeys] press probe: {e!r}")
+            await asyncio.sleep(interval)
+
+    def start(self):
+        if self._task is None or self._task.done():
+            self._task = asyncio.get_running_loop().create_task(self._run())
+
+    def stop(self):
+        if self._task is not None:
+            self._task.cancel()
+            self._task = None
+
+
 async def register_all(listener, hotkeys: dict, make_callback, skip=(), exclude=(), poller=None) -> dict:
     """Register every non-empty binding; returns {action_id: binding} of those that took effect.
     Failures are logged as warnings (they used to be silent) and never stop the others."""

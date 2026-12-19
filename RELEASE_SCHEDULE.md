@@ -1,111 +1,42 @@
-# Erebus: piano rilasci settimanali (dopo v1.1.0)
+# Erebus: piano rilasci (ogni 4 giorni, dal 19 dic 2026)
 
-Documento locale. Niente di quanto descritto qui è stato pushato, taggato o pubblicato: ogni passo Git/GitHub sotto
-va eseguito a mano, al momento giusto.
+Piano aggiornato il **19 dic 2026**: **v1.3.0** esce oggi come release pubblica e contiene tutto il lavoro delle
+versioni intermedie v1.1.1 -> v1.2.5 (non escono più da sole: la catena locale `v1.1.0 -> ... -> v1.3.0` è lineare e
+v1.3.0 ne è la cima). Da qui una release **ogni 4 giorni** (cadenza 3-5 giorni), alle 17:00 UTC (18:00 in Italia).
 
-- **v1.1.0** esce da sola giovedì **31 dic 2026, 17:00 UTC** (bozza già su GitHub, pubblicata da
-  `.github/workflows/scheduled-releases.yml`). Branch `v1.1.0` = `3ecd3c6`.
-- Dopo, **una release a settimana, il giovedì alle 17:00 UTC** (18:00 in Italia), a partire dalla prima settimana di
-  gennaio 2027.
-- I branch locali sono una catena lineare: `v1.1.0 → v1.1.1 → v1.1.2 → v1.1.3 → v1.2.0 → v1.2.1 → v1.2.2 → v1.2.3 →
-  v1.2.4 → v1.2.5 → v1.3.0`.
-  Ogni release è lo snapshot del suo branch.
+| # | Data | Versione | Contenuto previsto |
+|---|---|---|---|
+| 0 | **sab 19 dic 2026** | **v1.3.0** | rilascio pubblico (UI compatta, barra Missioni/Mondo, Combat Cam *Segui i lanci*, 4 script multibox, fix ShadowLang / Friend TP / diagnostica Ctrl+9) |
+| 1 | **mer 23 dic 2026** | v1.3.1 | offset `[combat-cam]` del client IT dal log di un duello reale; nomi reali di finestre / pulsanti usati dagli script |
+| 2 | **dom 27 dic 2026** | v1.3.2 | rifiniture UX multibox, eventuali tasti rapidi senza script, polish della regia |
+| 3 | **gio 31 dic 2026** | v1.3.3 | bugfix dal feedback dei tester; controllo della build completa, incluso `wizpatch.exe` |
+| 4 | **lun 4 gen 2027** | v1.4.0 | prossimo blocco di nuove funzionalità |
 
-| # | Data (giovedì, 17:00 UTC) | Versione | Branch | Commit |
-|---|---|---|---|---|
-| 0 | 31 dic 2026 | v1.1.0 | `v1.1.0` | `3ecd3c6445495ece16b0b3051a6aa52a97041095` |
-| 1 | **7 gen 2027** | v1.1.1 | `v1.1.1` | `8f95a0be3b681f46a619b9157d0a522c2712bc3b` |
-| 2 | **14 gen 2027** | v1.1.2 | `v1.1.2` | `24eb63534720aa28f30e978605ed07eedf2e927d` |
-| 3 | **21 gen 2027** | v1.1.3 | `v1.1.3` | `942bf81248755c50cf8cf06f5629cb8abddfb5b0` |
-| 4 | **28 gen 2027** | v1.2.0 | `v1.2.0` | `7fbbb462d3e88bb4a9b166f8f3b805d3dc3cb1ff` |
-| 5 | **4 feb 2027** | v1.2.1 | `v1.2.1` | `c80954c256bae11f1d91821b2ca2146dd2cd64f5` |
-| 6 | **11 feb 2027** | v1.2.2 | `v1.2.2` | `0c2e34d5757971c0a2fb9e1893153ec2467007c0` |
-| 7 | **18 feb 2027** | v1.2.3 | `v1.2.3` | `89b8c52` (cima del branch: funzionalità `9600025` + questo file) |
-| 8 | **25 feb 2027** | v1.2.4 | `v1.2.4` | `9515ff5d39c4d066d72cdc76ed01ac0520d0c964` (funzionalità) + il commit di questo file in cima al branch |
-| 9 | **4 mar 2027** | v1.2.5 | `v1.2.5` | `7045a5a16d2db7283ce22752c56d6e6fe9c8f0d9` (funzionalità) + il commit di questo file in cima al branch |
-| 10 | **11 mar 2027** | v1.3.0 | `v1.3.0` | cima del branch `v1.3.0` (rileggila con `git rev-parse v1.3.0` prima del tag) |
+Le date e i contenuti da v1.3.1 in poi sono un piano, non un impegno: ogni release esce solo con `pytest`,
+`tests/gui_smoke.py` e `build_exe.bat` verdi.
 
-> Se applichi i fix anticipati qui sotto, gli hash da v1.1.1 a v1.2.0 cambiano: rileggili con
-> `git rev-parse v1.1.1 v1.1.2 ...` prima di creare i tag.
+Bozze storiche già su GitHub: **v1.0.1** (dom 20 dic 2026), **v1.0.2** (gio 24 dic 2026) e **v1.1.0** (gio 31 dic 2026)
+escono alle date previste da `.github/workflows/scheduled-releases.yml` (17:00 UTC) solo come storico, con
+`--latest=false`: la release "Latest" (quella che legge l'avviso aggiornamenti dell'app) resta v1.3.0.
 
 ---
 
-## Anticipare i due fix nella prima uscita dopo v1.1.0 (v1.1.1, 7 gen)
+## Come pubblicare (ogni 4 giorni)
 
-Due fix escono solo in v1.2.1 / v1.2.2 (4 e 11 feb). Per non aspettare fino a febbraio, si possono portare in v1.1.1.
-**Vanno poi riportati anche su v1.1.2, v1.1.3 e v1.2.0**: quei branch derivano dal commit di v1.1.1 di oggi e non li
-riceverebbero, quindi le release del 14, 21 e 28 gen tornerebbero indietro. Da v1.2.1 / v1.2.2 in poi i fix ci sono già.
-
-### A. Blocco mouse / clic sul Negozio di Corone (da `0c2e34d`, v1.2.2)
-
-File: `src/erebus_core/mouse_handler.py` (intero), `tests/test_v122_mouseless_guard.py` (nuovo) e piccoli hunk in
-`erebus.py`, `src/combat_supervisor.py` e `src/sigil.py` (`runner_paused()` e rilascio dell'hook all'arresto).
-**Non** fare `git cherry-pick 0c2e34d` intero: porterebbe anche il bump di versione 1.2.2, il README e i test di
-versione, con conflitti.
-
-```powershell
-git switch v1.1.1
-git checkout 0c2e34d -- src/erebus_core/mouse_handler.py tests/test_v122_mouseless_guard.py
-git diff 0c2e34d^ 0c2e34d -- erebus.py src/combat_supervisor.py src/sigil.py > $env:TEMP\mouse.patch
-git apply -3 $env:TEMP\mouse.patch
-.venv\Scripts\python -m pytest -q -p no:cacheprovider
-git commit -am "v1.1.1: no Crown Shop clicks / frozen mouse after fleeing a dungeon (from 1.2.2)"
-```
-
-Verificato il 18 dic 2026 su copie temporanee dei branch:
-- la patch si applica senza conflitti su v1.1.1, v1.1.2, v1.1.3 e v1.2.0;
-- su v1.1.1 `tests/test_v122_mouseless_guard.py` passa.
-
-Le sole altre rosse di quella prova sono 9 test di `test_automation_pack.py`, rossi anche senza patch: in una copia
-pulita mancano i preset non tracciati.
-
-### B. HUD lontano dal pulsante del Negozio di Corone (offset di `c80954c`, v1.2.1)
-
-v1.1.0 non ha l'HUD in alto a sinistra: nasce in v1.1.1 con offset `(12, 8)`, che copre il pulsante Corone. Quindi il
-fix ha senso da v1.1.1 in poi. In v1.2.1 si accompagna ai campi `HUD offset X / Y` in Impostazioni, ma il fix minimo è
-il default:
-
-- `src/overlay_prefs.py`: `HUD_DEFAULT_OFFSET = (124, 8)`
-- `src/settings_manager.py`: `"hud_offset": [124, 8],`
-- test che fissano il vecchio valore, in `tests/test_v111_radar_overlays.py`:
-  - riga ~211: `[12, 8]` → `[124, 8]`
-  - righe ~324, ~342, ~356: `(112, 58)` → `(224, 58)`
-
-```powershell
-git commit -am "v1.1.1: HUD default offset 124,8 (clear of the Crown Shop button, from 1.2.1)"
-```
-
-Chi passa da v1.1.0 non ha mai salvato `hud_offset`, quindi prende subito 124, 8. v1.2.1 considera `[12, 8]` un vecchio
-default e non una scelta dell'utente, mentre `[124, 8]` resta com'è: il passaggio a v1.2.1 è pulito.
-
-### C. Riportare A + B su v1.1.2, v1.1.3, v1.2.0
-
-Su ogni branch ripetere A (stessi comandi) e B (stesse 2 righe + gli stessi test; in v1.1.2+ cercare `12, 8` e
-`112, 58` anche negli altri `tests/test_v11*`). Poi eseguire `pytest`, `gui_smoke` e `build_exe.bat` per ognuno.
-
-In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
-`git rebase --update-refs --onto v1.1.1 8f95a0b v1.2.3`. Ci saranno conflitti in v1.2.1 (`overlay_prefs.py`,
-`settings_manager.py`) e v1.2.2 (`mouse_handler.py`): risolverli tenendo la versione del commit riapplicato.
-
----
-
-## Come pubblicare ogni settimana (da fare a mano, non eseguito)
-
-1. Controlla il branch: `pytest`, `tests/gui_smoke.py` EN + IT (classico e Liquid Glass 3D), `build_exe.bat`,
-   `dist\erebus\erebus.exe --smoke-test 5`.
-2. Il repo pubblico ha solo snapshot puliti (vedi le note di v1.0.x/v1.1.0): niente commit di storia privata, niente
-   nomi reali di personaggi. Crea il commit snapshot come per v1.1.0.
-3. Tag annotato: `git tag -a -m "Erebus vX.Y.Z" vX.Y.Z <sha>`. Push solo come `refs/tags/vX.Y.Z:refs/tags/vX.Y.Z`
-   (il nome del tag coincide con quello del branch).
-4. Release in bozza con zip + `.sha256`. Per l'uscita automatica del giovedì aggiungi a
-   `.github/workflows/scheduled-releases.yml` (su `main`) il cron `0 17 <g> <m> *` e il tag nel `case`: oggi conosce
-   solo v1.0.1 / v1.0.2 / v1.1.0.
+1. Controlla il branch: `pytest`, `tests/gui_smoke.py` EN + IT (classico e Liquid Glass 3D) a 1100x700 e 1000x650
+   (`SMOKE_SIZES`), `build_exe.bat`.
+2. Il repo pubblico non riceve mai commit della storia privata né nomi reali di personaggi (test e documenti usano
+   nomi di fantasia): controlla `git log` / `git grep` del range che stai per pubblicare.
+3. Tag annotato: `git tag -a -m "Erebus vX.Y.Z" vX.Y.Z <sha>`. Push come `refs/tags/vX.Y.Z:refs/tags/vX.Y.Z`
+   (il nome del tag coincide con quello del branch) e `main` portato avanti in fast-forward sulla release pubblicata.
+4. Release su GitHub `Erebus vX.Y.Z` con `erebus-vX.Y.Z-win64.zip` (contenuto di `dist\erebus`) +
+   `erebus-vX.Y.Z-win64.zip.sha256` (`<hex>  <nome>`), note EN come le precedenti e sezione "Da verificare in gioco".
 
 ---
 
 ## Changelog per gli utenti
 
-### v1.1.1: 7 gen 2027
+### v1.1.1 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - Radar: trascina la mappa in ogni direzione, zoom sotto il cursore, pulsante *Ricentra* (o doppio clic, Home, C) e
@@ -129,7 +60,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - *(If the early fixes are applied)* no more Crown Shop clicks or frozen mouse after fleeing a dungeon; HUD moved to
   124 px from the edge, clear of the Crown Shop button.
 
-### v1.1.2: 14 gen 2027
+### v1.1.2 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - **Radar 3D**: vista con camera orbitale, pan, zoom, ricentra, segui la direzione, griglia; da qui selezione,
@@ -148,7 +79,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - New **Liquid Glass 3D** theme (intensity, tint, Windows Acrylic/Mica backdrop).
 - HUD transparent by default (outlined text), adjustable opacity.
 
-### v1.1.3: 21 gen 2027
+### v1.1.3 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - **Uscita sincronizzata dal sigillo** (Barra Sync, disattivata di default): quando un mago esce dal sigillo durante il
@@ -167,7 +98,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - Stats page: **Stats 3D** (rotatable radar / columns, hover values, Caster vs Target).
 - Deck: the deck name is now shown.
 
-### v1.2.0: 28 gen 2027
+### v1.2.0 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - **Camaleonte dinamico** (Liquid Glass 3D, opzionale): colore d'accento e riflessi si adattano al mondo in cui sei; il
@@ -183,7 +114,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - **Post-Duel Report / DPS meter**: damage and healing per participant, card on Stats and end-of-duel popup, export
   PNG / copy image / copy text.
 
-### v1.2.1: 4 feb 2027
+### v1.2.1 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - HUD lontano dal pulsante del **Negozio di Corone** (124 px dal bordo); *HUD offset X / Y* in Impostazioni → Overlay,
@@ -200,7 +131,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - New **Quests** page: every world and zone, completed quests per character (detected when they leave the quest book,
   tickable by hand, *Mark zone completed* / *Reset zone*).
 
-### v1.2.2: 11 feb 2027
+### v1.2.2 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - Niente più clic sul **Negozio di Corone** né **mouse bloccato** dopo essere fuggiti da un dungeon e rientrati.
@@ -214,7 +145,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   - The mouse hook is released on any error, zone change or stop, and anyway after 1.5 s without a click.
   - While the Shop is open, Combat / Sigil / Questing / Dialogue wait instead of clicking.
 
-### v1.2.3: 18 feb 2027
+### v1.2.3 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - Le **missioni attive vengono riconosciute** anche sul client italiano. Prima la pagina Missioni diceva `0 attive`.
@@ -242,7 +173,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - More complete catalog: 1183 quests. Ahmarra goes from 82 to 109, with Western Sea, Eastern Sea, Forbidden City and
   Dark Water Trench.
 
-### v1.2.4: 25 feb 2027
+### v1.2.4 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - **Popup Regole Boss** sempre in primo piano, in alto al centro della finestra di gioco. Compare quando l'obiettivo
@@ -276,7 +207,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
 - **Deck**: item cards switched off in the spellbook (red X) are no longer counted (they are shown dimmed); Treasure
   Card names are no longer cut off.
 
-### v1.2.5: 4 mar 2027
+### v1.2.5 (inclusa in v1.3.0, 19 dic 2026)
 
 **IT**
 - **Combat Cam fluida a 60 / 90 / 120 Hz** (pagina Camera → Combat Orbit Cam). La vecchia orbita scriveva la camera
@@ -358,7 +289,7 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   (0, 0, 0) of a client without a quest). The online friends list is found on the Italian client too. **Friend TP key
   is now Ctrl+B** (an untouched old 8 is moved once).
 
-### v1.3.0: 11 mar 2027
+### v1.3.0: 19 dic 2026
 
 **IT**
 - **Avvio rapido (Fast Launcher)** nella pagina Launcher → *Avvio del gioco*: avvia direttamente
@@ -410,6 +341,19 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   dura almeno 3 s. Nel log, per ogni duello, quali segnali (offset) non funzionano sul client e il riepilogo dei lanci.
 - **4 script multibox** in `Documenti\Script` (2-4 account, commentati in italiano): dialoghi quest in sincrono,
   ingresso dungeon, sincronia fine battaglia, farm boss in `loop { }`.
+- **Variabili ShadowLang**: `sleep Pausa` fermava lo script (*could not convert string to float: 'Pausa'*). Ora
+  `sleep`, `sendkey`, `usepotion` e `teleport pN` accettano una variabile `setvar` scritta `$Pausa` (forma
+  consigliata) o `Pausa`; un nome sconosciuto dà un errore chiaro. `setvar X = True` vale davvero True;
+  `usepotion Vita, 20` con una variabile come primo numero ora legge anche il secondo.
+- **Attese degli script corrette**: `waitforzonechange completion` aspetta già inizio e fine del cambio zona (prima
+  la riga in più aspettava un *secondo* cambio zona e lo script si fermava nel dungeon); la fine battaglia si aspetta
+  con `while any incombat`, che non si blocca se un client non entra in battaglia. Corretti anche
+  `dungeon_farmer.txt`, `multiclient_sync_follow.txt` e `template_dg_loop.txt`.
+- **Friend TP (Ctrl+8)**: la lista amici online veniva letta appena aperta, ancora vuota → falso *No friends online*
+  e 15 s di attesa. Ora aspetta che la lista si riempia, cerca p1 per **nome** e poi per icona 1/50, spiega cosa
+  manca e una seconda pressione riprova dopo 3 s.
+- **Ctrl+9 (Combat)**: il log dice ora perché un tasto rapido premuto non è arrivato (tasto 9 del tastierino invece
+  della riga dei numeri, finestra di gioco non in primo piano, combinazione presa da un altro programma).
 
 **EN**
 - **Fast launch (Fast Launcher)** on the Launcher page → *Start the game*: starts `Bin\WizardGraphicalClient.exe`
@@ -461,3 +405,16 @@ In alternativa, ribasare tutta la catena sul nuovo v1.1.1 con
   says, per duel, which signals (offsets) do not work on the client and how the casts were found.
 - **4 multibox scripts** in `Documents\Script` (2-4 accounts, Italian comments): synced quest dialogs, dungeon entry,
   end-of-battle sync, boss farm in `loop { }`.
+- **ShadowLang variables**: `sleep Pausa` stopped the script (*could not convert string to float: 'Pausa'*). `sleep`,
+  `sendkey`, `usepotion` and `teleport pN` now take a `setvar` variable written `$Pausa` (recommended) or `Pausa`; an
+  unknown name gives a clear error. `setvar X = True` is really True; `usepotion Health, 20` with a variable first
+  now reads the second number too.
+- **Script waits fixed**: `waitforzonechange completion` already waits for the start and the end of the zone change
+  (the extra line waited for a *second* zone change and the script stalled in the dungeon); the end of a battle is
+  awaited with `while any incombat`, which does not stall when a client never joins. `dungeon_farmer.txt`,
+  `multiclient_sync_follow.txt` and `template_dg_loop.txt` fixed too.
+- **Friend TP (Ctrl+8)**: the online friends list was read right after opening, still empty -> false *No friends
+  online* and a 15 s wait. It now waits for the list, looks for p1 by **name** then by friend icon 1/50, says what is
+  missing, and a second press retries after 3 s.
+- **Ctrl+9 (Combat)**: the log now says why a pressed hotkey did not arrive (keypad 9 instead of the number row, game
+  window not in front, combination taken by another program).

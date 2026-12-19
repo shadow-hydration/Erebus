@@ -4,8 +4,7 @@
 # Edit the numbers: `times 3` = fights per dungeon, `times 10` = dungeon runs.
 block enter {
     mass sendkey X, 0.2
-    mass waitforzonechange
-    mass waitforzonechange completion
+    mass waitforzonechange completion   # start AND end of the zone change on every client
     sleep 1.5
 }
 block kill_all {
@@ -14,7 +13,9 @@ block kill_all {
         mass tp closestmob
         sleep 1
         if any incombat {
-            mass waitforbattle completion
+            while any incombat {   # until no client is in battle (completion first waits for ALL to join)
+                sleep 0.5
+            }
             sleep 1
         }
     }

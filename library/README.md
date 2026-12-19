@@ -34,6 +34,10 @@ spells are matched by generic types `any<damage&aoe>`, `any<blade>`, `any<heal>`
 | multiclient_sync_follow | followers stay on p1, dialogue/doors synced | 03 + 04 |
 | reagent_chest_collector | sweeps Reagent/Chest/Wisp entities of the zone | any |
 | potion_wisp_refill | grabs health/mana wisps until full | any |
+| multibox_dialoghi_quest | 2-4 accounts: NPC dialogs + Accept / Next / Complete on every client (Italian comments) | any |
+| multibox_ingresso_dungeon | 2-4 accounts: sigil X + entry prompt on every client, waits for the zone change | before a farm |
+| multibox_sync_combattimento | 2-4 accounts: waits until no client is in battle, then followers to p1 | with a movement bot |
+| multibox_farm_boss_loop | 2-4 accounts: enter -> fights -> exit -> potions in `loop { }` | 02 / 03 + 04 |
 
 ## Bot templates (Bot tab)
 `template_dg_loop`, `template_quest_assist`, `template_boss_farm`: small editable loops (`times N`).
@@ -44,4 +48,18 @@ spells are matched by generic types `any<damage&aoe>`, `any<blade>`, `any<heal>`
 - Duo (2 clients): hook both, load `03_duo_hitter` (p1 hitter, p2 support) or `04_duo_support`, run `dungeon_farmer` (+ `multiclient_sync_follow` for questing).
 
 ## ShadowLang limits worth knowing
-No arithmetic/counters (use `times N`, timers print elapsed time); no `{ cmd }` on one line; `usepotion` takes literals.
+No arithmetic/counters (use `times N`, timers print elapsed time); no `{ cmd }` on one line.
+
+### Variables (`setvar`)
+- Declare: `setvar Pausa = 0.5`, `setvar UsaSpazio = True`. Command words (`mana`, `health`, `sleep`, ...) cannot be
+  variable names.
+- Use: write **`$Pausa`** (recommended): `sleep $Pausa`, `mass sendkey X, $Durata`, `mass usepotion $Vita, $SogliaMana`.
+  Since v1.3.0 the bare name (`sleep Pausa`) works too; a name that was never `setvar`'d stops the script with
+  `sleep: 'Pausa' is not a number - ...` instead of a Python ValueError. Before v1.3.0 `sleep Pausa` always failed.
+- Test: `if UsaSpazio = True { ... }` (True / False, numbers or text).
+
+### Waits
+- `mass waitforzonechange completion` = wait for the zone change to START and to END on every client. Do not put a
+  plain `mass waitforzonechange` before it: that waits for a second zone change.
+- `mass waitforbattle completion` first waits until EVERY client is in battle. To wait for the end of a battle that
+  maybe not every client joined, use `while any incombat { sleep 0.5 }`.
